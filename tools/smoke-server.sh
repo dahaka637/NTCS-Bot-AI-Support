@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Smoke no servidor dedicado, sem interface: instala o BotMedic e o harness de teste, sobe um servidor privado,
-# inicia uma rodada sandbox com 4 bots e relata a injeção bot a bot. Restaura a configuração do jogo no fim.
+# inicia uma rodada sandbox com 8 bots e relata a injeção bot a bot. Restaura a configuração do jogo no fim.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -42,7 +42,7 @@ restore() {
 }
 trap restore EXIT
 
-# Durante o teste: LuaCs, NT CS, BotMedic (acima do NT) e harness habilitados; o servidor vira sandbox com 4 bots.
+# Durante o teste: LuaCs, NT CS, BotMedic (acima do NT) e harness habilitados; o servidor vira sandbox com 8 bots.
 python3 -I - "$game/config_player.xml" "$game/serversettings.xml" <<'PY'
 import os, re, sys
 config, settings = sys.argv[1], sys.argv[2]
@@ -59,7 +59,7 @@ nt = re.search(r'(<!--[^>]*-->\s*)?<package\s+path="[^"]*/3744761298/filelist\.x
 at, paths = (nt.start(), above_nt) if nt else (t.index("</regularpackages>"), above_nt + [nt_path])
 open(config, "w", encoding="utf-8").write(t[:at] + "".join(f'<package path="{p}" />\n      ' for p in paths) + t[at:])
 s = open(settings, encoding="utf-8").read()
-for key, value in {"GameModeIdentifier": "sandbox", "BotCount": "4", "BotSpawnMode": "Normal", "AutoRestart": "False"}.items():
+for key, value in {"GameModeIdentifier": "sandbox", "BotCount": "8", "BotSpawnMode": "Normal", "AutoRestart": "False"}.items():
     s, n = re.subn(rf'\b{key}="[^"]*"', f'{key}="{value}"', s)
     if n != 1: sys.exit(f"Erro: {key} aparece {n} vezes no serversettings.xml.")
 open(settings, "w", encoding="utf-8").write(s)
@@ -80,6 +80,10 @@ wait "$pid" 2>/dev/null || true
 grep -E 'smoke:|\[BotMedic\]' "$log" || true
 if ! grep -q 'smoke: fim' "$log"; then
   echo "Smoke incompleto; log completo em $log" >&2
+  exit 1
+fi
+if grep -q "exceção capturada" "$log"; then
+  echo "Smoke FALHOU: o BotMedic capturou exceções; log completo em $log" >&2
   exit 1
 fi
 echo "Smoke OK; log completo em $log"

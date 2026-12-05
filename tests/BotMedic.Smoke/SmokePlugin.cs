@@ -18,12 +18,23 @@ public sealed class SmokePlugin : IBarotraumaPlugin
     /// <summary>Espera os bots nascerem e a sonda tentar de novo no início da rodada.</summary>
     private const double RoundWaitSeconds = 20;
 
+    /// <summary>Tempo para o médico chegar ao paciente no cenário A.</summary>
+    private const double ApproachSeconds = 25;
+
+    /// <summary>No cenário B, o paciente morre no meio da aproximação.</summary>
+    private const double KillAfterSeconds = 3;
+
+    private static readonly Identifier Bleeding = "bleeding".ToIdentifier();
+    private static readonly Identifier MedicalDoctor = "medicaldoctor".ToIdentifier();
+
+    private enum Phase { Lobby, Starting, ScenarioA, ScenarioB, ScenarioBKilled, Done }
+
     private IDebugConsole? console;
     private ISimpleHookService? hooks;
     private PluginOnPostUpdateDelegate? onUpdate;
-    private double loadedAt = -1;
-    private double startRequestedAt = -1;
-    private bool done;
+    private Phase phase = Phase.Lobby;
+    private double phaseAt = -1;
+    private Character? patientB;
 
     public void Init()
     {
@@ -43,45 +54,87 @@ public sealed class SmokePlugin : IBarotraumaPlugin
 
     private void Tick()
     {
-        if (done || GameMain.Server is not { } server) return;
+        if (phase == Phase.Done || GameMain.Server is not { } server) return;
         var now = Environment.TickCount64 / 1000.0;
-        if (loadedAt < 0) loadedAt = now;
-
-        if (startRequestedAt < 0)
+        if (phaseAt < 0) phaseAt = now;
+        var elapsed = now - phaseAt;
+        switch (phase)
         {
-            if (now - loadedAt < LobbyWaitSeconds) return;
-            startRequestedAt = now;
-            var result = server.TryStartGame();
-            Say($"TryStartGame: {result}");
-            if (result != GameServer.TryStartGameResult.Success) Finish();
-            return;
+            case Phase.Lobby when elapsed >= LobbyWaitSeconds:
+                var result = server.TryStartGame();
+                Say($"TryStartGame: {result}");
+                if (result != GameServer.TryStartGameResult.Success) Finish();
+                else Next(Phase.Starting, now);
+                break;
+            case Phase.Starting when server.GameStarted && elapsed >= RoundWaitSeconds:
+                ReportInjection();
+                Say($"cenário A: {StartBleeding(Patients().FirstOrDefault())}");
+                Next(Phase.ScenarioA, now);
+                break;
+            case Phase.ScenarioA when elapsed >= ApproachSeconds:
+                ReportMedics("cenário A");
+                patientB = Patients().Skip(1).FirstOrDefault();
+                Say($"cenário B: {StartBleeding(patientB)}");
+                Next(Phase.ScenarioB, now);
+                break;
+            case Phase.ScenarioB when elapsed >= KillAfterSeconds:
+                patientB?.Kill(CauseOfDeathType.Unknown, null);
+                Say($"cenário B: {patientB?.Name} morto durante a aproximação");
+                Next(Phase.ScenarioBKilled, now);
+                break;
+            case Phase.ScenarioBKilled when elapsed >= 2:
+                ReportMedics("cenário B");
+                foreach (var line in BotMedic("StatusLines")) Say($"status: {line}");
+                Finish();
+                break;
         }
-
-        if (server.GameStarted && now - startRequestedAt >= RoundWaitSeconds) Report();
     }
 
-    private void Report()
+    private void Next(Phase next, double now)
     {
-        var bots = Character.CharacterList.Where(c => c.AIController is HumanAIController).ToList();
-        foreach (var bot in bots)
-            Say($"bot {bot.Name} ({bot.Info?.Job?.Name}): objetivo do BotMedic = {(HasBotMedicObjective(bot) ? "sim" : "não")}");
+        phase = next;
+        phaseAt = now;
+    }
+
+    private static IEnumerable<Character> Bots() => Character.CharacterList.Where(c => c.AIController is HumanAIController && !c.IsDead);
+
+    private static bool IsMedic(Character c) => c.Info?.Job?.Prefab.Identifier == MedicalDoctor;
+
+    private static IEnumerable<Character> Patients() => Bots().Where(c => !IsMedic(c));
+
+    private static string StartBleeding(Character? patient)
+    {
+        var limb = patient?.AnimController.GetLimb(LimbType.LeftArm);
+        if (patient is null || limb is null) return "sem paciente";
+        patient.CharacterHealth.ApplyAffliction(limb, AfflictionPrefab.Prefabs[Bleeding].Instantiate(30f));
+        return $"bleeding 30 no braço esquerdo de {patient.Name}";
+    }
+
+    private void ReportInjection()
+    {
+        var bots = Bots().ToList();
         Say($"{bots.Count(HasBotMedicObjective)}/{bots.Count} bots com o objetivo do BotMedic");
-        foreach (var line in BotMedicStatusLines()) Say($"status: {line}");
-        Finish();
     }
 
-    // O console do jogo é interno: lê as mesmas linhas do `botmedic status` por reflexão (só no harness).
-    private static IEnumerable<string> BotMedicStatusLines()
+    private void ReportMedics(string scenario)
     {
-        var botMedic = AppDomain.CurrentDomain.GetAssemblies().LastOrDefault(a => a.GetName().Name == "BotMedic");
-        var statusLines = botMedic?.GetType("BotMedic.Commands")?.GetMethod("StatusLines", BindingFlags.NonPublic | BindingFlags.Static);
-        return statusLines?.Invoke(null, null) as IEnumerable<string> ?? ["BotMedic não encontrado"];
+        if (!Bots().Any(IsMedic)) Say($"{scenario}: INCONCLUSIVO, nenhum médico entre os bots");
+        foreach (var medic in Bots().Where(IsMedic))
+            foreach (var line in BotMedic("WhyLines", medic.Name)) Say($"{scenario}: {line}");
     }
 
     private void Finish()
     {
-        done = true;
+        phase = Phase.Done;
         Say("fim");
+    }
+
+    // O console do jogo é interno: chama por reflexão os mesmos métodos dos comandos do BotMedic (só no harness).
+    private static IEnumerable<string> BotMedic(string method, params object[] args)
+    {
+        var botMedic = AppDomain.CurrentDomain.GetAssemblies().LastOrDefault(a => a.GetName().Name == "BotMedic");
+        var target = botMedic?.GetType("BotMedic.Commands")?.GetMethod(method, BindingFlags.NonPublic | BindingFlags.Static);
+        return target?.Invoke(null, args) as IEnumerable<string> ?? [$"BotMedic.Commands.{method} não encontrado"];
     }
 
     // Harness fora do produto: identifica o objetivo pelo assembly, sem referenciar o BotMedic.
