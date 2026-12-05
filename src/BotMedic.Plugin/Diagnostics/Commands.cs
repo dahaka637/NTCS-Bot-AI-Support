@@ -2,18 +2,51 @@ using Barotrauma.Plugins;
 
 namespace BotMedic;
 
-/// <summary>Comando de console <c>botmedic</c>. Na carcaça, só o subcomando <c>status</c>.</summary>
+/// <summary>Comando de console <c>botmedic</c>: <c>status</c> e, com <c>botmedic.debug</c> ligado, <c>debug throw</c>.</summary>
 internal static class Commands
 {
     private const string Name = "botmedic";
 
+    /// <summary>Mais que o limite do disjuntor (20 em 60 s): o suficiente para degradar.</summary>
+    private const int DebugThrowCount = 25;
+
+    // O jogo chama o handler sem try/catch: uma exceção aqui derrubaria o cliente.
     internal static void Register(IDebugConsole console) =>
-        console.RegisterCommand(Name, "botmedic status: versão e lado do BotMedic.", CommandFlags.None, args => Run(console, args));
+        console.RegisterCommand(Name, "botmedic status | botmedic debug throw (com botmedic.debug ligado)", CommandFlags.None,
+            args => Guard.Run("comando", () => Run(console, args)));
 
     internal static void Unregister(IDebugConsole console) => console.DeregisterCommand(Name);
 
-    private static void Run(IDebugConsole console, string[] args) =>
-        console.NewMessage(args is ["status"]
-            ? $"v{BotMedicPlugin.Version} ({BotMedicPlugin.Side}): carcaça, ainda sem comportamento."
-            : "Uso: botmedic status");
+    private static void Run(IDebugConsole console, string[] args)
+    {
+        switch (args)
+        {
+            case ["status"]:
+                foreach (var line in StatusLines()) console.NewMessage(line);
+                break;
+            case ["debug", "throw"] when Settings.Debug && !Runtime.IsMultiplayerClient:
+                for (var i = 0; i < DebugThrowCount; i++)
+                    Guard.Run("debug", () => throw new InvalidOperationException("exceção de teste (botmedic debug throw)"));
+                break;
+            default:
+                console.NewMessage(Settings.Debug ? "Uso: botmedic status | botmedic debug throw" : "Uso: botmedic status");
+                break;
+        }
+    }
+
+    private static List<string> StatusLines()
+    {
+        var lines = new List<string> { $"v{BotMedicPlugin.Version} ({BotMedicPlugin.Side})" };
+        if (Runtime.IsMultiplayerClient)
+        {
+            lines.Add("inativo neste cliente: no multiplayer, o BotMedic roda no servidor");
+            return lines;
+        }
+
+        lines.Add($"ativo: {(Runtime.Enabled ? "sim" : "não")}; degradado: {(Runtime.Degraded ? $"sim ({Runtime.DegradedReason})" : "não")}");
+        lines.AddRange(Runtime.Probe?.DiagnosticLines() ?? ["sonda: ausente"]);
+        var bots = Runtime.InjectedBots.Count == 0 ? "nenhum" : string.Join(", ", Runtime.InjectedBots);
+        lines.Add($"injeção: {Runtime.FactoryHits} objetivos desde o carregamento; bots: {bots}");
+        return lines;
+    }
 }

@@ -12,7 +12,7 @@ O BotMedic faz os bots da tripulação socorrerem feridos com competência: esta
 |---|---|
 | Visão, requisitos e arquitetura | ✅ Concluídos; revisados em 4 rodadas de revisão e 2 verificações independentes de consistência (contas dos testes recalculadas) |
 | Plano de implementação da v1 | ✅ Pronto (20 tarefas, 8 fases) |
-| Código | 🧱 Carcaça (v0.1.0), ainda sem comportamento: carregamento verificado no servidor dedicado; singleplayer e `botmedic status` aguardam teste no jogo ([registro](docs/testes/registro.md)) |
+| Código | 🧱 Fase 0 (v0.1.0), ainda sem comportamento médico: no servidor dedicado, todos os bots recebem o objetivo do BotMedic e a sonda lê o NT; singleplayer aguarda teste no jogo ([registro](docs/testes/registro.md)) |
 
 ## Mapa da documentação
 
@@ -68,7 +68,8 @@ O deploy gera `LocalMods/BotMedic/`, que é o mod em si e o que vai para o Works
 ## Compilar, testar e implantar
 ```bash
 tools/deploy.sh                                         # builds Client e Server + LocalMods/BotMedic/
-dotnet run --project tests/BotMedic.Tests -c Release   # suíte (a partir da Task 3): deve terminar com "N testes, 0 falhas"
+tools/smoke-server.sh                                   # servidor sem interface: rodada com bots e relatório da injeção
+dotnet run --project tests/BotMedic.Tests -c Release   # suíte: deve terminar com "N testes, 0 falhas, 0 ignorados"
 ```
 
 No jogo, habilite o BotMedic **acima** do Neurotrauma CS. Plugins sem assinatura pedem aprovação ao iniciar, e cada build nova pede de novo: o jogo guarda a aprovação pelo hash da DLL. Rode o deploy com o jogo fechado: ele só relê o mod ao iniciar.
