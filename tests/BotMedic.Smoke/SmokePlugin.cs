@@ -34,6 +34,7 @@ public sealed class SmokePlugin : IBarotraumaPlugin
     private PluginOnPostUpdateDelegate? onUpdate;
     private Phase phase = Phase.Lobby;
     private double phaseAt = -1;
+    private Character? patientA;
     private Character? patientB;
 
     public void Init()
@@ -68,10 +69,12 @@ public sealed class SmokePlugin : IBarotraumaPlugin
                 break;
             case Phase.Starting when server.GameStarted && elapsed >= RoundWaitSeconds:
                 ReportInjection();
-                Say($"cenário A: {StartBleeding(Patients().FirstOrDefault())}");
+                patientA = Patients().FirstOrDefault();
+                Say($"cenário A: {StartBleeding(patientA)}");
                 Next(Phase.ScenarioA, now);
                 break;
             case Phase.ScenarioA when elapsed >= ApproachSeconds:
+                Say($"cenário A: paciente {Describe(patientA)}");
                 ReportMedics("cenário A");
                 patientB = Patients().Skip(1).FirstOrDefault();
                 Say($"cenário B: {StartBleeding(patientB)}");
@@ -110,6 +113,9 @@ public sealed class SmokePlugin : IBarotraumaPlugin
         return $"bleeding 30 no braço esquerdo de {patient.Name}";
     }
 
+    private static string Describe(Character? patient) => patient is null ? "nenhum"
+        : $"{patient.Name}, vivo {!patient.IsDead}, bleeding {patient.CharacterHealth.GetAllAfflictions(a => a.Identifier == Bleeding).Sum(a => a.Strength):0.#}, compartimento {patient.CurrentHull?.DisplayName ?? "fora do sub"}";
+
     private void ReportInjection()
     {
         var bots = Bots().ToList();
@@ -120,7 +126,12 @@ public sealed class SmokePlugin : IBarotraumaPlugin
     {
         if (!Bots().Any(IsMedic)) Say($"{scenario}: INCONCLUSIVO, nenhum médico entre os bots");
         foreach (var medic in Bots().Where(IsMedic))
+        {
+            var loop = ((HumanAIController)medic.AIController).ObjectiveManager.Objectives.OfType<AIObjectiveLoop<Character>>()
+                .FirstOrDefault(o => o.GetType().Assembly.GetName().Name == "BotMedic");
+            Say($"{scenario}: {medic.Name} enxerga {loop?.Targets.Count ?? 0} alvos; objetivo atual: {((HumanAIController)medic.AIController).ObjectiveManager.CurrentObjective?.DebugTag ?? "nenhum"}");
             foreach (var line in BotMedic("WhyLines", medic.Name)) Say($"{scenario}: {line}");
+        }
     }
 
     private void Finish()
