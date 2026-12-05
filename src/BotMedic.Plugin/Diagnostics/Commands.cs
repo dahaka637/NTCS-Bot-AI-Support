@@ -68,6 +68,13 @@ internal static class Commands
         if (bot is null) return [$"personagem \"{name}\" não encontrado"];
         if (Runtime.Round is not { } round) return ["sem rodada em andamento"];
         var lines = new List<string> { $"{bot.Name}:" };
+        if (bot.AIController is HumanAIController ai)
+        {
+            var manager = ai.ObjectiveManager;
+            foreach (var rescue in manager.Objectives.Concat(manager.CurrentOrders.Select(o => o.Objective)).OfType<MedicRescueAllObjective>().Distinct())
+                lines.Add($"instância: {(rescue.IsOrderInstance ? "ordem" : "autônoma")}, prioridade {rescue.Priority:0}, canônica {(rescue.IsCanonical ? "sim" : "não")}");
+            lines.Add($"mandato: {DutyReader.Mandate(bot, manager)}");
+        }
         foreach (var s in round.Sessions.Where(s => s.Key.MedicId == bot.ID && s.Outcome is null))
             lines.Add($"sessão: {Trace.NameOf(s.Key.PatientId)}, passo {s.Step}, posse {(round.Ownership.IsOwner(s.Key) ? "sim" : "não")}");
         lines.AddRange(round.Trace.ForMedic(bot.ID).TakeLast(10));

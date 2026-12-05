@@ -82,7 +82,8 @@ internal sealed class RoundCoordinator
             if (reason is "sem progresso" or "graça vencida" or "teto")
                 Failures.Remember(FailureMemory.Expired(key.MedicId, key.PatientId), now, FailureMemory.TtlSeconds);
             if (sessions.TryGetValue(key, out var session) && session.Outcome is null)
-                Close(session, new SessionOutcome(reason == "concluído" ? OutcomeKind.Completed : OutcomeKind.Cancelled, reason));
+                Close(session, PatientGone(key.PatientId) ? new SessionOutcome(OutcomeKind.Cancelled, "paciente morto")
+                    : new SessionOutcome(reason == "concluído" ? OutcomeKind.Completed : OutcomeKind.Cancelled, reason));
         }
     }
 
@@ -94,6 +95,9 @@ internal sealed class RoundCoordinator
 
     private static bool CanAct(int medicId) =>
         Entity.FindEntityByID((ushort)medicId) is Character { IsDead: false, IsUnconscious: false, IsIncapacitated: false } medic && medic.Stun <= 0;
+
+    private static bool PatientGone(int patientId) =>
+        Entity.FindEntityByID((ushort)patientId) is not Character { Removed: false, IsDead: false };
 
     private static bool StillNeeded(AssignmentKey key) =>
         Entity.FindEntityByID((ushort)key.PatientId) is Character { Removed: false } patient && NeedsCare(patient);

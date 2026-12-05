@@ -90,6 +90,15 @@ internal sealed class TreatPatientObjective : AIObjective
         return ChildState.Running;
     }
 
+    /// <summary>O bot foi desviado: só a instância atual suspende a sessão; solta a seleção do paciente.</summary>
+    internal void Suspend()
+    {
+        if (!IsCurrent) return;
+        round.Ownership.Suspend(key, RoundCoordinator.Now);
+        if (character.SelectedCharacter == patient) character.DeselectCharacter();
+        round.Trace.Add(key.MedicId, key.PatientId, "suspenso: o bot foi para outra tarefa");
+    }
+
     internal void CancelChildren()
     {
         children.Clear();
@@ -130,6 +139,8 @@ internal sealed class TreatPatientObjective : AIObjective
     private void ActStep()
     {
         if (Abandon || done || !IsCurrent) return;
+        // Primeira execução depois de uma suspensão: o mandato volta a ativo (sem efeito se não estava suspenso).
+        round.Ownership.Resume(key, RoundCoordinator.Now);
         var handler = StepRegistry.For(session.Step);
         if (entered != session.Step)
         {
@@ -164,7 +175,7 @@ internal sealed class TreatPatientObjective : AIObjective
     private float ComputePriority()
     {
         if (Abandon || done || !IsCurrent) return 0;
-        return PriorityPolicy.For(new PriorityInput(DutyReader.Mandate(character, hasRescueOrder: false), TriageCategory.Urgent,
+        return PriorityPolicy.For(new PriorityInput(DutyReader.Mandate(character, objectiveManager), TriageCategory.Urgent,
             IsSelf: patient == character, HasExecutableWork: true, IsOrder: false, OrderPriority: 0,
             RescuerIsMedic: DutyReader.IsMedic(character), YieldToOrderInstance: false, OutsideUnprotected: false));
     }

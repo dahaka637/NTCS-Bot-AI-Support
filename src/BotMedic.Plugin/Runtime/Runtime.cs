@@ -1,4 +1,5 @@
 using Barotrauma;
+using BotMedic.Core;
 
 namespace BotMedic;
 
@@ -19,6 +20,9 @@ internal static class Runtime
     internal static readonly HashSet<string> InjectedBots = [];
 
     internal static IMedicalRuntimeProbe? Probe;
+
+    /// <summary>Opções da política; com os padrões até a Task 18 ligá-las às configurações.</summary>
+    internal static BotMedicOptions Options = new();
 
     /// <summary>Fatos da rodada em andamento; <c>null</c> fora de rodada.</summary>
     internal static RoundCoordinator? Round;

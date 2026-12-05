@@ -5,7 +5,8 @@ namespace BotMedic;
 
 /// <summary>
 /// Objetivo de resgate do BotMedic: escolhe pacientes e cria um <see cref="TreatPatientObjective"/> por paciente.
-/// Nunca chama o <c>IsValidTarget</c> do jogo, que o Neurotrauma bloqueia (ADR-0002).
+/// Nunca chama o <c>IsValidTarget</c> do jogo, que o Neurotrauma bloqueia (ADR-0002); as checagens de segurança
+/// do jogo base são refeitas aqui com API pública (02 §6.4).
 /// </summary>
 internal sealed class MedicRescueAllObjective : AIObjectiveRescueAll
 {
@@ -19,6 +20,16 @@ internal sealed class MedicRescueAllObjective : AIObjectiveRescueAll
     protected override float IgnoreListClearInterval => 10f;
 
     protected override bool ResetWhenClearingIgnoreList => false;
+
+    /// <summary>A instância autônoma cede para a instância de ordem do mesmo bot.</summary>
+    internal bool IsCanonical =>
+        objectiveManager.IsOrder(this)
+        || objectiveManager.GetOrder<MedicRescueAllObjective>() is not { } order
+        || order == this
+        || order.Abandon
+        || order.IsCompleted;
+
+    internal bool IsOrderInstance => objectiveManager.IsOrder(this);
 
     protected override IEnumerable<Character> GetList() => Guard.Run<IEnumerable<Character>>("alvos",
         () => Character.CharacterList.Where(c => c.IsHuman && !c.IsDead && c.TeamID == character.TeamID).ToList(), []);
@@ -36,19 +47,52 @@ internal sealed class MedicRescueAllObjective : AIObjectiveRescueAll
         base.Reset();
     });
 
+    /// <summary>O bot foi desviado para outra tarefa: os atendimentos desta instância ficam suspensos (02 §6.1).</summary>
+    public override void OnDeselected()
+    {
+        Guard.Run("suspender", () =>
+        {
+            foreach (var child in Objectives.Values)
+                if (child is TreatPatientObjective treat) treat.Suspend();
+        });
+        base.OnDeselected();
+    }
+
     private bool IsValid(Character target)
     {
-        if (Runtime.Round is not { } round || !Runtime.Enabled || Runtime.IsMultiplayerClient) return false;
-        if (target.IsDead || target.Removed || target.CurrentHull is null) return false;
-        if (character.Submarine is { } sub && !sub.IsEntityFoundOnThisSub(target.CurrentHull, includingConnectedSubs: true)) return false;
+        if (Runtime.Round is not { } round || !Runtime.Enabled || Runtime.IsMultiplayerClient || !IsCanonical) return false;
+        if (target.IsDead || target.Removed) return false;
+        var duty = DutyReader.Read(character, objectiveManager);
         // Sem este filtro, um bot sem mandato pegaria a posse do paciente e travaria o médico.
-        if (DutyReader.Mandate(character, objectiveManager.IsOrder(this)) != Mandate.Full) return false;
+        if (MandatePolicy.For(duty, Runtime.Options) != Mandate.Full) return false;
         if (!RoundCoordinator.NeedsCare(target)) return false;
         if (round.Ownership.OwnerOf(target.ID) is { } owner && owner != character.ID) return false;
+        if (Veto(target, duty) is { } veto)
+        {
+            round.Trace.Add(character.ID, target.ID, $"veto: {veto}");
+            return false;
+        }
         var now = RoundCoordinator.Now;
         // Até a Task 12 a dupla expirada fica excluída; depois vira penalidade no despacho.
         return !round.Failures.Has(FailureMemory.Unreachable(character.ID, target.ID), now)
             && !round.Failures.Has(FailureMemory.Expired(character.ID, target.ID), now);
+    }
+
+    /// <summary>Checagens de segurança do jogo base (AIObjectiveRescueAll.IsValidTargetForAI), na ordem de 02 §6.4.</summary>
+    private string? Veto(Character target, DutyState duty)
+    {
+        if (target.CurrentHull is null) return duty.HasDivingProtection ? null : "fora do sub sem proteção";
+        if (character.Submarine is { } sub && !sub.IsEntityFoundOnThisSub(target.CurrentHull, includingConnectedSubs: true, allowDifferentTeam: false, allowDifferentType: true))
+            return "outro submarino";
+        if (!duty.HasRescueOrder && character.AIController is HumanAIController ai && ai.UnsafeHulls.Contains(target.CurrentHull) && !duty.HasDivingProtection)
+            return "compartimento perigoso sem proteção";
+        if (target.AIController is HumanAIController targetAi
+            && (targetAi.ObjectiveManager.HasActiveObjective<AIObjectiveCombat>() || targetAi.ObjectiveManager.HasActiveObjective<AIObjectiveFindSafety>()))
+            return "paciente em combate ou fugindo";
+        if (Character.CharacterList.Any(c => c.CurrentHull == target.CurrentHull && !HumanAIController.IsFriendly(character, c) && HumanAIController.IsActive(c)))
+            return "hostil no compartimento";
+        if (character.GetDamageDoneByAttacker(target) > 0) return "o paciente atacou o médico";
+        return null;
     }
 
     // Temporário até a Task 9: sem avaliação clínica, todo alvo conta como urgente.
@@ -56,9 +100,10 @@ internal sealed class MedicRescueAllObjective : AIObjectiveRescueAll
     private float ComputePriority()
     {
         var isOrder = objectiveManager.IsOrder(this);
+        var duty = DutyReader.Read(character, objectiveManager);
         var hasWork = Targets.Count > 0 && Runtime.Round is not null;
-        return PriorityPolicy.For(new PriorityInput(DutyReader.Mandate(character, isOrder), hasWork ? TriageCategory.Urgent : TriageCategory.None,
+        return PriorityPolicy.For(new PriorityInput(MandatePolicy.For(duty, Runtime.Options), hasWork ? TriageCategory.Urgent : TriageCategory.None,
             IsSelf: false, HasExecutableWork: hasWork, IsOrder: isOrder, OrderPriority: isOrder ? objectiveManager.GetOrderPriority(this) : 0,
-            RescuerIsMedic: DutyReader.IsMedic(character), YieldToOrderInstance: false, OutsideUnprotected: false));
+            RescuerIsMedic: duty.IsMedic, YieldToOrderInstance: !IsCanonical, OutsideUnprotected: duty.OutsideSub && !duty.HasDivingProtection));
     }
 }
