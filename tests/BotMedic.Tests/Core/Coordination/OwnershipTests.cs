@@ -86,4 +86,12 @@ public static class OwnershipTests
         o.ReportTriggered(A, 50);
         Check.Equal(0, o.Expire(60.1, _ => true, _ => true).Count);
     }
+
+    public static void Mandates_ListActiveAndSuspended()
+    {
+        var o = new Ownership();
+        o.TryAcquire(A, 0);
+        o.Suspend(A, 1);
+        Check.Equal("AssignmentKey { MedicId = 1, PatientId = 9 }:True", string.Join(",", o.Mandates.Select(m => $"{m.Key}:{m.Suspended}")));
+    }
 }
