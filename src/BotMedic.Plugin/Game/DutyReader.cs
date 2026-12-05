@@ -25,6 +25,8 @@ internal static class DutyReader
 
     internal static Mandate Mandate(Character character, AIObjectiveManager manager) => MandatePolicy.For(Read(character, manager), Runtime.Options);
 
+    internal static float MedicalSkillOf(Character character) => character.GetSkillLevel(MedicalSkill);
+
     /// <summary>O socorrista como a seleção o vê (Task 11, Passo 1).</summary>
     internal static MedicProfile MedicProfileOf(Character character) => new(
         character.ID, character.GetSkillLevel(MedicalSkill), IsMedic(character), character.AnimController.SimplePhysicsEnabled,

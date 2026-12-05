@@ -10,6 +10,7 @@ namespace BotMedic;
 internal sealed class RoundCoordinator
 {
     private const double ExpireIntervalSeconds = 0.25;
+    private const double DispatchIntervalSeconds = 1;
 
     /// <summary>Percepção em fatias (NFR-06): até 4 pacientes por quadro, cada um no máximo a cada 0,5 s.</summary>
     private const int RefreshPerFrame = 4;
@@ -28,7 +29,9 @@ internal sealed class RoundCoordinator
     private readonly Func<int, bool> canAct = CanAct;
     private readonly Func<AssignmentKey, bool> stillNeeded;
     private readonly Func<string, bool> usesProfileHandler;
+    private Dictionary<int, int> assignments = new();
     private double nextExpire;
+    private double nextDispatch;
     private int scanIndex;
 
     /// <summary>Valida o catálogo contra o conteúdo instalado e registra quem já existe (no servidor os bots nascem antes do RoundStarted).</summary>
@@ -70,6 +73,11 @@ internal sealed class RoundCoordinator
     internal Assessment? AssessmentOf(int patientId) => board.TryGetValue(patientId, out var entry) ? entry.Assessment : null;
 
     internal PatientSnapshot? SnapshotOf(int patientId) => board.TryGetValue(patientId, out var entry) ? entry.Snapshot : null;
+
+    /// <summary>Médico atribuído ao paciente pelo último despacho, ou <c>null</c>.</summary>
+    internal int? AssignedMedic(int patientId) => assignments.TryGetValue(patientId, out var medic) ? medic : null;
+
+    internal IReadOnlyDictionary<int, int> Assignments => assignments;
 
     /// <summary>O paciente entra na próxima fatia de leitura, à frente dos demais.</summary>
     internal void RequestRefresh(int patientId) => refreshRequests.Enqueue(patientId);
@@ -128,6 +136,57 @@ internal sealed class RoundCoordinator
         }
         Doses.ExpireUnresolved(now, ExecutionBoundSeconds);
         CheckLiveness();
+        if (now < nextDispatch) return;
+        nextDispatch = now + DispatchIntervalSeconds;
+        Dispatch(now);
+    }
+
+    /// <summary>
+    /// Despacho a 1 Hz (02 §6.5). Quando um paciente troca de médico, a posse antiga é liberada e os dois médicos
+    /// reavaliam os alvos na hora.
+    /// </summary>
+    private void Dispatch(double now)
+    {
+        var patients = new List<PatientSlot>();
+        foreach (var (id, entry) in board)
+        {
+            if (entry.Assessment.Category == TriageCategory.None || Entity.FindEntityByID((ushort)id) is not Character { IsDead: false, Removed: false } patient) continue;
+            var owner = Ownership.OwnerOf(id);
+            var applying = owner is { } o && sessions.TryGetValue(new AssignmentKey(o, id), out var s) && s.Outcome is null && s.Step is SessionStep.Apply or SessionStep.Verify;
+            patients.Add(new PatientSlot(id, entry.Assessment.MaxThreat, entry.Assessment.Category, patient.WorldPosition.X, patient.WorldPosition.Y, owner, applying));
+        }
+
+        var helpers = new List<HelperSlot>();
+        foreach (var character in Character.CharacterList)
+        {
+            if (character.IsDead || character.Removed || character.AIController is not HumanAIController ai || !RescueObjectives(ai).Any()) continue;
+            var mandate = DutyReader.Mandate(character, ai.ObjectiveManager);
+            if (mandate != Mandate.None)
+                helpers.Add(new HelperSlot(character.ID, character.WorldPosition.X, character.WorldPosition.Y, DutyReader.MedicalSkillOf(character), mandate, CanAct(character.ID)));
+        }
+
+        var next = Dispatcher.Assign(patients, helpers,
+            (medic, patient) => Failures.Has(FailureMemory.Unreachable(medic, patient), now) || !Runtime.Options.SelfCare && medic == patient,
+            (medic, patient) => Failures.Has(FailureMemory.Expired(medic, patient), now) ? Dispatcher.ExpiredPenaltyUnits : 0);
+
+        foreach (var (patient, medic) in next)
+        {
+            if (assignments.TryGetValue(patient, out var previous) && previous == medic) continue;
+            if (Ownership.OwnerOf(patient) is { } owner && owner != medic) Ownership.Release(new AssignmentKey(owner, patient));
+            RefreshTargets(medic);
+            if (assignments.TryGetValue(patient, out previous)) RefreshTargets(previous);
+            Trace.Add(medic, patient, "atribuído pelo despacho");
+        }
+        assignments = new Dictionary<int, int>(next);
+    }
+
+    private static IEnumerable<MedicRescueAllObjective> RescueObjectives(HumanAIController ai) =>
+        ai.ObjectiveManager.Objectives.Concat(ai.ObjectiveManager.CurrentOrders.Select(o => o.Objective)).OfType<MedicRescueAllObjective>();
+
+    private static void RefreshTargets(int medicId)
+    {
+        if (Entity.FindEntityByID((ushort)medicId) is Character { AIController: HumanAIController ai })
+            foreach (var rescue in RescueObjectives(ai)) rescue.RefreshTargets();
     }
 
     /// <summary>Prazo para a evidência de uma aplicação: max(4 s, 2 ciclos do mod).</summary>

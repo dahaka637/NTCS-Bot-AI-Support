@@ -1,0 +1,75 @@
+namespace BotMedic.Core;
+
+/// <summary>Um paciente que precisa de atendimento, como o despacho o vê.</summary>
+public sealed record PatientSlot(int PatientId, float MaxThreat, TriageCategory Category, float X, float Y, int? Owner, bool OwnerApplying);
+
+/// <summary>Um bot que pode atender, como o despacho o vê.</summary>
+public sealed record HelperSlot(int MedicId, float X, float Y, float MedicalSkill, Mandate Mandate, bool Available);
+
+/// <summary>
+/// Despacho guloso (02 §6.5): pacientes por ameaça decrescente; cada um recebe o ajudante elegível de menor custo,
+/// com permanência do dono atual e autocuidado como último recurso.
+/// </summary>
+public static class Dispatcher
+{
+    /// <summary>Distância vertical custa 3× (escadas).</summary>
+    public const float VerticalPenalty = 3f;
+
+    /// <summary>Outro ajudante só toma o paciente do dono se custar menos que esta fração do custo do dono.</summary>
+    public const float StealFactor = 0.5f;
+
+    /// <summary>Custo extra de o paciente tratar a si mesmo.</summary>
+    public const float SelfPenaltyUnits = 1000f;
+
+    /// <summary>Custo por ponto de skill médica abaixo de 50.</summary>
+    public const float SkillPenaltyPerPoint = 20f;
+
+    private const float SkillPenaltyThreshold = 50f;
+
+    /// <summary>Custo extra de uma dupla cuja posse expirou há pouco (penalidade, não exclusão).</summary>
+    public const float ExpiredPenaltyUnits = 5000f;
+
+    /// <summary>Um ajudante Full a este custo ou menos cobre o paciente, e então não-médicos não são usados.</summary>
+    public const float NonMedicCoverUnits = 1500f;
+
+    /// <summary>Paciente → médico. <paramref name="penalty"/>(médico, paciente) soma custo (ex.: dupla expirada).</summary>
+    public static IReadOnlyDictionary<int, int> Assign(IReadOnlyList<PatientSlot> patients, IReadOnlyList<HelperSlot> helpers,
+        Func<int, int, bool> excluded, Func<int, int, float>? penalty = null)
+    {
+        var assignments = new Dictionary<int, int>();
+        var busyWithOthers = new HashSet<int>();
+        foreach (var patient in patients.OrderByDescending(p => p.MaxThreat).ThenBy(p => p.PatientId))
+        {
+            var eligible = helpers
+                .Where(h => h.Available && !excluded(h.MedicId, patient.PatientId) && (h.MedicId == patient.PatientId || !busyWithOthers.Contains(h.MedicId)))
+                .Select(h => (Helper: h, Cost: Cost(h, patient, penalty)))
+                .ToList();
+            var fullCovers = eligible.Any(e => e.Helper.Mandate == Mandate.Full && e.Cost <= NonMedicCoverUnits);
+            eligible = eligible.Where(e => Allowed(e.Helper, patient, fullCovers)).OrderBy(e => e.Cost).ThenBy(e => e.Helper.MedicId).ToList();
+            if (eligible.Count == 0) continue;
+
+            var chosen = eligible[0];
+            if (patient.Owner is { } owner && eligible.FirstOrDefault(e => e.Helper.MedicId == owner) is { Helper: not null } current
+                && (patient.OwnerApplying || chosen.Cost >= StealFactor * current.Cost))
+                chosen = current;
+
+            assignments[patient.PatientId] = chosen.Helper.MedicId;
+            if (chosen.Helper.MedicId != patient.PatientId) busyWithOthers.Add(chosen.Helper.MedicId);
+        }
+        return assignments;
+    }
+
+    private static float Cost(HelperSlot helper, PatientSlot patient, Func<int, int, float>? penalty) =>
+        Math.Abs(helper.X - patient.X) + VerticalPenalty * Math.Abs(helper.Y - patient.Y)
+        + SkillPenaltyPerPoint * Math.Max(0, SkillPenaltyThreshold - helper.MedicalSkill)
+        + (helper.MedicId == patient.PatientId ? SelfPenaltyUnits : 0)
+        + (penalty?.Invoke(helper.MedicId, patient.PatientId) ?? 0);
+
+    private static bool Allowed(HelperSlot helper, PatientSlot patient, bool fullCovers) => helper.Mandate switch
+    {
+        Mandate.Full => true,
+        Mandate.LifeSavingOnly => helper.MedicId == patient.PatientId || patient.Category == TriageCategory.Immediate && !fullCovers,
+        Mandate.SelfOnly => helper.MedicId == patient.PatientId,
+        _ => false,
+    };
+}

@@ -64,6 +64,8 @@ internal static class Commands
         }
         var mandates = round.Ownership.Mandates.Select(m => $"{Trace.NameOf(m.Key.MedicId)} → {Trace.NameOf(m.Key.PatientId)}{(m.Suspended ? " (suspensa)" : "")}").ToList();
         lines.Add($"posses: {(mandates.Count == 0 ? "nenhuma" : string.Join("; ", mandates))}");
+        var assigned = round.Assignments.Select(a => $"{Trace.NameOf(a.Key)} ← {Trace.NameOf(a.Value)}").ToList();
+        lines.Add($"atribuições: {(assigned.Count == 0 ? "nenhuma" : string.Join("; ", assigned))}");
         var disabled = round.Report.DisabledConditions.Concat(round.Report.DisabledInterventions).ToList();
         lines.Add($"catálogo: {round.ActiveCatalog.Interventions.Count} intervenções ativas{(disabled.Count == 0 ? "" : $"; desativadas: {string.Join(", ", disabled)}")}");
         if (round.ModUnresponsive) lines.Add("NT sem resposta: intervenções que dependem do handler do NT desativadas");

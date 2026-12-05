@@ -62,21 +62,21 @@ internal sealed class MedicRescueAllObjective : AIObjectiveRescueAll
     {
         if (Runtime.Round is not { } round || !Runtime.Enabled || Runtime.IsMultiplayerClient || !IsCanonical) return false;
         if (target.IsDead || target.Removed) return false;
-        var duty = DutyReader.Read(character, objectiveManager);
-        // Sem este filtro, um bot sem mandato pegaria a posse do paciente e travaria o médico.
-        if (MandatePolicy.For(duty, Runtime.Options) != Mandate.Full) return false;
-        if (!round.NeedsCare(target)) return false;
+        // Só o paciente que o despacho atribuiu a este bot (o despacho já aplica mandato e autocuidado).
+        if (round.AssignedMedic(target.ID) != character.ID || !round.NeedsCare(target)) return false;
         if (round.Ownership.OwnerOf(target.ID) is { } owner && owner != character.ID) return false;
+        var duty = DutyReader.Read(character, objectiveManager);
         if (Veto(target, duty) is { } veto)
         {
             round.Trace.Add(character.ID, target.ID, $"veto: {veto}");
             return false;
         }
-        var now = RoundCoordinator.Now;
-        // Até a Task 12 a dupla expirada fica excluída; depois vira penalidade no despacho.
-        return !round.Failures.Has(FailureMemory.Unreachable(character.ID, target.ID), now)
-            && !round.Failures.Has(FailureMemory.Expired(character.ID, target.ID), now);
+        // A dupla expirada não é excluída aqui: o despacho a penaliza (Task 12).
+        return !round.Failures.Has(FailureMemory.Unreachable(character.ID, target.ID), RoundCoordinator.Now);
     }
+
+    /// <summary>O despacho mudou a atribuição: reavalia os alvos no próximo quadro.</summary>
+    internal void RefreshTargets() => targetUpdateTimer = 0;
 
     /// <summary>Checagens de segurança do jogo base (AIObjectiveRescueAll.IsValidTargetForAI), na ordem de 02 §6.4.</summary>
     private string? Veto(Character target, DutyState duty)
