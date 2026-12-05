@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Núcleo puro: só BCL, sem nada do jogo (02 §3). O plugin compila estes mesmos fontes dentro da DLL dele. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>BotMedic.Core</RootNamespace>
+  </PropertyGroup>
+</Project>
