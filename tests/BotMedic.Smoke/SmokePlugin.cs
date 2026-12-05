@@ -18,8 +18,8 @@ public sealed class SmokePlugin : IBarotraumaPlugin
     /// <summary>Espera os bots nascerem e a sonda tentar de novo no início da rodada.</summary>
     private const double RoundWaitSeconds = 20;
 
-    /// <summary>Tempo para o médico chegar ao paciente no cenário A.</summary>
-    private const double ApproachSeconds = 25;
+    /// <summary>Tempo para o médico chegar, buscar o item e aplicar no cenário A.</summary>
+    private const double ApproachSeconds = 40;
 
     /// <summary>No cenário B, o paciente morre no meio da aproximação.</summary>
     private const double KillAfterSeconds = 3;
@@ -76,6 +76,8 @@ public sealed class SmokePlugin : IBarotraumaPlugin
             case Phase.ScenarioA when elapsed >= ApproachSeconds:
                 Say($"cenário A: paciente {Describe(patientA)}");
                 ReportMedics("cenário A");
+                if (patientA is not null)
+                    foreach (var line in BotMedic("PatientLines", patientA.Name)) Say($"cenário A: {line}");
                 patientB = Patients().Skip(1).FirstOrDefault();
                 Say($"cenário B: {StartBleeding(patientB)}");
                 Next(Phase.ScenarioB, now);
@@ -130,6 +132,12 @@ public sealed class SmokePlugin : IBarotraumaPlugin
             var loop = ((HumanAIController)medic.AIController).ObjectiveManager.Objectives.OfType<AIObjectiveLoop<Character>>()
                 .FirstOrDefault(o => o.GetType().Assembly.GetName().Name == "BotMedic");
             Say($"{scenario}: {medic.Name} enxerga {loop?.Targets.Count ?? 0} alvos; objetivo atual: {((HumanAIController)medic.AIController).ObjectiveManager.CurrentObjective?.DebugTag ?? "nenhum"}");
+            if (loop is not null && patientA is not null && scenario == "cenário A")
+            {
+                var valid = loop.GetType().GetMethod("IsValidTarget", BindingFlags.NonPublic | BindingFlags.Instance)?.Invoke(loop, [patientA]);
+                var unsafeHull = ((HumanAIController)medic.AIController).UnsafeHulls.Contains(patientA.CurrentHull!);
+                Say($"{scenario}: IsValidTarget({patientA.Name}) = {valid}; compartimento inseguro para o médico: {unsafeHull}");
+            }
             foreach (var line in BotMedic("WhyLines", medic.Name)) Say($"{scenario}: {line}");
         }
     }
