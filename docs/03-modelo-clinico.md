@@ -34,7 +34,7 @@ Número de 0 a 1 por achado: **o quão perto da morte ou da incapacitação**. *
 Categoria do paciente:
 - `Immediate`: ameaça máxima ≥ 0,8;
 - `Urgent`: ≥ 0,5;
-- `Delayed`: algum achado O ou D;
+- `Delayed`: algum achado O ou D, ou achado M, A, R ou C com ameaça abaixo de 0,5 (ex.: sangramento leve de membro; sem isso ele nunca seria tratado);
 - `Minor`: algum achado K ou X;
 - `None`: os demais casos.
 
