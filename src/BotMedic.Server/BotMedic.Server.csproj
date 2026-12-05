@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Build de todo multiplayer: servidor dedicado e host pelo menu (que roda o DedicatedServer como processo filho). -->
+  <PropertyGroup>
+    <GameAssembly>DedicatedServer.dll</GameAssembly>
+    <DefineConstants>$(DefineConstants);SERVER</DefineConstants>
+    <OutputPath>../../build/Server/</OutputPath>
+  </PropertyGroup>
+  <Import Project="../BotMedic.Plugin.props" />
+</Project>

@@ -1,0 +1,11 @@
+# ADR-0012 — Runner de testes próprio, sem pacotes
+- **Status:** Aceita (2026-12-05)
+- **Contexto:** o autor exige zero dependências externas. Frameworks de teste (xUnit, NUnit) seriam só de desenvolvimento, mas ainda assim pacotes externos.
+- **Decisão:**
+  - Um runner mínimo em `tests/BotMedic.Tests/Runner/`: descobre classes estáticas públicas terminadas em `Tests`, executa métodos estáticos públicos sem parâmetros e devolve o número de falhas como código de saída.
+  - Asserts próprios em `Check`.
+- **Alternativas consideradas:** xUnit só em desenvolvimento, tecnicamente aceitável, mas contrário à preferência do autor.
+- **Consequências:**
+  - (+) Zero pacotes; build e testes funcionam offline.
+  - (−) Sem integração com IDEs de teste. Se um dia for necessária, trocar por xUnit é mecânico (mesmos nomes de testes).
+- **Referências:** [06 §2](../06-estrategia-de-testes.md#2-organização-da-suíte); debate rodada 1 (B6).

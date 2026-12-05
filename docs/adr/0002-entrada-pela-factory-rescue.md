@@ -1,0 +1,18 @@
+# ADR-0002 — Entrada pela factory da ordem `rescue`, com subclasse de `AIObjectiveRescueAll`
+- **Status:** Aceita (2026-12-05)
+- **Contexto:**
+  - `AIObjectiveManager.CreateObjective` consulta as factories de plugin (`IAIObjectiveRegistrar`) antes do switch do jogo base.
+  - A ordem `rescue` é o objetivo autônomo médico de todas as profissões e também a ordem do jogador.
+  - O NT bloqueia `AIObjectiveRescueAll.IsValidTarget(Character)` por Harmony.
+  - `AIObjectiveRescue` é `internal`.
+- **Decisão:**
+  - Registrar uma factory que responde a `rescue` com `MedicRescueAllObjective : AIObjectiveRescueAll`.
+  - A subclasse sobrescreve `IsValidTarget` (**sem chamar o base**), `GetList`, `GetPriority`, `ObjectiveConstructor`, `Reset`, `RequireReports` e `IgnoreListClearInterval`/`ResetWhenClearingIgnoreList`.
+  - O atendimento por paciente é um objetivo próprio (`TreatPatientObjective`).
+- **Alternativas consideradas:**
+  - Tipo de topo novo, sem herdar: perderia as verificações do jogo por tipo (`is AIObjectiveRescueAll`, `HasOrder<AIObjectiveRescueAll>`).
+  - Harmony: proibido pelo ADR-0001.
+- **Consequências:**
+  - (+) Zero patch; o bloqueio do NT fica fora do caminho; ordens e objetivo autônomo usam a mesma entrada.
+  - (−) Precisamos replicar as checagens de segurança do jogo base (`IsValidTargetForAI` é privado) e cuidar do `FindSafety`, que só reconhece `AIObjectiveRescue` (ADR-0009).
+- **Referências:** [02 §6.1, §6.4](../02-arquitetura.md); pesquisa/01 §3–6; debate rodadas 1–2.

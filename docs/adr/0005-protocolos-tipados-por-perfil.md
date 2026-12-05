@@ -1,0 +1,18 @@
+# ADR-0005 — Protocolos em C# tipado, organizados em pacotes por perfil médico
+- **Status:** Aceita (2026-12-05)
+- **Contexto:**
+  - O conhecimento clínico muda quando o NT muda.
+  - Uma mini-linguagem em XML seria flexível, mas não pegaria mudanças de significado nem predicados perigosos, e viraria uma DSL a manter.
+  - O autor também planeja um overhaul médico próprio.
+- **Decisão:**
+  - Condições e intervenções são **definições tipadas em C#** (`ConditionDef`, `InterventionDef`), com predicados nomeados e motivos legíveis.
+  - Elas ficam agrupadas em **pacotes** (`IProtocolPack`) dentro do **perfil** do mod médico (`BotMedic.Profiles.Neurotrauma`), com os IDs centralizados (`NtIds`).
+  - O perfil implementa `IMedicalProfile` e também fornece o que é específico do mod: mapeamento de tipo sanguíneo, tags de contaminação e as funções de ETR. **O Core não conhece nenhum ID de mod.**
+  - O catálogo é validado no início da rodada contra os prefabs carregados, e só as entradas afetadas são desativadas.
+- **Alternativas consideradas:**
+  - XML com predicados compilados: frágil, sem verificação de tipos, custo de DSL.
+  - Regras espalhadas no código de execução: como no addon antigo.
+- **Consequências:**
+  - (+) Compilador e testes protegem as regras; trocar ou adicionar perfis não mexe no núcleo; IDs têm fonte única.
+  - (−) Ajustar um valor exige recompilar. Externalizar limiares em dados fica para quando houver necessidade comprovada.
+- **Referências:** [03](../03-modelo-clinico.md); [04 R1–R4](../04-guia-de-extensao.md); debate rodada 1 (B4).

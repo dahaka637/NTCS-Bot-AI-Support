@@ -1,0 +1,18 @@
+# ADR-0009 — Política única de prioridade; instância canônica; veto de segurança
+- **Status:** Aceita (2026-12-05)
+- **Contexto (fatos do jogo):**
+  - Ordens têm prioridade entre 60 e 70 e só vencem se forem estritamente maiores (o empate favorece o autônomo).
+  - O `FindSafety` fica em 80 fora do sub mesmo sem proteção, porque só reconhece `AIObjectiveRescue`.
+  - O teto de 90 do autocuidado some ao sobrescrever `GetPriority`.
+- **Decisão:**
+  - Uma única `PriorityPolicy` com valores fixos: 90 autocuidado com ameaça à vida; 85 ameaça à vida, médico ou ordem; 75 não-médico dentro do sub; 65 urgente; 45 operacional; 20 manutenção; 0 sem trabalho.
+  - Se o bot tem a instância de ordem (`GetOrder<MedicRescueAllObjective>()`), a autônoma cede.
+  - Paciente fora do sub exige mandato `Full` e traje com oxigênio; o socorrista desprotegido fica com 0.
+  - As checagens de segurança do jogo base são replicadas no `IsValidTarget`.
+- **Alternativas consideradas:**
+  - Herdar a prioridade do loop do jogo: teto de 59 para terceiros, empates errados.
+  - Constantes configuráveis: arbitragem imprevisível na v1.
+- **Consequências:**
+  - (+) Arbitragem previsível que respeita ordens e o perigo real (100).
+  - (−) Mudar uma constante exige ADR (receita R9).
+- **Referências:** [02 §6.4](../02-arquitetura.md#64-arbitragem-e-prioridades); debate rodadas 1–3.

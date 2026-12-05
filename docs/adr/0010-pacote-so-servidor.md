@@ -1,0 +1,18 @@
+# ADR-0010 — Pacote só-servidor no multiplayer; build Client só para singleplayer
+- **Status:** Aceita (2026-12-05)
+- **Contexto:**
+  - A IA roda no servidor no multiplayer e no cliente no singleplayer.
+  - Hospedar pelo menu sobe `./DedicatedServer` como processo filho (`MainMenuScreen.cs:949-1008`).
+  - Um pacote só com plugin e arquivos não sincronizados não obriga os clientes a instalar.
+- **Decisão:**
+  - Duas builds: Client (`Barotrauma.dll`) para o singleplayer e Server (`DedicatedServer.dll`) para todo o multiplayer.
+  - `plugin.xml` com `notSyncedInMultiplayer="true"` e os dois assemblies **sem** `<Conditional>`.
+  - A `Dependency` do NT CS no `filelist.xml` é obrigatória: sem ele, o jogo põe o pacote em `failedRegular` e nem o carrega (`ContentPackageManager.SetRegularEnumerable`).
+  - Nenhum conteúdo sincronizado (Items, Afflictions, Text, Orders).
+  - Falas são texto resolvido no servidor.
+- **Alternativas consideradas:** conteúdo sincronizado (ordens novas, textos), que obrigaria todos a instalar.
+- **Consequências:**
+  - (+) Adoção fácil: só quem hospeda instala.
+  - (−) Sem ordens novas no menu; falas no idioma do servidor.
+  - (−) A escolha de perfil não pode usar `<Conditional>` no `MainAssemblyInfo`: o jogo reavalia as dependências **antes** de descarregar e, com a condição falsa, pula o `UnloadPlugin` (`PluginInfoFile.UnloadFile`); o plugin fica órfão quando o NT CS sai da lista. Um segundo perfil exige revisar esta decisão.
+- **Referências:** [02 §13](../02-arquitetura.md#13-empacotamento-implantação-e-multiplayer); pesquisa/01 §13; revisão (a crítica foi retirada com essa evidência).

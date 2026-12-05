@@ -1,0 +1,17 @@
+# ADR-0007 — Tentativas com três eixos e evidência por marcador
+- **Status:** Aceita (2026-12-05)
+- **Contexto:**
+  - O NT engole exceções dos handlers, então "retornou" não prova nada.
+  - Drogas entram ao longo de até 30 s, e o NT atualiza a cada 2 s (configurável), então reler logo depois de aplicar leva a dose dupla.
+  - Jogadores e a própria progressão mexem nas mesmas afflictions.
+  - O AED zera a fibrilação, mas reverte a parada só por chance.
+- **Decisão:**
+  - Cada tentativa tem **execução** (`Recorded` antes de aplicar → `Triggered`/`ExecutionFailed`/`Uncertain`), **entrega** (exposição até gatilho + duração + intervalo) e **desfecho** (observado nos achados, não na tentativa).
+  - A execução é provada por **marcadores específicos** (`tourniqueted`, `bandaged`, `plastercast`, `needlec`, níveis `af*`, bateria).
+  - `Uncertain` mantém lockout conservador: max(nova dose; entrega + 2 intervalos; 30 s).
+  - O histórico é por paciente; o estado observado vale antes do histórico.
+- **Alternativas consideradas:** verificar por queda de sintoma (delta genérico) foi rejeitado: é estocástico e sofre interferência de outros efeitos.
+- **Consequências:**
+  - (+) Sem dose dupla por leitura precipitada; falha real é distinguida de incerteza.
+  - (−) Doses de jogadores ainda entrando continuam invisíveis (limitação declarada).
+- **Referências:** [02 §6.3](../02-arquitetura.md#63-tentativas-e-exposição); [03 §6](../03-modelo-clinico.md#6-evidência-de-execução); debate rodadas 1–3.

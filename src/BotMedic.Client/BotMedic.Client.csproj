@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Build do singleplayer. -->
+  <PropertyGroup>
+    <GameAssembly>Barotrauma.dll</GameAssembly>
+    <DefineConstants>$(DefineConstants);CLIENT</DefineConstants>
+    <OutputPath>../../build/Client/</OutputPath>
+  </PropertyGroup>
+  <Import Project="../BotMedic.Plugin.props" />
+  <ItemGroup>
+    <!-- Barotrauma.dll usa a versão 9.0 destas DLLs (distribuídas com o jogo); sem elas, tocar num ImmutableArray do jogo dá CS1705. O servidor usa a 8.0 do framework. -->
+    <Reference Include="$(GameDir)/System.Collections.Immutable.dll" Private="false" />
+    <Reference Include="$(GameDir)/System.Reflection.Metadata.dll" Private="false" />
+  </ItemGroup>
+</Project>

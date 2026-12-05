@@ -1,0 +1,21 @@
+# ADR-0008 — Seleção por faixas de ameaça + pontuação; ressuscitação por ETR
+- **Status:** Aceita (2026-12-05)
+- **Contexto:**
+  - MARCH rígido atrasa socorro (por exemplo, buscar adrenalina com o AED na mão).
+  - Pontuação pura dividida pelo tempo deixa um curativo rápido para um sangramento menor passar na frente do torniquete de um corte arterial.
+  - Uma regra de RCP "só sem nada ao alcance" deixava o socorrista sozinho fazendo RCP para sempre com um AED a poucos metros.
+- **Decisão:**
+  - Filtros rígidos primeiro.
+  - Só disputa a **faixa de ameaça mais alta com candidato viável** (≥ 0,8 / ≥ 0,5 / resto).
+  - Dentro dela: ameaça × benefício × P ÷ tempo, com peso de tier MARCH.
+  - Na parada cardíaca e na fibrilação, **todas** as opções (AED, adrenalina → AED, desfibrilador, RCP) competem por **tempo esperado até o retorno da circulação** (ETR), com carga do AED e continuidade pós-parada. As funções de ETR ficam no pacote do perfil, porque a mecânica é do mod.
+  - Desempate determinístico e histerese de 1,25×; um achado de faixa mais alta preempta sem margem.
+- **Alternativas consideradas:**
+  - MARCH estrito: atrasa casos como o do AED na mão.
+  - Utilidade pura: opaca e sujeita a oscilação.
+  - Behavior trees: rígidas para triagem entre pacientes.
+  - GOAP/HTN: complexidade desnecessária quando a ordem clínica já é conhecida.
+- **Consequências:**
+  - (+) Prioridade clínica correta e explicável; comportamento estável.
+  - (−) Os pesos e limiares precisam de calibração em jogo (roadmap).
+- **Referências:** [03 §4–5](../03-modelo-clinico.md#4-algoritmo-de-seleção); debate rodadas 1–4 e autorrevisões.

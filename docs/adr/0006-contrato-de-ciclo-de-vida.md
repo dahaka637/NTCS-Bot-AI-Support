@@ -1,0 +1,25 @@
+# ADR-0006 — Contrato de ciclo de vida: posse por atribuição, gerações, mandatos; descarregamento mínimo
+- **Status:** Aceita (2026-12-05)
+- **Contexto (fatos confirmados no código do jogo):**
+  - `OnSelected` chama `Reset`, que limpa os filhos sem abandoná-los.
+  - `CheckObjectiveState` não roda com filhos ativos.
+  - Filhos são recriados como **instâncias novas**.
+  - O `ignoreList` provoca `Reset` periódico.
+  - Bots incapacitados param de rodar a IA.
+  - Na revisão apareceram ainda dois riscos: o ciclo "expira e retoma" (starvation) e instâncias substituídas mexendo em estado novo.
+- **Decisão:**
+  - Posse e sessão chaveadas por **atribuição (médico, paciente)**, nunca por instância.
+  - **Gerações** dão autoridade só à instância atual.
+  - **Mandatos** com marcos únicos, teto de 60 s sem execução, precedência de expiração decidida pelo coordenador e **penalidade** de 30 s no despacho (outro socorrista assume, se houver; senão, o mesmo pode voltar).
+  - Reaquisição pelo mesmo dono preserva o mandato.
+  - Cancelamento checado em `Update` e imediatamente antes de pegar e de aplicar.
+  - Limpeza idempotente.
+  - No descarregamento, remover **só** os nossos objetivos (de `Objectives`, `CurrentOrders` e `DelayedObjectives`, parando a corrotina como o jogo faz), sem reconstruir os autônomos de todos os bots (o que zeraria trabalho alheio).
+- **Alternativas consideradas:**
+  - Posse por instância de objetivo: quebra a cada `Reset`.
+  - Renovação por qualquer atividade: permite starvation.
+  - `CreateAutonomousObjectives` no descarregamento: efeito colateral amplo.
+- **Consequências:**
+  - (+) Sem bot preso, sem oscilação, sem vazamento de reservas; previsível sob reconstruções.
+  - (−) Mais estado no coordenador e mais testes de contrato, aceitos.
+- **Referências:** [02 §6.1](../02-arquitetura.md#61-ciclo-de-vida-posse-e-sessões); debate rodadas 1–4.

@@ -1,0 +1,18 @@
+# ADR-0004 — Núcleo puro e módulos com fronteiras verificadas; uma DLL por lado
+- **Status:** Aceita (2026-12-05)
+- **Contexto:**
+  - Regras clínicas e de coordenação são a parte mais complexa e a mais sujeita a erro.
+  - O jogo não pode ser instanciado em testes.
+  - O loader oficial aceita assemblies extras, mas resolver dependências entre load contexts é uma fonte de risco.
+- **Decisão:**
+  - `BotMedic.Core` contém o domínio, **sem** referência ao jogo.
+  - Cada mod médico tem seu perfil puro (`BotMedic.Profiles.<Mod>`), que referencia só o Core.
+  - O adaptador do jogo (`BotMedic.Plugin`) é uma pasta de código compilada, junto com Core e perfis, em **uma DLL por lado** (`BotMedic.Client`/`BotMedic.Server`).
+  - As fronteiras são garantidas pelos csproj próprios de Core e perfis (compilados pelos testes) e por `ArchitectureTests`.
+- **Alternativas consideradas:**
+  - Projeto único: sem fronteira verificável.
+  - Várias DLLs via `ExtraAssemblyInfo`: modularidade em runtime sem ganho real, com mais risco de carregamento.
+- **Consequências:**
+  - (+) Domínio testável rapidamente; violação de fronteira quebra o build ou o teste; um arquivo por lado para distribuir.
+  - (−) Mapear jogo → modelo puro (`PatientReader`, `DutyReader`) tem custo, aceito.
+- **Referências:** [02 §3](../02-arquitetura.md#3-módulos-e-dependências); debate rodada 1 (B6).

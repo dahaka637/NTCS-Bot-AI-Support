@@ -1,0 +1,19 @@
+# ADR-0011 — Sonda só-leitura do NT por reflexão; modos heurístico/restrito; vivacidade
+- **Status:** Aceita (2026-12-05)
+- **Contexto:**
+  - `ApplyTreatment` do NT exige paciente **e** socorrista registrados como NTHuman, e o marcador `luabotomy` não prova esse registro.
+  - Com `NT_Calculations` desligado, os handlers dos itens rodam, mas a fisiologia não.
+  - `NT_vanillaSkillCheck` troca a fórmula de skill.
+  - O NT é carregado pelo LuaCs em outro load context, mas a reflexão entre contexts é viável.
+- **Decisão:**
+  - `NtProbe` (em `Integration/Neurotrauma/`) lê, **só por reflexão de leitura e protegido**, `NTHuman.NTHumans` (`Dictionary<Character, NTHuman>`) e o `NTConfig`, conferindo a forma e a identidade do tipo `Character`.
+  - Se falhar → **modo heurístico = restrito**: registro ≈ `luabotomy` + 2 s; intervenções `NeedsModProcessing` desligadas; gate de risco pessimista; nova tentativa a cada rodada e a cada 30 s.
+  - **Vivacidade:** 3 `Uncertain` seguidos em pacientes distintos → NT "sem resposta".
+  - Esta é a **única** reflexão permitida sobre código de outro mod ou do jogo. Reflexão sobre os nossos próprios assemblies (runner de testes, `ArchitectureTests`) é permitida.
+- **Alternativas consideradas:**
+  - Confiar no `luabotomy`: falso positivo.
+  - Exigir LuaCs para consultar o NT: viola o ADR-0001.
+- **Consequências:**
+  - (+) Prontidão verificável quando possível; comportamento seguro quando não.
+  - (−) Acoplamento a dois nomes internos do NT, com fallback; revisar a cada versão (receita R3).
+- **Referências:** [02 §6.2](../02-arquitetura.md#62-prontidão-modos-e-perfil-de-runtime); debate rodadas 2–3.
