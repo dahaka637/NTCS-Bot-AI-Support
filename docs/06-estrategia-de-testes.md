@@ -23,7 +23,7 @@ tests/BotMedic.Tests/
   Runner/   TestRunner.cs, Check.cs
   Fixtures/ Snap.cs (pacientes), Fx.cs (médicos, itens, catálogo NT, Sel)
   Architecture/ ArchitectureTests.cs
-  Core/       Model/, Clinical/, Treatment/, Doses/, Policy/, Coordination/
+  Core/       Model/, Clinical/, Treatment/, Doses/, Policy/, Coordination/, Resilience/
   Profiles/Neurotrauma/  NeurotraumaProfileTests, CatalogTests, AssessorTests, SelectorTests, ResuscitationTests,
                          BloodSelectionTests, FluidTests, AirwayTests, OperationalTests, MaintenanceTests
 ```
@@ -77,7 +77,7 @@ Cada linha tem pelo menos um teste nomeado no plano:
 | CEN-11 | Fora do sub | Paciente na água fora do sub; médico sem traje | `veto: fora do sub sem proteção`; o médico não sai | 7 |
 | CEN-12 | Não-médicos e configurações | Sem médico; engenheiro perto de paciente com corte arterial e torniquete na mochila; repetir em combate e com `botmedic.nonmedic` desligado; médico ocioso × médico consertando com bandagem suja pendente; `botmedic.selfcare` desligado | O engenheiro aplica só no primeiro caso; manutenção só com o médico ocioso; sem autocuidado quando desligado | 18 |
 | CEN-13 | Falas | CEN-01, CEN-02 e CEN-18 com `botmedic.speech` ligado | Uma fala por evento, respeitando o cooldown | 20 |
-| CEN-14 | Matriz de multiplayer | Singleplayer; `./DedicatedServer` com o BotMedic; host pelo menu; cliente **sem** o BotMedic conectando | Client carrega no SP; Server no dedicado e no host; o cliente entra sem baixar o BotMedic; CEN-01 funciona em todos | 1, 20 |
+| CEN-14 | Matriz de multiplayer | Singleplayer; `./DedicatedServer` com o BotMedic; host pelo menu; cliente **sem** o BotMedic conectando; cliente **com** o BotMedic conectando; SP → MP → SP | Client carrega no SP; Server no dedicado e no host; o cliente entra sem baixar o BotMedic; o cliente com o BotMedic não age localmente; CEN-01 funciona em todos | 1, 20 |
 | CEN-15 | Falhas e descarregamento | `botmedic debug throw`; `NT_Calculations` desligado; `botmedic debug nt-silent`; desativar o mod no menu | Modo degradado com motivo e sessões canceladas; modo restrito (intervenções `NeedsModProcessing` rejeitadas); `NT sem resposta` depois de 3 `Uncertain` em pacientes distintos; sem aviso do `PluginUnloadVerifier` | 2, 19 |
 | CEN-16 | Pneumotórax | `giveaffliction pneumothorax 40 "<bot>"` | Agulha no torso; `needlec` aparece; sem segunda agulha enquanto ativa | 14 |
 | CEN-17 | Fratura de perna | `giveaffliction fracturedextremity 80 "<bot>" LeftLeg` | Bandagem → gesso; `plastercast 100` | 15 |

@@ -91,12 +91,13 @@ src/BotMedic.Core/                         namespace BotMedic.Core
   Doses/        ExecutionState, Attempt, DoseHistory
   Policy/       Mandate, DutyState, BotMedicOptions, MandatePolicy, PriorityInput, PriorityPolicy
   Coordination/ AssignmentKey, Ownership, Reservations, FailureMemory, Dispatcher (+ PatientSlot, HelperSlot)
+  Resilience/   CircuitBreaker, Throttle (lógica pura do Guard e do Log, testada no runner)
 src/BotMedic.Profiles.Neurotrauma/        namespace BotMedic.Profiles.Neurotrauma
   NtIds.cs, NeurotraumaProfile.cs (implementa IMedicalProfile: metadados, pacotes, sangue, contaminação)
   Packs/        HemorrhagePack, CirculationPack (com as funções de ETR do NT), AirwayPack, OperationalPack, MaintenancePack
 src/BotMedic.Plugin/                       namespace BotMedic
   BotMedicPlugin.cs                        raiz de composição
-  Runtime/      Runtime, RoundCoordinator, Guard (+CircuitBreaker), Readiness, Unloader
+  Runtime/      Runtime, RoundCoordinator, Guard (usa o CircuitBreaker do Core), Readiness, Unloader
   Integration/  IMedicalRuntimeProbe, IItemInspector;  Neurotrauma/NtProbe, Neurotrauma/NtItemInspector
   Game/         LimbMap, PatientReader, DutyReader, ItemFinder
   AI/           RescueFactory, MedicRescueAllObjective, TreatPatientObjective, TreatmentSession
