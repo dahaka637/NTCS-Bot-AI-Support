@@ -76,6 +76,9 @@ public sealed class Ownership
 
     public bool IsOwner(AssignmentKey key) => byPatient.TryGetValue(key.PatientId, out var mandate) && mandate.Key == key;
 
+    /// <summary>Mandatos atuais (para diagnóstico).</summary>
+    public IEnumerable<(AssignmentKey Key, bool Suspended)> Mandates => byPatient.Values.Select(m => (m.Key, m.Suspended));
+
     /// <summary>Id do médico dono do paciente, ou <c>null</c>.</summary>
     public int? OwnerOf(int patientId) => byPatient.TryGetValue(patientId, out var mandate) ? mandate.Key.MedicId : null;
 

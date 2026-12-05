@@ -27,7 +27,9 @@ public sealed class BotMedicPlugin : IBarotraumaPlugin
     private ISimpleHookService? hooks;
     private PluginRoundStartedDelegate? onRoundStarted;
     private PluginOnPreUpdateDelegate? onPreUpdate;
-    private Action? retryProbeOnTimer;
+    private PluginRoundEndedDelegate? onRoundEnded;
+    private PluginOnCharacterCreated? onCharacterCreated;
+    private Action? preUpdate;
     private double nextProbeRetry;
 
     public void Init()
@@ -41,12 +43,16 @@ public sealed class BotMedicPlugin : IBarotraumaPlugin
 
             // O C# do NT sobe depois deste plugin (o LuaCs o carrega mais tarde): a sonda nasce heurística e tenta de novo.
             Runtime.Probe = NtProbe.Create();
-            retryProbeOnTimer = RetryProbeOnTimer;
-            onRoundStarted = _ => Guard.Run("rodada", RetryProbe);
-            onPreUpdate = _ => Guard.Run("quadro", retryProbeOnTimer);
+            preUpdate = PreUpdate;
+            onPreUpdate = _ => Guard.Run("quadro", preUpdate);
+            onRoundStarted = _ => Guard.Run("rodada", OnRoundStarted);
+            onRoundEnded = _ => Guard.Run("rodada", OnRoundEnded);
+            onCharacterCreated = c => Guard.Run("personagem", () => Runtime.Round?.OnCharacterCreated(c));
             hooks = PluginServiceProvider.GetService<ISimpleHookService>();
-            hooks.RegisterHook(onRoundStarted);
             hooks.RegisterHook(onPreUpdate);
+            hooks.RegisterHook(onRoundStarted);
+            hooks.RegisterHook(onRoundEnded);
+            hooks.RegisterHook(onCharacterCreated);
 
             PluginServiceProvider.GetService<IAIObjectiveRegistrar>().RegisterObjectiveFactory(new RescueFactory());
 
@@ -65,11 +71,14 @@ public sealed class BotMedicPlugin : IBarotraumaPlugin
     public void Dispose()
     {
         Runtime.Enabled = false;
+        Guard.Run("descarregar", () => Runtime.Round?.EndAll("BotMedic descarregado"));
         Guard.Run("descarregar", Unloader.RemoveOurObjectives);
         Guard.Run("descarregar", () =>
         {
-            if (onRoundStarted is not null) hooks?.DeregisterHook(onRoundStarted);
             if (onPreUpdate is not null) hooks?.DeregisterHook(onPreUpdate);
+            if (onRoundStarted is not null) hooks?.DeregisterHook(onRoundStarted);
+            if (onRoundEnded is not null) hooks?.DeregisterHook(onRoundEnded);
+            if (onCharacterCreated is not null) hooks?.DeregisterHook(onCharacterCreated);
         });
         Guard.Run("descarregar", () =>
         {
@@ -85,21 +94,35 @@ public sealed class BotMedicPlugin : IBarotraumaPlugin
         hooks = null;
         onRoundStarted = null;
         onPreUpdate = null;
-        retryProbeOnTimer = null;
+        onRoundEnded = null;
+        onCharacterCreated = null;
+        preUpdate = null;
     }
 
-    private static void RetryProbe()
+    // Uma rodada nova encerra a anterior: no servidor o RoundEnded pode não chegar.
+    private static void OnRoundStarted()
     {
-        if (!Runtime.IsMultiplayerClient) Runtime.Probe?.RetryIfHeuristic();
+        if (Runtime.IsMultiplayerClient) return;
+        Runtime.Round?.EndAll("nova rodada");
+        Runtime.Round = new RoundCoordinator();
+        Runtime.Probe?.RetryIfHeuristic();
+    }
+
+    private static void OnRoundEnded()
+    {
+        Runtime.Round?.EndAll("fim da rodada");
+        Runtime.Round = null;
     }
 
     // Roda a cada quadro: sem alocação.
-    private void RetryProbeOnTimer()
+    private void PreUpdate()
     {
+        if (Runtime.IsMultiplayerClient) return;
+        Runtime.Round?.Tick();
         if (Runtime.Probe?.Mode != ProbeModes.Heuristic) return;
         var now = Runtime.RealTime;
         if (now < nextProbeRetry) return;
         nextProbeRetry = now + ProbeRetrySeconds;
-        RetryProbe();
+        Runtime.Probe.RetryIfHeuristic();
     }
 }

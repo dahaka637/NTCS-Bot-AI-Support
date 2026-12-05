@@ -20,6 +20,9 @@ internal static class Runtime
 
     internal static IMedicalRuntimeProbe? Probe;
 
+    /// <summary>Fatos da rodada em andamento; <c>null</c> fora de rodada.</summary>
+    internal static RoundCoordinator? Round;
+
     /// <summary>Tempo real monotônico em segundos; não pausa com o jogo. Usado pelo Guard e pelo Log.</summary>
     internal static double RealTime => Environment.TickCount64 / 1000.0;
 
@@ -42,5 +45,6 @@ internal static class Runtime
         FactoryHits = 0;
         InjectedBots.Clear();
         Probe = null;
+        Round = null;
     }
 }
