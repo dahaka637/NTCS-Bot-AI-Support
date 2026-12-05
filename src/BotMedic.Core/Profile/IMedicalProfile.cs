@@ -1,0 +1,23 @@
+namespace BotMedic.Core;
+
+/// <summary>
+/// Contrato de um perfil médico (E-02): metadados do mod, pacotes de protocolos, mapeamento de tipo sanguíneo e de
+/// contaminação, e a condição de parada cardíaca. O Core não conhece IDs de nenhum mod.
+/// </summary>
+public interface IMedicalProfile
+{
+    string Id { get; }
+    string ContentPackageName { get; }
+    string WorkshopId { get; }
+    IReadOnlyList<string> SupportedVersions { get; }
+    IReadOnlyList<IProtocolPack> Packs { get; }
+
+    /// <summary>Id da condição de parada cardíaca (continuidade pós-parada).</summary>
+    string ArrestConditionId { get; }
+
+    BloodGroup? BloodGroupOfAffliction(string afflictionId);
+
+    BloodGroup? BloodGroupOfItem(string itemId);
+
+    bool IsContaminationTag(string tag);
+}

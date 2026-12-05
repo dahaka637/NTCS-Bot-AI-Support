@@ -1,4 +1,5 @@
 using BotMedic.Core;
+using BotMedic.Profiles.Neurotrauma;
 
 namespace BotMedic.Tests;
 
@@ -11,5 +12,11 @@ public static class ArchitectureTests
     {
         foreach (var r in typeof(CircuitBreaker).Assembly.GetReferencedAssemblies())
             Check.True(Bcl.Any(p => r.Name!.StartsWith(p, StringComparison.Ordinal)), $"Core referencia {r.Name}");
+    }
+
+    public static void Profiles_ReferenceOnlyCoreAndBcl()
+    {
+        foreach (var r in typeof(NeurotraumaProfile).Assembly.GetReferencedAssemblies())
+            Check.True(r.Name == "BotMedic.Core" || Bcl.Any(p => r.Name!.StartsWith(p, StringComparison.Ordinal)), $"perfil referencia {r.Name}");
     }
 }

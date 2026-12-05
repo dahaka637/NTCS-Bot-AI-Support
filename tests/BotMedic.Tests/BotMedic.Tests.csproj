@@ -9,5 +9,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/BotMedic.Core/BotMedic.Core.csproj" />
+    <ProjectReference Include="../../src/BotMedic.Profiles.Neurotrauma/BotMedic.Profiles.Neurotrauma.csproj" />
   </ItemGroup>
 </Project>

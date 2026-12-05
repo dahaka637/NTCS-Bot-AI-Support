@@ -1,0 +1,39 @@
+using System.Text.RegularExpressions;
+
+namespace BotMedic.Tests;
+
+public static class CatalogTests
+{
+    public static void Validate_DisablesInterventionWithMissingItem_KeepsOthers()
+    {
+        var valid = Fx.Nt.Validate(_ => true, item => item != "tourniquet", out var rep);
+        Check.True(rep.DisabledInterventions.Contains("tourniquet"));
+        Check.True(valid.Interventions.Any(i => i.Id == "bandage"));
+    }
+
+    public static void Validate_DisablesConditionWithMissingAffliction()
+    {
+        Fx.Nt.Validate(a => a != "arterialcut", _ => true, out var rep);
+        Check.True(rep.DisabledConditions.Contains("arterial_bleed"));
+    }
+
+    public static void AllDefaultIdsAreNonEmptyAndUnique()
+    {
+        var ids = Fx.Nt.Interventions.Select(i => i.Id).Concat(Fx.Nt.Conditions.Select(c => c.Id)).ToList();
+        Check.Equal(ids.Count, ids.Distinct().Count());
+        Check.True(ids.All(s => !string.IsNullOrWhiteSpace(s)));
+    }
+
+    // Só roda com NTCS_CONTENT_DIR e BAROTRAUMA_CONTENT_DIR definidos (conteúdo do NT CS e do jogo base); sem eles, aparece como IGNORADO.
+    public static void InstalledNt_ContainsAllIds()
+    {
+        var dirs = new[] { "NTCS_CONTENT_DIR", "BAROTRAUMA_CONTENT_DIR" }.Select(Environment.GetEnvironmentVariable).ToArray();
+        if (dirs.Any(d => d is null)) Check.Skip("defina NTCS_CONTENT_DIR e BAROTRAUMA_CONTENT_DIR");
+        var ids = dirs.SelectMany(d => Directory.EnumerateFiles(d!, "*.xml", SearchOption.AllDirectories))
+            .SelectMany(f => Regex.Matches(File.ReadAllText(f), "identifier=\"([^\"]+)\"", RegexOptions.IgnoreCase).Select(m => m.Groups[1].Value.ToLowerInvariant()))
+            .ToHashSet();
+        var needed = Fx.Nt.Conditions.SelectMany(c => c.RequiredAfflictionIds)
+            .Concat(Fx.Nt.Interventions.SelectMany(i => i.RequiredAfflictionIds.Concat(i.ItemIds).Concat(i.RequiredContent.Values)));
+        foreach (var id in needed) Check.True(ids.Contains(id), $"ID ausente no conteúdo instalado: {id}");
+    }
+}
