@@ -20,6 +20,9 @@ public sealed class PatientSnapshot(int patientId, double time, Vitals vitals, I
 
     public float Get(string id, BodySite site) => strengths.GetValueOrDefault((id, site));
 
+    /// <summary>Todas as leituras (uma por affliction e local), para diagnóstico.</summary>
+    public IEnumerable<AfflictionReading> Readings => strengths.Select(kv => new AfflictionReading(kv.Key.Id, kv.Key.Site, kv.Value));
+
     /// <summary>Força no corpo inteiro (<see cref="BodySite.Body"/>).</summary>
     public float Body(string id) => Get(id, BodySite.Body);
 

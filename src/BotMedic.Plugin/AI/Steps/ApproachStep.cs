@@ -18,7 +18,7 @@ internal sealed class ApproachStep : IStepHandler
                 CloseEnough = CloseEnoughDistance,
             }) switch
     {
-        ChildState.Completed => StepResult.Advance(SessionStep.Release, "chegou"), // temporário: na Task 11 avança para Acquire
+        ChildState.Completed => StepResult.Advance(SessionStep.Acquire, "chegou"),
         ChildState.Failed => Unreachable(ctx),
         _ => StepResult.Running(),
     };

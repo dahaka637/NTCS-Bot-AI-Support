@@ -24,6 +24,17 @@ internal sealed class TreatmentSession(AssignmentKey key)
 
     internal SessionOutcome? Outcome;
 
+    /// <summary>Tratamento escolhido em andamento (intervenção, local e item).</summary>
+    internal Candidate? Current;
+
+    internal double? ApplyStartedAt;
+    internal long? AttemptId;
+
+    /// <summary>Leitura do paciente imediatamente antes da aplicação, para a evidência.</summary>
+    internal PatientSnapshot? Before;
+
+    internal double AppliedAt;
+
     /// <summary>Recomeça para um novo mandato, depois que o anterior terminou.</summary>
     internal void Restart()
     {
@@ -31,5 +42,9 @@ internal sealed class TreatmentSession(AssignmentKey key)
         StepStartedAt = 0;
         DistanceBucket = int.MaxValue;
         Outcome = null;
+        Current = null;
+        ApplyStartedAt = null;
+        AttemptId = null;
+        Before = null;
     }
 }

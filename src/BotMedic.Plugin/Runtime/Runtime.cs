@@ -21,6 +21,13 @@ internal static class Runtime
 
     internal static IMedicalRuntimeProbe? Probe;
 
+    /// <summary>Perfil médico ativo, o inspetor de itens dele e o catálogo dos pacotes (montados na raiz de composição).</summary>
+    internal static IMedicalProfile? Profile;
+
+    internal static IItemInspector? Inspector;
+
+    internal static Catalog? Catalog;
+
     /// <summary>Opções da política; com os padrões até a Task 18 ligá-las às configurações.</summary>
     internal static BotMedicOptions Options = new();
 
@@ -49,6 +56,9 @@ internal static class Runtime
         FactoryHits = 0;
         InjectedBots.Clear();
         Probe = null;
+        Profile = null;
+        Inspector = null;
+        Catalog = null;
         Round = null;
     }
 }

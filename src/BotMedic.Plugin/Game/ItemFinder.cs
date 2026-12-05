@@ -1,0 +1,64 @@
+using Barotrauma;
+using BotMedic.Core;
+using Microsoft.Xna.Framework;
+
+namespace BotMedic;
+
+/// <summary>Procura itens de tratamento para o médico e decide se é seguro pegá-los (FR-04: nunca de outro personagem).</summary>
+internal static class ItemFinder
+{
+    private const float InventorySeconds = 1;
+
+    /// <summary>Tempo até a mão de um item no mundo: distância ÷ 300 + 1 s (03 §4).</summary>
+    private const float WorldUnitsPerSecond = 300;
+
+    private static readonly InvSlotType[] Hands = [InvSlotType.RightHand, InvSlotType.LeftHand];
+
+    /// <summary>Opções na mão, no inventário (inclusive mochilas) e no mundo do mesmo submarino.</summary>
+    internal static IReadOnlyList<ItemOption> Options(Character medic, IReadOnlySet<string> itemIds, RoundCoordinator round, AssignmentKey key, double now)
+    {
+        var options = new List<ItemOption>();
+        var seen = new HashSet<ushort>();
+        foreach (var item in medic.HeldItems) Add(item, ItemSource.InHand, 0);
+        foreach (var item in medic.Inventory.AllItems)
+        {
+            Add(item, ItemSource.Inventory, InventorySeconds);
+            foreach (var inner in item.ContainedItems) Add(inner, ItemSource.Inventory, InventorySeconds);
+        }
+        foreach (var item in Item.ItemList)
+        {
+            if (!itemIds.Contains(item.Prefab.Identifier.Value) || !SameSub(medic, item)) continue;
+            if (round.Failures.Has(FailureMemory.UnreachableItem(medic.ID, item.ID), now) || !IsSafeToTake(medic, item, round, key, now, requireReach: false)) continue;
+            Add(item, ItemSource.World, Vector2.Distance(medic.WorldPosition, item.WorldPosition) / WorldUnitsPerSecond + 1);
+        }
+        return options;
+
+        void Add(Item item, ItemSource source, float seconds)
+        {
+            if (item.Removed || !itemIds.Contains(item.Prefab.Identifier.Value) || !seen.Add(item.ID)) return;
+            if (Runtime.Inspector is { } inspector) options.Add(inspector.Describe(item, source, seconds));
+        }
+    }
+
+    /// <summary>
+    /// Nunca de outro personagem (nem em contêiner aninhado), com condição, sem reserva de outra dupla e, se pedido,
+    /// ao alcance do médico. Chamada antes da busca e de novo imediatamente antes de pegar.
+    /// </summary>
+    internal static bool IsSafeToTake(Character medic, Item item, RoundCoordinator round, AssignmentKey key, double now, bool requireReach) =>
+        !item.Removed && item.Condition > 0
+        && (item.GetRootInventoryOwner() is not Character owner || owner == medic)
+        && !round.Reservations.IsReservedByOther(item.ID, key, now)
+        && (!requireReach || medic.CanInteractWith(item));
+
+    /// <summary>Põe o item com o médico: nas mãos se possível, senão em qualquer espaço.</summary>
+    internal static bool TakeItem(Character medic, Item item) =>
+        medic.Inventory.TryPutItem(item, medic, Hands) || medic.Inventory.TryPutItem(item, medic);
+
+    internal static Item? Resolve(int entityId) => Entity.FindEntityByID((ushort)entityId) as Item;
+
+    /// <summary>O item está com o médico (mão ou inventário).</summary>
+    internal static bool IsWithMedic(Character medic, Item item) => !item.Removed && item.GetRootInventoryOwner() == medic;
+
+    private static bool SameSub(Character medic, Item item) =>
+        item.Submarine is { } sub && (medic.Submarine is null || sub == medic.Submarine || medic.Submarine.IsConnectedTo(sub));
+}

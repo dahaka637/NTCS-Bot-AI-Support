@@ -8,6 +8,7 @@ internal static class DutyReader
 {
     private static readonly Identifier RescueOrder = "rescue".ToIdentifier();
     private static readonly Identifier WaitOrder = "wait".ToIdentifier();
+    private static readonly Identifier MedicalSkill = "medical".ToIdentifier();
 
     internal static bool IsMedic(Character character) =>
         character.Info?.Job?.Prefab.Identifier.Value.Contains("medicaldoctor", StringComparison.OrdinalIgnoreCase) == true;
@@ -23,6 +24,11 @@ internal static class DutyReader
         HasDivingProtection: HasDivingProtection(character));
 
     internal static Mandate Mandate(Character character, AIObjectiveManager manager) => MandatePolicy.For(Read(character, manager), Runtime.Options);
+
+    /// <summary>O socorrista como a seleção o vê (Task 11, Passo 1).</summary>
+    internal static MedicProfile MedicProfileOf(Character character) => new(
+        character.ID, character.GetSkillLevel(MedicalSkill), IsMedic(character), character.AnimController.SimplePhysicsEnabled,
+        Runtime.Probe?.VanillaSkillCheck, Restricted: Runtime.Probe?.ProcessingKnown != true);
 
     /// <summary>Traje de mergulho com oxigênio e sem falta de ar.</summary>
     internal static bool HasDivingProtection(Character character) => HumanAIController.HasDivingSuit(character) && !character.IsLowInOxygen;

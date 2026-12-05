@@ -27,6 +27,9 @@ public sealed class Catalog
 
     public InterventionDef? Find(string interventionId) => Interventions.FirstOrDefault(i => i.Id == interventionId);
 
+    /// <summary>Cópia sem as intervenções escolhidas (ex.: as que dependem do handler de um mod que parou de responder).</summary>
+    public Catalog WithoutInterventions(Func<InterventionDef, bool> remove) => new(Conditions, Interventions.Where(i => !remove(i)).ToList());
+
     /// <summary>
     /// Desativa o que depende de conteúdo ausente: condição ou intervenção com affliction exigida que falta, e intervenção
     /// sem nenhum item restante. Um item sai se ele, ou o conteúdo que ele exige, não existir; os demais ficam.

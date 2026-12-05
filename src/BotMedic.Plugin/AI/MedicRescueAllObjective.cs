@@ -65,7 +65,7 @@ internal sealed class MedicRescueAllObjective : AIObjectiveRescueAll
         var duty = DutyReader.Read(character, objectiveManager);
         // Sem este filtro, um bot sem mandato pegaria a posse do paciente e travaria o médico.
         if (MandatePolicy.For(duty, Runtime.Options) != Mandate.Full) return false;
-        if (!RoundCoordinator.NeedsCare(target)) return false;
+        if (!round.NeedsCare(target)) return false;
         if (round.Ownership.OwnerOf(target.ID) is { } owner && owner != character.ID) return false;
         if (Veto(target, duty) is { } veto)
         {
@@ -95,14 +95,17 @@ internal sealed class MedicRescueAllObjective : AIObjectiveRescueAll
         return null;
     }
 
-    // Temporário até a Task 9: sem avaliação clínica, todo alvo conta como urgente.
+    // A prioridade segue o paciente mais grave entre os alvos.
     // GetOrderPriority só vale para ordens: com outro objetivo, o jogo desreferencia null.
     private float ComputePriority()
     {
         var isOrder = objectiveManager.IsOrder(this);
         var duty = DutyReader.Read(character, objectiveManager);
-        var hasWork = Targets.Count > 0 && Runtime.Round is not null;
-        return PriorityPolicy.For(new PriorityInput(MandatePolicy.For(duty, Runtime.Options), hasWork ? TriageCategory.Urgent : TriageCategory.None,
+        var category = Runtime.Round is { } round
+            ? Targets.Select(t => round.AssessmentOf(t.ID)?.Category ?? TriageCategory.None).DefaultIfEmpty(TriageCategory.None).Max()
+            : TriageCategory.None;
+        var hasWork = category != TriageCategory.None;
+        return PriorityPolicy.For(new PriorityInput(MandatePolicy.For(duty, Runtime.Options), category,
             IsSelf: false, HasExecutableWork: hasWork, IsOrder: isOrder, OrderPriority: isOrder ? objectiveManager.GetOrderPriority(this) : 0,
             RescuerIsMedic: duty.IsMedic, YieldToOrderInstance: !IsCanonical, OutsideUnprotected: duty.OutsideSub && !duty.HasDivingProtection));
     }

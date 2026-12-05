@@ -17,6 +17,13 @@ public static class CatalogTests
         Check.True(rep.DisabledConditions.Contains("arterial_bleed"));
     }
 
+    public static void WithoutInterventions_KeepsConditionsAndTheRest()
+    {
+        var reduced = Fx.Nt.WithoutInterventions(i => i.UsesProfileHandler);
+        Check.Equal(Fx.Nt.Conditions.Count, reduced.Conditions.Count);
+        Check.Equal("antibiotic_glue", string.Join(",", reduced.Interventions.Select(i => i.Id)));
+    }
+
     public static void AllDefaultIdsAreNonEmptyAndUnique()
     {
         var ids = Fx.Nt.Interventions.Select(i => i.Id).Concat(Fx.Nt.Conditions.Select(c => c.Id)).ToList();

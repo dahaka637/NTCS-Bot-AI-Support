@@ -13,7 +13,7 @@ internal static class Commands
 
     // O jogo chama o handler sem try/catch: uma exceção aqui derrubaria o cliente.
     internal static void Register(IDebugConsole console) =>
-        console.RegisterCommand(Name, "botmedic status | botmedic why \"<bot>\" | botmedic debug throw (com botmedic.debug ligado)", CommandFlags.None,
+        console.RegisterCommand(Name, "botmedic status | why \"<bot>\" | patient \"<nome>\" | debug throw (com botmedic.debug ligado)", CommandFlags.None,
             args => Guard.Run("comando", () => Run(console, args)));
 
     internal static void Unregister(IDebugConsole console) => console.DeregisterCommand(Name);
@@ -25,6 +25,9 @@ internal static class Commands
             case ["status"]:
                 foreach (var line in StatusLines()) console.NewMessage(line);
                 break;
+            case ["patient", .. var patientName] when patientName.Length > 0:
+                foreach (var line in PatientLines(string.Join(' ', patientName))) console.NewMessage(line);
+                break;
             case ["why", .. var name] when name.Length > 0:
                 foreach (var line in WhyLines(string.Join(' ', name))) console.NewMessage(line);
                 break;
@@ -33,7 +36,7 @@ internal static class Commands
                     Guard.Run("debug", () => throw new InvalidOperationException("exceção de teste (botmedic debug throw)"));
                 break;
             default:
-                console.NewMessage(Settings.Debug ? "Uso: botmedic status | why \"<bot>\" | debug throw" : "Uso: botmedic status | why \"<bot>\"");
+                console.NewMessage(Settings.Debug ? "Uso: botmedic status | why \"<bot>\" | patient \"<nome>\" | debug throw" : "Uso: botmedic status | why \"<bot>\" | patient \"<nome>\"");
                 break;
         }
     }
@@ -49,6 +52,9 @@ internal static class Commands
 
         lines.Add($"ativo: {(Runtime.Enabled ? "sim" : "não")}; degradado: {(Runtime.Degraded ? $"sim ({Runtime.DegradedReason})" : "não")}");
         lines.AddRange(Runtime.Probe?.DiagnosticLines() ?? ["sonda: ausente"]);
+        if (Runtime.Profile is { } profile)
+            lines.Add(Readiness.PackageEnabled(profile.ContentPackageName, out var version)
+                ? $"perfil: {profile.ContentPackageName} {version}" : $"perfil: {profile.ContentPackageName} não está ativo");
         var bots = Runtime.InjectedBots.Count == 0 ? "nenhum" : string.Join(", ", Runtime.InjectedBots);
         lines.Add($"injeção: {Runtime.FactoryHits} objetivos desde o carregamento; bots: {bots}");
         if (Runtime.Round is not { } round)
@@ -58,6 +64,29 @@ internal static class Commands
         }
         var mandates = round.Ownership.Mandates.Select(m => $"{Trace.NameOf(m.Key.MedicId)} → {Trace.NameOf(m.Key.PatientId)}{(m.Suspended ? " (suspensa)" : "")}").ToList();
         lines.Add($"posses: {(mandates.Count == 0 ? "nenhuma" : string.Join("; ", mandates))}");
+        var disabled = round.Report.DisabledConditions.Concat(round.Report.DisabledInterventions).ToList();
+        lines.Add($"catálogo: {round.ActiveCatalog.Interventions.Count} intervenções ativas{(disabled.Count == 0 ? "" : $"; desativadas: {string.Join(", ", disabled)}")}");
+        if (round.ModUnresponsive) lines.Add("NT sem resposta: intervenções que dependem do handler do NT desativadas");
+        return lines;
+    }
+
+    /// <summary>Leituras, achados, categoria, última seleção e tentativas de dose do paciente.</summary>
+    internal static List<string> PatientLines(string name)
+    {
+        var patient = Character.CharacterList.FirstOrDefault(c => c.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+        if (patient is null) return [$"personagem \"{name}\" não encontrado"];
+        if (Runtime.Round is not { } round || round.AssessmentOf(patient.ID) is not { } assessment) return ["sem leitura do paciente nesta rodada"];
+        var lines = new List<string> { $"{patient.Name}: categoria {assessment.Category}, ameaça máxima {assessment.MaxThreat:0.00}" };
+        var readings = assessment.Snapshot.Readings.Where(r => r.Strength >= 0.1f).OrderBy(r => r.Site).Select(r => $"{r.Id} {r.Strength:0.#} ({r.Site})");
+        lines.Add($"leituras: {string.Join(", ", readings)}");
+        foreach (var finding in assessment.Findings) lines.Add($"achado: {finding.ConditionId} em {finding.Site}, ameaça {finding.Threat:0.00} ({finding.Tier})");
+        if (round.LastSelection.TryGetValue(patient.ID, out var selection))
+        {
+            lines.Add($"última escolha: {(selection.Chosen is { } c ? $"{c.Intervention.Id} em {c.Site}, pontuação {c.Score:0.000}" : "nenhuma")}");
+            foreach (var (id, reason) in selection.Rejected.Distinct().Take(6)) lines.Add($"rejeitada: {id} ({reason})");
+        }
+        foreach (var attempt in round.Doses.For(patient.ID).TakeLast(6))
+            lines.Add($"tentativa: {attempt.InterventionId} em {attempt.Site}, {attempt.State}, registrada em {attempt.RecordedAt:0.0} s");
         return lines;
     }
 

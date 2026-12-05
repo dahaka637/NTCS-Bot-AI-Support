@@ -1,5 +1,7 @@
 using Barotrauma;
 using Barotrauma.Plugins;
+using BotMedic.Core;
+using BotMedic.Profiles.Neurotrauma;
 
 namespace BotMedic;
 
@@ -40,6 +42,11 @@ public sealed class BotMedicPlugin : IBarotraumaPlugin
             Log.Attach(console);
             Commands.Register(console);
             Settings.Register(PluginServiceProvider.GetService<ISettingsService>());
+
+            // Perfil médico ativo, o inspetor de itens dele e o catálogo dos pacotes (validado a cada rodada).
+            Runtime.Profile = new NeurotraumaProfile();
+            Runtime.Inspector = new NtItemInspector();
+            Runtime.Catalog = Catalog.From(Runtime.Profile.Packs);
 
             // O C# do NT sobe depois deste plugin (o LuaCs o carrega mais tarde): a sonda nasce heurística e tenta de novo.
             Runtime.Probe = NtProbe.Create();
@@ -104,7 +111,10 @@ public sealed class BotMedicPlugin : IBarotraumaPlugin
     {
         if (Runtime.IsMultiplayerClient) return;
         Runtime.Round?.EndAll("nova rodada");
-        Runtime.Round = new RoundCoordinator();
+        if (Runtime.Catalog is null || Runtime.Profile is null) return;
+        Runtime.Round = new RoundCoordinator(Runtime.Catalog);
+        if (Readiness.PackageEnabled(Runtime.Profile.ContentPackageName, out var version) && !Runtime.Profile.SupportedVersions.Contains(version ?? ""))
+            Log.Warn("perfil", $"{Runtime.Profile.ContentPackageName} {version} não testado; versões suportadas: {string.Join(", ", Runtime.Profile.SupportedVersions)}");
         Runtime.Probe?.RetryIfHeuristic();
     }
 

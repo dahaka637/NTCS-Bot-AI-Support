@@ -171,12 +171,12 @@ internal sealed class TreatPatientObjective : AIObjective
         }
     }
 
-    // Temporário até a Task 9: sem avaliação clínica, todo paciente conta como urgente.
     private float ComputePriority()
     {
         if (Abandon || done || !IsCurrent) return 0;
-        return PriorityPolicy.For(new PriorityInput(DutyReader.Mandate(character, objectiveManager), TriageCategory.Urgent,
-            IsSelf: patient == character, HasExecutableWork: true, IsOrder: false, OrderPriority: 0,
+        var category = round.AssessmentOf(patient.ID)?.Category ?? TriageCategory.None;
+        return PriorityPolicy.For(new PriorityInput(DutyReader.Mandate(character, objectiveManager), category,
+            IsSelf: patient == character, HasExecutableWork: category != TriageCategory.None, IsOrder: false, OrderPriority: 0,
             RescuerIsMedic: DutyReader.IsMedic(character), YieldToOrderInstance: false, OutsideUnprotected: false));
     }
 }

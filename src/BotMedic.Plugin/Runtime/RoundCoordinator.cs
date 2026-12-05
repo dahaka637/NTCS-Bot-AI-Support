@@ -4,39 +4,78 @@ using BotMedic.Core;
 namespace BotMedic;
 
 /// <summary>
-/// Fatos compartilhados de uma rodada (ADR-0003): posse, reservas, falhas, sessões e trace.
-/// Cada bot executa o próprio atendimento; o coordenador só guarda os fatos e expira mandatos.
+/// Fatos compartilhados de uma rodada (ADR-0003): quadro de pacientes, posse, reservas, falhas, doses, sessões e trace.
+/// Cada bot executa o próprio atendimento; o coordenador só guarda os fatos, lê pacientes e expira mandatos.
 /// </summary>
 internal sealed class RoundCoordinator
 {
     private const double ExpireIntervalSeconds = 0.25;
 
-    /// <summary>Temporário até a Task 11 (avaliação clínica): sangramento num membro a partir disto.</summary>
-    private const float NeedsCareBleeding = 5;
+    /// <summary>Percepção em fatias (NFR-06): até 4 pacientes por quadro, cada um no máximo a cada 0,5 s.</summary>
+    private const int RefreshPerFrame = 4;
+    private const double RefreshIntervalSeconds = 0.5;
 
-    private static readonly Identifier Bleeding = "bleeding".ToIdentifier();
+    /// <summary>Sem evidência depois de max(4 s, 2 ciclos do mod), a tentativa vira incerta.</summary>
+    private const float MinExecutionBoundSeconds = 4;
+
+    /// <summary>Incertezas seguidas em pacientes distintos que declaram o mod "sem resposta".</summary>
+    private const int LivenessThreshold = 3;
 
     private readonly Dictionary<AssignmentKey, TreatmentSession> sessions = new();
     private readonly Dictionary<int, double> spawnTimes = new();
+    private readonly Dictionary<int, (PatientSnapshot Snapshot, Assessment Assessment)> board = new();
+    private readonly Queue<int> refreshRequests = new();
     private readonly Func<int, bool> canAct = CanAct;
-    private readonly Func<AssignmentKey, bool> stillNeeded = StillNeeded;
+    private readonly Func<AssignmentKey, bool> stillNeeded;
+    private readonly Func<string, bool> usesProfileHandler;
     private double nextExpire;
+    private int scanIndex;
 
-    /// <summary>Registra também quem já existe: no servidor os bots nascem antes do RoundStarted.</summary>
-    internal RoundCoordinator()
+    /// <summary>Valida o catálogo contra o conteúdo instalado e registra quem já existe (no servidor os bots nascem antes do RoundStarted).</summary>
+    internal RoundCoordinator(Catalog catalog)
     {
+        stillNeeded = StillNeeded;
+        ActiveCatalog = catalog.Validate(a => AfflictionPrefab.Prefabs.ContainsKey(a.ToIdentifier()), i => ItemPrefab.Prefabs.ContainsKey(i.ToIdentifier()), out var report);
+        usesProfileHandler = id => ActiveCatalog.Find(id)?.UsesProfileHandler == true;
+        Report = report;
+        if (report.DisabledConditions.Count + report.DisabledInterventions.Count > 0)
+            Log.Warn("catálogo", $"desativadas por conteúdo ausente: {string.Join(", ", report.DisabledConditions.Concat(report.DisabledInterventions))}");
+        ItemIds = ActiveCatalog.Interventions.SelectMany(i => i.ItemIds).ToHashSet();
         foreach (var character in Character.CharacterList) OnCharacterCreated(character);
     }
 
     /// <summary>Tempo de jogo em segundos (pausa com o jogo).</summary>
     internal static double Now => Timing.TotalTime;
 
+    internal Catalog ActiveCatalog { get; private set; }
+    internal ValidationReport Report { get; }
+
+    /// <summary>Itens que alguma intervenção ativa usa.</summary>
+    internal IReadOnlySet<string> ItemIds { get; }
+
+    /// <summary>O mod médico deixou de responder: as intervenções que dependem do handler dele saíram do catálogo ativo.</summary>
+    internal bool ModUnresponsive { get; private set; }
+
     internal Ownership Ownership { get; } = new();
     internal Reservations Reservations { get; } = new();
     internal FailureMemory Failures { get; } = new();
+    internal DoseHistory Doses { get; } = new();
     internal Trace Trace { get; } = new();
     internal IReadOnlyDictionary<int, double> SpawnTimes => spawnTimes;
     internal IEnumerable<TreatmentSession> Sessions => sessions.Values;
+
+    /// <summary>Última seleção feita para cada paciente, para o <c>botmedic patient</c>.</summary>
+    internal Dictionary<int, Selection> LastSelection { get; } = new();
+
+    internal Assessment? AssessmentOf(int patientId) => board.TryGetValue(patientId, out var entry) ? entry.Assessment : null;
+
+    internal PatientSnapshot? SnapshotOf(int patientId) => board.TryGetValue(patientId, out var entry) ? entry.Snapshot : null;
+
+    /// <summary>O paciente entra na próxima fatia de leitura, à frente dos demais.</summary>
+    internal void RequestRefresh(int patientId) => refreshRequests.Enqueue(patientId);
+
+    /// <summary>O paciente precisa de atendimento segundo a última avaliação.</summary>
+    internal bool NeedsCare(Character patient) => !patient.IsDead && AssessmentOf(patient.ID) is { Category: not TriageCategory.None };
 
     /// <summary>
     /// Cria ou reanexa a sessão da dupla e incrementa a geração (a instância anterior perde a autoridade).
@@ -72,9 +111,11 @@ internal sealed class RoundCoordinator
         }
     }
 
+    /// <summary>Roda a cada quadro: lê pacientes em fatias; a cada 0,25 s expira mandatos, doses sem evidência e checa a vivacidade.</summary>
     internal void Tick()
     {
         var now = Now;
+        RefreshSlice(now);
         if (now < nextExpire) return;
         nextExpire = now + ExpireIntervalSeconds;
         foreach (var (key, reason) in Ownership.Expire(now, canAct, stillNeeded))
@@ -85,13 +126,46 @@ internal sealed class RoundCoordinator
                 Close(session, PatientGone(key.PatientId) ? new SessionOutcome(OutcomeKind.Cancelled, "paciente morto")
                     : new SessionOutcome(reason == "concluído" ? OutcomeKind.Completed : OutcomeKind.Cancelled, reason));
         }
+        Doses.ExpireUnresolved(now, ExecutionBoundSeconds);
+        CheckLiveness();
     }
+
+    /// <summary>Prazo para a evidência de uma aplicação: max(4 s, 2 ciclos do mod).</summary>
+    internal static float ExecutionBoundSeconds => Math.Max(MinExecutionBoundSeconds, 2 * (Runtime.Probe?.UpdateIntervalSeconds ?? 2));
 
     internal void OnCharacterCreated(Character character) => spawnTimes.TryAdd(character.ID, Now);
 
-    /// <summary>Temporário até a Task 11: sangramento de pelo menos 5 em algum membro.</summary>
-    internal static bool NeedsCare(Character patient) =>
-        !patient.IsDead && patient.CharacterHealth.GetAllAfflictions(a => a.Identifier == Bleeding && a.Strength >= NeedsCareBleeding).Any();
+    private void RefreshSlice(double now)
+    {
+        var budget = RefreshPerFrame;
+        while (budget > 0 && refreshRequests.TryDequeue(out var id))
+            if (Entity.FindEntityByID((ushort)id) is Character requested && Read(requested, now)) budget--;
+
+        var characters = Character.CharacterList;
+        for (var scanned = 0; budget > 0 && scanned < characters.Count; scanned++)
+        {
+            scanIndex = (scanIndex + 1) % characters.Count;
+            var character = characters[scanIndex];
+            if (board.TryGetValue(character.ID, out var entry) && now - entry.Snapshot.Time < RefreshIntervalSeconds) continue;
+            if (Read(character, now)) budget--;
+        }
+    }
+
+    private bool Read(Character character, double now)
+    {
+        if (!character.IsHuman || character.Removed) return false;
+        var snapshot = PatientReader.Read(character, now);
+        board[character.ID] = (snapshot, Assessor.Assess(snapshot, ActiveCatalog.Conditions, null));
+        return true;
+    }
+
+    private void CheckLiveness()
+    {
+        if (ModUnresponsive || Doses.ConsecutiveUncertainPatients(usesProfileHandler) < LivenessThreshold) return;
+        ModUnresponsive = true;
+        ActiveCatalog = ActiveCatalog.WithoutInterventions(i => i.UsesProfileHandler);
+        Log.Warn("vivacidade", "NT sem resposta: 3 aplicações seguidas sem evidência; intervenções que dependem do handler do NT desativadas");
+    }
 
     private static bool CanAct(int medicId) =>
         Entity.FindEntityByID((ushort)medicId) is Character { IsDead: false, IsUnconscious: false, IsIncapacitated: false } medic && medic.Stun <= 0;
@@ -99,7 +173,7 @@ internal sealed class RoundCoordinator
     private static bool PatientGone(int patientId) =>
         Entity.FindEntityByID((ushort)patientId) is not Character { Removed: false, IsDead: false };
 
-    private static bool StillNeeded(AssignmentKey key) =>
+    private bool StillNeeded(AssignmentKey key) =>
         Entity.FindEntityByID((ushort)key.PatientId) is Character { Removed: false } patient && NeedsCare(patient);
 
     private void Close(TreatmentSession session, SessionOutcome outcome)
