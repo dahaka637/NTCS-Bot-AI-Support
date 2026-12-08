@@ -312,7 +312,7 @@ Uma única política (`PriorityPolicy`), usada pela instância autônoma e pela 
       - **Paciente aberto que este bot não pode seguir:** se ele for `Full` e tiver sutura, fecha (emergência).
 - **Médico substituto** ([ADR-0014](adr/0014-medico-substituto.md)): antes de cada despacho, por equipe, se nenhum bot médico pela profissão estiver vivo e consciente, o bot com mais skill médica age como médico (mandato `Full`, prioridade de médico). O posto só troca para quem tiver mais de 10 pontos de skill a mais e acaba quando um médico volta. Sem `botmedic.nonmedic`, não há substituto.
 - **Reservas:** de `Item` exato, TTL de 60 s. Antes de criar a busca, de pegar e de aplicar, confere-se:
-  - o dono na raiz não é outro personagem;
+  - o dono na raiz não é outro personagem vivo (o corpo de um morto pode, [ADR-0019](adr/0019-itens-de-corpos.md));
   - `CanInteractWith`;
   - condição e conteúdo (bateria);
   - posse da reserva.
@@ -354,7 +354,7 @@ internal interface IStepHandler {
 | I-02 | Item reservado nunca é obtido ou aplicado por outra atribuição | `Reservations` + checagens do `ItemFinder` | `ReservationsTests`, CEN-04 |
 | I-03 | Nenhuma aplicação em paciente morto ou removido | `ApplyStep` + `Assessor` | `SelectorTests.DeadPatient_YieldsNothing`, CEN-03 |
 | I-04 | Nenhuma aplicação durante lockout | `DoseHistory` + `TreatmentSelector` | `DoseHistoryTests`, `SelectorTests` |
-| I-05 | Nunca pegar item cujo dono na raiz seja outro personagem | `ItemFinder.IsSafeToTake` | CEN-02 |
+| I-05 | Nunca pegar item cujo dono na raiz seja outro personagem vivo | `ItemFinder.IsSafeToTake` | CEN-02 |
 | I-06 | Sessão encerrada sempre solta a seleção e libera as reservas | limpeza idempotente | CEN-03, CEN-06 |
 | I-07 | Instância de geração antiga nunca altera sessão, posse ou reservas | autoridade por geração | CEN-10 |
 | I-08 | Nenhuma exceção do BotMedic escapa para o jogo | `Guard` em todo ponto de entrada | CEN-15 |

@@ -22,6 +22,7 @@ Cada ADR registra **uma** decisão: contexto, decisão, alternativas e consequê
 | [0016](0016-triagem-por-chance-de-sobrevivencia.md) | Triagem por chance de sobrevivência (expectante) | Aceita |
 | [0017](0017-assegurar-desacordado.md) | Assegurar o paciente desacordado: local seco, física completa e equipamento | Aceita |
 | [0018](0018-cirurgia-pelos-bots.md) | Cirurgia pelos bots | Aceita |
+| [0019](0019-itens-de-corpos.md) | Itens do corpo de um morto | Aceita |
 
 ## Modelo
 ```

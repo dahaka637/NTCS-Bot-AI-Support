@@ -4,7 +4,7 @@ using Microsoft.Xna.Framework;
 
 namespace BotMedic;
 
-/// <summary>Procura itens de tratamento para o médico e decide se é seguro pegá-los (FR-04: nunca de outro personagem).</summary>
+/// <summary>Procura itens de tratamento para o médico e decide se é seguro pegá-los (FR-04: nunca de outro personagem vivo).</summary>
 internal static class ItemFinder
 {
     private const float InventorySeconds = 1;
@@ -42,12 +42,13 @@ internal static class ItemFinder
     }
 
     /// <summary>
-    /// Nunca de outro personagem (nem em contêiner aninhado), com condição, sem reserva de outra dupla e, se pedido,
-    /// ao alcance do médico. Chamada antes da busca e de novo imediatamente antes de pegar.
+    /// Nunca de outro personagem vivo, jogador ou bot, mesmo desmaiado (nem em contêiner aninhado); do corpo de um morto, sim
+    /// (ADR-0019: o que ele carregava salva outro, e o jogo deixa abrir o inventário de quem caiu). Com condição, sem reserva de
+    /// outra dupla e, se pedido, ao alcance do médico. Chamada antes da busca e de novo imediatamente antes de pegar.
     /// </summary>
     internal static bool IsSafeToTake(Character medic, Item item, RoundCoordinator round, AssignmentKey key, double now, bool requireReach) =>
         !item.Removed && item.Condition > 0
-        && (item.GetRootInventoryOwner() is not Character owner || owner == medic)
+        && (item.GetRootInventoryOwner() is not Character owner || owner == medic || owner.IsDead)
         && !round.Reservations.IsReservedByOther(item.ID, key, now)
         && (!requireReach || medic.CanInteractWith(item));
 

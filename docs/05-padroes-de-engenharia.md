@@ -8,7 +8,7 @@ O código do BotMedic **nunca**:
 1. usa Harmony, MonoMod, LuaCs, `IgnoresAccessChecksTo`, publicizers ou qualquer forma de acessar membros `internal`/`private` do jogo. Única exceção: a **sonda só-leitura do perfil** ([ADR-0011](adr/0011-sonda-do-nt-e-modo-restrito.md)), isolada em `Integration/<Perfil>/`;
 2. escreve em prefabs, adequações de tratamento, configuração de outro mod ou arquivos fora do seu escopo;
 3. chama `AIObjectiveRescueAll.IsValidTarget` (base ou estático);
-4. pega item cujo dono na raiz seja outro personagem;
+4. pega item cujo dono na raiz seja outro personagem vivo;
 5. engole exceção fora do `Guard`, ou usa `try/catch` vazio;
 6. guarda estado mutável estático fora do escopo do plugin (`Runtime` e a infraestrutura do plugin: `Log`, `Guard`, serviços oficiais, tudo limpo no `Dispose`) ou da rodada (`RoundCoordinator`);
 7. usa `Task`, `Thread`, `async` ou timers do sistema;

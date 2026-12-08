@@ -67,7 +67,7 @@ O **BotMedic** é um addon **separado** do NT CS, escrito como **plugin oficial 
 Seria um fracasso, mesmo que "funcionasse":
 - usar Harmony ou LuaCs no código do BotMedic;
 - alterar prefabs, adequações de tratamento ou a configuração do NT;
-- pegar item do inventário de jogadores ou de outros personagens;
+- pegar item do inventário de jogadores ou de outros personagens vivos (do corpo de um morto, sim: [ADR-0019](adr/0019-itens-de-corpos.md));
 - errar em silêncio;
 - prometer comportamento que o jogo não garante (por exemplo, "fallback do jogo base" enquanto o NT bloqueia o resgate padrão).
 
@@ -78,7 +78,7 @@ Seria um fracasso, mesmo que "funcionasse":
 | FR-01 | **Percepção própria.** O BotMedic identifica pacientes pelo estado real das afflictions, sem depender de reportes nem da vitalidade do jogo base. | Cenários CEN-01, CEN-05 |
 | FR-02 | **Triagem por ameaça.** Cada achado clínico recebe uma ameaça de 0 a 1 e um tier MARCH; as faixas de ameaça definem o que é tratado primeiro. | Testes do `Assessor`; `SelectorTests` |
 | FR-03 | **Filtros rígidos.** Contraindicações, regras "nunca faça", lockouts de dose, gate de risco por habilidade e backoff de falhas excluem intervenções antes de qualquer pontuação. | `SelectorTests`, testes dos pacotes |
-| FR-04 | **Obtenção segura de itens.** Itens vêm da mão, do inventário (inclusive mochilas) ou do submarino; nunca de outro personagem; um item disputado é reservado para um único médico. | `ReservationsTests`; CEN-02, CEN-04 |
+| FR-04 | **Obtenção segura de itens.** Itens vêm da mão, do inventário (inclusive mochilas) ou do submarino, inclusive do corpo de um morto; nunca de outro personagem vivo ([ADR-0019](adr/0019-itens-de-corpos.md)); um item disputado é reservado para um único médico. | `ReservationsTests`; CEN-02, CEN-04 |
 | FR-05 | **Aplicação com evidência.** Toda aplicação passa por `ApplyTreatment` com membro real e é confirmada por marcadores específicos; tentativas sem sinal viram incertas, nunca "sucesso". | `DoseHistoryTests`; CEN-01 |
 | FR-06 | **Ressuscitação por tempo até a reversão.** Na parada cardíaca e na fibrilação, a escolha entre AED, adrenalina→AED, desfibrilador e RCP minimiza o tempo esperado até o retorno da circulação, considerando a carga do AED e a simple physics do socorrista. | `ResuscitationTests`; CEN-08 |
 | FR-07 | **Coordenação.** Um único médico atende cada paciente por vez; o despacho considera ameaça, distância e habilidade, mantém atribuições em andamento e reatribui com critério. | `DispatcherTests`, `OwnershipTests`; CEN-07 |

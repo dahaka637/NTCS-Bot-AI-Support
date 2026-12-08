@@ -33,7 +33,7 @@ v1 completa no código (20 tarefas do [plano](docs/plano/2026-12-05-plano-v1.md)
   - nenhum bot mexe numa cirurgia em andamento (de outro bot ou de jogador), e o bot com a ordem Aguardar fica intocável;
   - o paciente nunca é deixado aberto.
   - Precisa do kit no submarino; procedimentos longos num paciente acordado precisam de propofol.
-- Itens só vêm de armários, do chão ou do próprio bot: nunca do inventário de um jogador.
+- Itens vêm de armários, do chão, do próprio bot ou do corpo de quem morreu: nunca de um personagem vivo, jogador ou bot ([ADR-0019](docs/adr/0019-itens-de-corpos.md)).
 
 ## Instalação
 

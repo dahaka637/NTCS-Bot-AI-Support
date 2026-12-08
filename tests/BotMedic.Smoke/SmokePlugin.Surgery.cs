@@ -11,6 +11,8 @@ namespace BotMedic.Smoke;
 /// <item><c>aguardar</c>: tripulante com a ordem Aguardar e sangrando; nenhum outro bot é atribuído a ele em 40 s.</item>
 /// <item><c>cirurgiao-caiu</c>: o cirurgião morre depois da incisão; outro retoma ou fecha, e nada fica aberto.</item>
 /// <item><c>gangrena</c>: perna necrosada (gangrena 60); amputada e fechada.</item>
+/// <item><c>saque</c>: como <c>cirurgiao-caiu</c>, mas o único material de cirurgia do submarino fica no corpo do cirurgião morto;
+/// o próximo pega dele e termina ou fecha.</item>
 /// </list>
 /// </summary>
 public sealed partial class SmokePlugin
@@ -21,9 +23,16 @@ public sealed partial class SmokePlugin
     private const float Anesthesia = 30;
 
     private static readonly string? SurgeryMode =
-        Environment.GetEnvironmentVariable("BOTMEDIC_SMOKE") is var mode && mode is "cirurgia" or "aguardar" or "cirurgiao-caiu" or "gangrena" ? mode : null;
+        Environment.GetEnvironmentVariable("BOTMEDIC_SMOKE") is var mode && mode is "cirurgia" or "aguardar" or "cirurgiao-caiu" or "gangrena" or "saque" ? mode : null;
 
     private static readonly string[] SurgicalStages = ["surgeryincision", "clampedbleeding", "retractedskin", "drilledbones", "sawedbones"];
+
+    private static readonly string[] SurgicalSupplies = ["surgerykit", "suture", "osteosynthesisimplants"];
+
+    private static bool Fallen => SurgeryMode is "cirurgiao-caiu" or "saque";
+
+    /// <summary>Modo saque: o material que estava com o cirurgião morto, para ver com quem terminou.</summary>
+    private readonly List<ushort> lootIds = [];
 
     private readonly List<(string Label, Character Patient)> surgeryPatients = [];
     private readonly HashSet<string> seenSurgeryTrace = [];
@@ -84,16 +93,16 @@ public sealed partial class SmokePlugin
                             || line.Contains("veto") || line.Contains("nada acionável")) && seenSurgeryTrace.Add($"{bot.ID}|{line}"))
                         Say($"cirurgia: [{bot.Name}] {line}");
         if (SurgeryMode == "aguardar") TrackWaitOrder();
-        if (SurgeryMode == "cirurgiao-caiu" && surgeonKilledAt < 0) KillSurgeonAfterIncision(now);
+        if (Fallen && surgeonKilledAt < 0) KillSurgeonAfterIncision(now);
         if (now >= nextSurgeryReport)
         {
             nextSurgeryReport = now + 10;
             foreach (var (label, patient) in surgeryPatients) Say($"cirurgia: t={t:0} s: {label}: {SurgeryState(patient)}");
         }
 
-        var limit = SurgeryMode switch { "aguardar" => WaitOrderSeconds, "cirurgiao-caiu" => FallenSeconds, _ => SurgerySeconds };
+        var limit = SurgeryMode switch { "aguardar" => WaitOrderSeconds, "cirurgiao-caiu" or "saque" => FallenSeconds, _ => SurgerySeconds };
         var settled = SurgeryMode is "cirurgia" or "gangrena" && surgeryInjured && t > 20 && surgeryPatients.All(p => Cured(p.Label, p.Patient) && OpenStages(p.Patient).Count == 0);
-        var fallenSettled = SurgeryMode == "cirurgiao-caiu" && surgeonKilledAt >= 0 && now - surgeonKilledAt > 20 && OpenStages(surgeryPatients[0].Patient).Count == 0;
+        var fallenSettled = Fallen && surgeonKilledAt >= 0 && now - surgeonKilledAt > 20 && OpenStages(surgeryPatients[0].Patient).Count == 0;
         if (t < limit && !settled && !fallenSettled && surgeryPatients.All(p => !p.Patient.IsDead)) return;
         foreach (var (label, patient) in surgeryPatients)
         {
@@ -102,8 +111,11 @@ public sealed partial class SmokePlugin
         }
         if (SurgeryMode == "aguardar")
             Say($"cirurgia: FIM aguardar: outros bots atribuídos ao paciente: {(waitIntruders.Count == 0 ? "nenhum" : string.Join(", ", waitIntruders))}");
-        if (SurgeryMode == "cirurgiao-caiu")
+        if (Fallen)
             Say($"cirurgia: FIM cirurgião caído: {(surgeonKilledAt < 0 ? "a incisão não aconteceu" : $"morto {surgeonKilledAt - surgeryAt:0} s depois do início")}");
+        if (SurgeryMode == "saque")
+            Say($"cirurgia: FIM saque: material do corpo: {string.Join(", ", lootIds.Select(id => Entity.FindEntityByID(id) is Item { Removed: false } it
+                ? $"{it.Name} com {(it.GetRootInventoryOwner() as Character)?.Name ?? "ninguém"}" : $"#{id} usado"))}");
         Finish();
     }
 
@@ -155,6 +167,19 @@ public sealed partial class SmokePlugin
         surgeon.Kill(CauseOfDeathType.Unknown, null);
         surgeonKilledAt = now;
         Say($"cirurgia: cirurgião {surgeon.Name} morto depois da incisão; etapas abertas: {string.Join(", ", OpenStages(patient))}");
+        if (SurgeryMode != "saque") return;
+        // Só o corpo fica com material: o dos outros médicos e o dos armários sai do jogo.
+        var removed = 0;
+        foreach (var item in Item.ItemList.Where(i => SurgicalSupplies.Contains(i.Prefab.Identifier.Value)).ToList())
+        {
+            if (item.GetRootInventoryOwner() == surgeon) lootIds.Add(item.ID);
+            else
+            {
+                Entity.Spawner.AddItemToRemoveQueue(item);
+                removed++;
+            }
+        }
+        Say($"cirurgia: saque: {removed} itens de cirurgia retirados; no corpo de {surgeon.Name}: {lootIds.Count}");
     }
 
     private static bool Cured(string label, Character patient) => label switch

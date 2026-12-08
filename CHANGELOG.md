@@ -52,6 +52,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versioname
 - Falas de continuidade, em português ou inglês conforme o idioma do jogo, com intervalo mínimo por fala: intervenção imediata, item em falta, cirurgia necessária, paciente inalcançável.
 - README com instalação, configurações, comandos, limitações e matriz de multiplayer.
 - Médico substituto ([ADR-0014](docs/adr/0014-medico-substituto.md)): sem médico bot disponível na equipe, o bot com mais medicina atende como médico.
+- Itens do corpo de um morto ([ADR-0019](docs/adr/0019-itens-de-corpos.md)): o médico pode usar o material de quem morreu (o kit do cirurgião caído, por exemplo); personagem vivo continua intocável.
 - Cirurgia pelos bots ([ADR-0018](docs/adr/0018-cirurgia-pelos-bots.md)): sem jogador médico em condições, o médico bot opera com o kit cirúrgico do NT, pela mesma rotina dos botões da interface de saúde:
   - reparo arterial sob torniquete, carótida, aorta, sangramento interno, AVC e dreno do tórax;
   - fixação de fraturas de crânio, pescoço, costelas e membro sem gesso, e implante na coluna;
