@@ -70,6 +70,7 @@ internal sealed class SecureStep : IStepHandler
     public void Enter(StepContext ctx)
     {
         ctx.Session.SafeHullId = null;
+        ctx.Session.UnreachableHulls.Clear();
         ctx.Session.FetchingTank = false;
     }
 
@@ -208,7 +209,7 @@ internal sealed class SecureStep : IStepHandler
 
         if (session.SafeHullId is null)
         {
-            var target = NearestSafeHull(ctx.Medic, ctx.Patient) ?? ctx.Patient.CurrentHull;
+            var target = NearestSafeHull(ctx.Medic, ctx.Patient, session.UnreachableHulls) ?? ctx.Patient.CurrentHull;
             session.SafeHullId = target?.ID;
             ctx.Round.Trace.Add(ctx.Medic.ID, ctx.Patient.ID, $"assegurar: levar para {target?.DisplayName}");
         }
@@ -218,10 +219,26 @@ internal sealed class SecureStep : IStepHandler
             return StepResult.Running();
         }
 
+        // O destino ficou perigoso no caminho (fogo, brecha): escolhe outro.
+        if (safeHull != ctx.Patient.CurrentHull && UnsafeFor(ctx.Patient, safeHull, here: false))
+        {
+            ctx.CancelChildren();
+            session.SafeHullId = null;
+            ctx.Round.Trace.Add(ctx.Medic.ID, ctx.Patient.ID, $"assegurar: {safeHull.DisplayName} ficou perigoso, outro destino");
+            return StepResult.Running();
+        }
         var bucket = (int)(Vector2.Distance(ctx.Medic.WorldPosition, safeHull.WorldPosition) / ProgressBucket);
         ctx.Round.Ownership.ReportProgress(session.Key, $"secure:{bucket}", ctx.Now);
         var drag = ctx.RunChild($"goto-safe:{safeHull.ID}", () => new AIObjectiveGoTo(safeHull, ctx.Medic, ctx.Manager, repeat: false, getDivingGearIfNeeded: true, ctx.PriorityModifier));
-        // Sem caminho (ou o médico chegou e o paciente ficou para trás), o compartimento do paciente conta como seguro, como no jogo base.
+        // Sem caminho até este destino (porta trancada), tenta o próximo seguro; sem nenhum, ou se o médico chegou e o paciente ficou
+        // para trás, o compartimento do paciente conta como seguro, como no jogo base.
+        if (drag == ChildState.Failed && safeHull != ctx.Patient.CurrentHull && session.UnreachableHulls.Add(safeHull.ID))
+        {
+            ctx.CancelChildren();
+            session.SafeHullId = null;
+            ctx.Round.Trace.Add(ctx.Medic.ID, ctx.Patient.ID, $"assegurar: sem caminho até {safeHull.DisplayName}, outro destino");
+            return StepResult.Running();
+        }
         if (drag != ChildState.Running) session.SafeHullId = ctx.Patient.CurrentHull?.ID;
         return StepResult.Running();
     }
@@ -255,11 +272,11 @@ internal sealed class SecureStep : IStepHandler
     // Em vez do FindBestHull do jogo base: ele avalia a segurança para o médico e divide o estado da busca com a fuga do próprio médico.
     // Como lá, ficam de fora os compartimentos baixos demais para o médico em pé e os molhados por natureza (lastro, porão,
     // eclusa), que enchem de água.
-    private static Hull? NearestSafeHull(Character medic, Character patient)
+    private static Hull? NearestSafeHull(Character medic, Character patient, IReadOnlySet<int> unreachable)
     {
         var minHeight = medic.AnimController.ColliderHeightFromFloor * SimToDisplayUnits * 2;
         return patient.CurrentHull?.GetConnectedHulls(includingThis: false, SafeHullSearchDepth)
-            .Where(h => !h.IsWetRoom && h.Rect.Height >= minHeight && !UnsafeFor(patient, h, here: false))
+            .Where(h => !unreachable.Contains(h.ID) && !h.IsWetRoom && h.Rect.Height >= minHeight && !UnsafeFor(patient, h, here: false))
             .MinBy(h => Vector2.DistanceSquared(h.WorldPosition, patient.WorldPosition));
     }
 

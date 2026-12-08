@@ -37,6 +37,9 @@ internal sealed class TreatmentSession(AssignmentKey key)
     /// <summary>Compartimento seguro escolhido pelo passo Secure.</summary>
     internal int? SafeHullId;
 
+    /// <summary>Destinos do arrasto sem caminho nesta passagem pelo Secure: o próximo seguro é tentado no lugar deles.</summary>
+    internal readonly HashSet<int> UnreachableHulls = [];
+
     /// <summary>O passo Secure já rodou neste mandato; evita alternar Secure ↔ Acquire quando não há para onde levar.</summary>
     internal bool Secured;
 
