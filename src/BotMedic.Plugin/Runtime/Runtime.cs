@@ -21,6 +21,9 @@ internal static class Runtime
 
     internal static IMedicalRuntimeProbe? Probe;
 
+    /// <summary>Ferramentas do kit cirúrgico pela rotina dos botões do NT; indisponível desliga a cirurgia.</summary>
+    internal static NtSurgeryPort? Surgery;
+
     /// <summary>Perfil médico ativo, o inspetor de itens dele e o catálogo dos pacotes (montados na raiz de composição).</summary>
     internal static IMedicalProfile? Profile;
 
@@ -62,6 +65,7 @@ internal static class Runtime
         FactoryHits = 0;
         InjectedBots.Clear();
         Probe = null;
+        Surgery = null;
         Profile = null;
         Inspector = null;
         Catalog = null;

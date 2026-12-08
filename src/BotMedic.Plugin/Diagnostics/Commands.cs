@@ -57,6 +57,7 @@ internal static class Commands
         lines.Add($"ativo: {(Runtime.Active ? "sim" : "não")}; degradado: {(Runtime.Degraded ? $"sim ({Runtime.DegradedReason})" : "não")}");
         lines.Add($"configurações: ligado {YesNo(Settings.Enabled)}, não-médicos {YesNo(Settings.Options.NonMedicLifeSaving)}, autocuidado {YesNo(Settings.Options.SelfCare)}, falas {YesNo(Settings.Speech)}, depuração {YesNo(Settings.Debug)}");
         lines.AddRange(Runtime.Probe?.DiagnosticLines() ?? ["sonda: ausente"]);
+        lines.Add(Runtime.Surgery is { } surgery ? $"cirurgia: {(surgery.Available ? "disponível" : "indisponível")} ({surgery.Status})" : "cirurgia: ausente");
         if (Runtime.Profile is { } profile)
             lines.Add(Readiness.PackageEnabled(profile.ContentPackageName, out var version)
                 ? $"perfil: {profile.ContentPackageName} {version}" : $"perfil: {profile.ContentPackageName} não está ativo");

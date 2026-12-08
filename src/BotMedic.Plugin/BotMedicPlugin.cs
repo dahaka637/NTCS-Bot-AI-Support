@@ -52,6 +52,7 @@ public sealed class BotMedicPlugin : IBarotraumaPlugin
 
             // O C# do NT sobe depois deste plugin (o LuaCs o carrega mais tarde): a sonda nasce heurística e tenta de novo.
             Runtime.Probe = NtProbe.Create();
+            Runtime.Surgery = NtSurgeryPort.Create();
             preUpdate = PreUpdate;
             onPreUpdate = _ => Guard.Run("quadro", preUpdate);
             onRoundStarted = _ => Guard.Run("rodada", OnRoundStarted);
@@ -128,6 +129,8 @@ public sealed class BotMedicPlugin : IBarotraumaPlugin
         if (Readiness.PackageEnabled(Runtime.Profile.ContentPackageName, out var version) && !Runtime.Profile.SupportedVersions.Contains(version ?? ""))
             Log.Warn("perfil", $"{Runtime.Profile.ContentPackageName} {version} não testado; versões suportadas: {string.Join(", ", Runtime.Profile.SupportedVersions)}");
         Runtime.Probe?.RetryIfHeuristic();
+        // Sempre de novo: o NT pode ter sido recarregado num assembly novo entre as rodadas.
+        Runtime.Surgery?.Discover();
     }
 
     private static void OnCpr(HumanoidAnimController anim, Character target, bool success)
@@ -146,10 +149,11 @@ public sealed class BotMedicPlugin : IBarotraumaPlugin
     {
         if (Runtime.IsMultiplayerClient) return;
         Runtime.Round?.Tick();
-        if (Runtime.Probe?.Mode != ProbeModes.Heuristic) return;
+        if (Runtime.Probe?.Mode != ProbeModes.Heuristic && Runtime.Surgery?.Available != false) return;
         var now = Runtime.RealTime;
         if (now < nextProbeRetry) return;
         nextProbeRetry = now + ProbeRetrySeconds;
-        Runtime.Probe.RetryIfHeuristic();
+        Runtime.Probe?.RetryIfHeuristic();
+        Runtime.Surgery?.RetryIfUnavailable();
     }
 }
