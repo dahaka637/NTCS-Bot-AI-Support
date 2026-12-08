@@ -16,6 +16,17 @@ public static class NtIds
     public const string BiteWounds = "bitewounds";
     public const string ExplosionDamage = "explosiondamage";
 
+    public const string CardiacArrest = "cardiacarrest";
+    public const string Fibrillation = "fibrillation";
+    public const string IncreasedHeartRate = "increasedheartrate";
+    public const string BloodLoss = "bloodloss";
+    public const string BloodPressure = "bloodpressure";
+    public const string AfAdrenaline = "afadrenaline";
+    public const string Acidosis = "acidosis";
+    public const string Alkalosis = "alkalosis";
+    public const string AfSaline = "afsaline";
+    public const string AfRingers = "afringerssolution";
+
     // Itens
     public const string Tourniquet = "tourniquet";
     public const string AntiBleeding1 = "antibleeding1";
@@ -23,6 +34,18 @@ public static class NtIds
     public const string AntiBleeding3 = "antibleeding3";
     public const string Suture = "suture";
     public const string AntiBloodLoss2 = "antibloodloss2";
+    public const string AntiBloodLoss1 = "antibloodloss1";
+    public const string RingersSolution = "ringerssolution";
+    public const string Adrenaline = "adrenaline";
+    public const string Aed = "aed";
+    public const string Defibrillator = "defibrillator";
+
+    /// <summary>As oito bolsas de sangue: O− (antibloodloss2) e as tipadas.</summary>
+    public static readonly string[] BloodPacks =
+    [
+        AntiBloodLoss2, "bloodpacko_positive", "bloodpacka_negative", "bloodpacka_positive",
+        "bloodpackb_negative", "bloodpackb_positive", "bloodpackab_negative", "bloodpackab_positive",
+    ];
 
     /// <summary>Prefixo das bolsas de sangue tipadas: bloodpack{o|a|b|ab}_{positive|negative}.</summary>
     public const string BloodPackPrefix = "bloodpack";

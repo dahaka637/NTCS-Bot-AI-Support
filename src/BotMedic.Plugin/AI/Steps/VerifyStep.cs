@@ -22,7 +22,8 @@ internal sealed class VerifyStep : IStepHandler
 
         var item = chosen.Item?.ItemEntityId is { } id ? ItemFinder.Resolve(id) : null;
         var consumed = item is null || item.Removed || item.Condition <= 0;
-        switch (chosen.Intervention.Evidence(new EvidenceInput(before, after, chosen.Site, consumed, BatteryDrop: 0)))
+        var batteryDrop = item is not null && session.ChargeBefore is { } charge && Runtime.Inspector?.Charge(item) is { } now ? charge - now : 0;
+        switch (chosen.Intervention.Evidence(new EvidenceInput(before, after, chosen.Site, consumed, batteryDrop)))
         {
             case ExecutionSignal.Triggered:
                 ctx.Round.Doses.MarkTriggered(attemptId, ctx.Now);

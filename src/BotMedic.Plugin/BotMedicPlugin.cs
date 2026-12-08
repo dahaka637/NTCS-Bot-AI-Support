@@ -31,6 +31,8 @@ public sealed class BotMedicPlugin : IBarotraumaPlugin
     private PluginOnPreUpdateDelegate? onPreUpdate;
     private PluginRoundEndedDelegate? onRoundEnded;
     private PluginOnCharacterCreated? onCharacterCreated;
+    private PluginHumanCPRSuccessDelegate? onCprSuccess;
+    private PluginHumanCPRFailedDelegate? onCprFailed;
     private Action? preUpdate;
     private double nextProbeRetry;
 
@@ -55,11 +57,15 @@ public sealed class BotMedicPlugin : IBarotraumaPlugin
             onRoundStarted = _ => Guard.Run("rodada", OnRoundStarted);
             onRoundEnded = _ => Guard.Run("rodada", OnRoundEnded);
             onCharacterCreated = c => Guard.Run("personagem", () => Runtime.Round?.OnCharacterCreated(c));
+            onCprSuccess = (anim, target) => Guard.Run("rcp", () => OnCpr(anim, target, success: true));
+            onCprFailed = (anim, target) => Guard.Run("rcp", () => OnCpr(anim, target, success: false));
             hooks = PluginServiceProvider.GetService<ISimpleHookService>();
             hooks.RegisterHook(onPreUpdate);
             hooks.RegisterHook(onRoundStarted);
             hooks.RegisterHook(onRoundEnded);
             hooks.RegisterHook(onCharacterCreated);
+            hooks.RegisterHook(onCprSuccess);
+            hooks.RegisterHook(onCprFailed);
 
             PluginServiceProvider.GetService<IAIObjectiveRegistrar>().RegisterObjectiveFactory(new RescueFactory());
 
@@ -86,6 +92,8 @@ public sealed class BotMedicPlugin : IBarotraumaPlugin
             if (onRoundStarted is not null) hooks?.DeregisterHook(onRoundStarted);
             if (onRoundEnded is not null) hooks?.DeregisterHook(onRoundEnded);
             if (onCharacterCreated is not null) hooks?.DeregisterHook(onCharacterCreated);
+            if (onCprSuccess is not null) hooks?.DeregisterHook(onCprSuccess);
+            if (onCprFailed is not null) hooks?.DeregisterHook(onCprFailed);
         });
         Guard.Run("descarregar", () =>
         {
@@ -103,6 +111,8 @@ public sealed class BotMedicPlugin : IBarotraumaPlugin
         onPreUpdate = null;
         onRoundEnded = null;
         onCharacterCreated = null;
+        onCprSuccess = null;
+        onCprFailed = null;
         preUpdate = null;
     }
 
@@ -116,6 +126,11 @@ public sealed class BotMedicPlugin : IBarotraumaPlugin
         if (Readiness.PackageEnabled(Runtime.Profile.ContentPackageName, out var version) && !Runtime.Profile.SupportedVersions.Contains(version ?? ""))
             Log.Warn("perfil", $"{Runtime.Profile.ContentPackageName} {version} não testado; versões suportadas: {string.Join(", ", Runtime.Profile.SupportedVersions)}");
         Runtime.Probe?.RetryIfHeuristic();
+    }
+
+    private static void OnCpr(HumanoidAnimController anim, Character target, bool success)
+    {
+        if (!Runtime.IsMultiplayerClient) Runtime.Round?.OnCpr(anim.Character, target, success);
     }
 
     private static void OnRoundEnded()

@@ -20,7 +20,7 @@ internal sealed class AcquireStep : IStepHandler
         var session = ctx.Session;
         if (session.Current is null && Choose(ctx) is { } noChoice) return noChoice;
         var chosen = session.Current!;
-        if (chosen.Item?.ItemEntityId is not { } itemId) return StepResult.Advance(SessionStep.Release, $"{chosen.Intervention.Id} sem item ainda não é suportado");
+        if (chosen.Item?.ItemEntityId is not { } itemId) return StepResult.Advance(SessionStep.Position, $"{chosen.Intervention.Id} não usa item");
         if (ItemFinder.Resolve(itemId) is not { } item || item.Removed) return Reselect(ctx, "o item sumiu", null);
         if (ItemFinder.IsWithMedic(ctx.Medic, item)) return StepResult.Advance(SessionStep.Position, $"com {item.Name}");
 
@@ -42,13 +42,21 @@ internal sealed class AcquireStep : IStepHandler
 
     public void Exit(StepContext ctx) => ctx.CancelChildren();
 
-    /// <summary>Seleciona o tratamento; devolve um resultado só quando não há o que escolher ainda.</summary>
-    private static StepResult? Choose(StepContext ctx)
+    /// <summary>Seleção para o paciente com os itens que o médico alcança; guarda a última para o <c>botmedic patient</c>.</summary>
+    internal static Selection Select(StepContext ctx)
     {
-        if (ctx.Round.AssessmentOf(ctx.Patient.ID) is not { } assessment) return StepResult.Running(); // aguarda a primeira leitura
+        var assessment = ctx.Round.AssessmentOf(ctx.Patient.ID)!;
         var items = ItemFinder.Options(ctx.Medic, ctx.Round.ItemIds, ctx.Round, ctx.Session.Key, ctx.Now);
         var selection = TreatmentSelector.Select(assessment, DutyReader.MedicProfileOf(ctx.Medic), items, ctx.Round.Doses, ctx.Now, null, ctx.Round.ActiveCatalog);
         ctx.Round.LastSelection[ctx.Patient.ID] = selection;
+        return selection;
+    }
+
+    /// <summary>Seleciona o tratamento; devolve um resultado só quando não há o que escolher ainda.</summary>
+    private static StepResult? Choose(StepContext ctx)
+    {
+        if (ctx.Round.AssessmentOf(ctx.Patient.ID) is null) return StepResult.Running(); // aguarda a primeira leitura
+        var selection = Select(ctx);
         if (selection.Chosen is not { } chosen)
         {
             var why = selection.Rejected.Count == 0 ? "nenhum achado" : string.Join("; ", selection.Rejected.Select(r => $"{r.Id}: {r.Reason}").Distinct().Take(4));

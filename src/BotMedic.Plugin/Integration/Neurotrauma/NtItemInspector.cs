@@ -11,7 +11,17 @@ internal sealed class NtItemInspector : IItemInspector
         var id = item.Prefab.Identifier.Value;
         var tags = item.ContainedItems.Select(i => i.Prefab.Identifier.Value).Concat(item.GetTags().Select(t => t.Value)).ToArray();
         var profile = Runtime.Profile;
-        return new ItemOption(id, source, secondsToHand, item.ID, Ready: item.Condition > 0, tags, Charges: null,
+        var battery = Battery(item);
+        // AED e desfibrilador: prontos só com bateria; cada choque gasta 10 (fulgúrio) ou 20 de condição, e a última carga pode ser parcial.
+        int? charges = IsShockDevice(id) ? battery is null ? 0 : (int)Math.Ceiling(battery.Condition / (battery.Prefab.Identifier.Value.Contains("fulgurium") ? 10f : 20f)) : null;
+        var ready = item.Condition > 0 && (!IsShockDevice(id) || battery is { Condition: > 0 });
+        return new ItemOption(id, source, secondsToHand, item.ID, ready, tags, charges,
             profile?.BloodGroupOfItem(id), Contaminated: profile is not null && tags.Any(profile.IsContaminationTag));
     }
+
+    public float? Charge(Item item) => Battery(item)?.Condition;
+
+    private static bool IsShockDevice(string id) => id is "aed" or "defibrillator";
+
+    private static Item? Battery(Item item) => item.ContainedItems.FirstOrDefault(i => i.Prefab.Identifier.Value.Contains("battery"));
 }

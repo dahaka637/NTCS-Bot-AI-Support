@@ -33,6 +33,7 @@ internal sealed class ApplyStep : IStepHandler
         if (ctx.Now - session.ApplyStartedAt < chosen.Intervention.ApplySeconds) return StepResult.Running();
 
         session.Before = PatientReader.Read(ctx.Patient, ctx.Now);
+        session.ChargeBefore = Runtime.Inspector?.Charge(item!);
         session.AttemptId = ctx.Round.Doses.Record(ctx.Patient.ID, ctx.Medic.ID, chosen.Intervention.Id, chosen.Site,
             chosen.Intervention.DeliverySeconds, Runtime.Probe?.UpdateIntervalSeconds ?? 2, ctx.Now).Id;
         session.AppliedAt = ctx.Now;

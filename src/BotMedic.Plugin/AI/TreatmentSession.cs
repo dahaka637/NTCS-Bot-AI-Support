@@ -35,6 +35,12 @@ internal sealed class TreatmentSession(AssignmentKey key)
 
     internal double AppliedAt;
 
+    /// <summary>Carga do aparelho (bateria) imediatamente antes da aplicação; a queda é a evidência do choque.</summary>
+    internal float? ChargeBefore;
+
+    internal double NextCprCheck;
+    internal int CprPumps;
+
     /// <summary>Recomeça para um novo mandato, depois que o anterior terminou.</summary>
     internal void Restart()
     {
@@ -46,5 +52,7 @@ internal sealed class TreatmentSession(AssignmentKey key)
         ApplyStartedAt = null;
         AttemptId = null;
         Before = null;
+        ChargeBefore = null;
+        CprPumps = 0;
     }
 }

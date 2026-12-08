@@ -26,6 +26,7 @@ internal sealed class RoundCoordinator
     private readonly Dictionary<int, double> spawnTimes = new();
     private readonly Dictionary<int, (PatientSnapshot Snapshot, Assessment Assessment)> board = new();
     private readonly Queue<int> refreshRequests = new();
+    private readonly Dictionary<int, double> lastArrestAt = new();
     private readonly Func<int, bool> canAct = CanAct;
     private readonly Func<AssignmentKey, bool> stillNeeded;
     private readonly Func<string, bool> usesProfileHandler;
@@ -194,6 +195,17 @@ internal sealed class RoundCoordinator
 
     internal void OnCharacterCreated(Character character) => spawnTimes.TryAdd(character.ID, Now);
 
+    /// <summary>Bomba de RCP do jogo: marco de progresso novo; o sucesso também renova o teto do mandato.</summary>
+    internal void OnCpr(Character medic, Character patient, bool success)
+    {
+        var key = new AssignmentKey(medic.ID, patient.ID);
+        if (!sessions.TryGetValue(key, out var session) || session.Outcome is not null) return;
+        var now = Now;
+        Ownership.ReportProgress(key, $"cpr:{++session.CprPumps}", now);
+        if (success) Ownership.ReportTriggered(key, now);
+        Trace.Add(medic.ID, patient.ID, success ? "RCP: bomba eficaz" : "RCP: bomba sem efeito");
+    }
+
     private void RefreshSlice(double now)
     {
         var budget = RefreshPerFrame;
@@ -214,7 +226,10 @@ internal sealed class RoundCoordinator
     {
         if (!character.IsHuman || character.Removed) return false;
         var snapshot = PatientReader.Read(character, now);
-        board[character.ID] = (snapshot, Assessor.Assess(snapshot, ActiveCatalog.Conditions, null));
+        var assessment = Assessor.Assess(snapshot, ActiveCatalog.Conditions, lastArrestAt.TryGetValue(character.ID, out var arrest) ? arrest : null);
+        // A última parada vista deixa a fibrilação logo depois dela com ameaça de pós-parada (03 §7).
+        if (assessment.Findings.Any(f => f.ConditionId == Runtime.Profile?.ArrestConditionId)) lastArrestAt[character.ID] = now;
+        board[character.ID] = (snapshot, assessment);
         return true;
     }
 

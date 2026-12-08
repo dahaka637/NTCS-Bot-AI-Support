@@ -15,11 +15,13 @@ internal sealed class PositionStep : IStepHandler
 
     public StepResult Tick(StepContext ctx)
     {
-        if (Vector2.Distance(ctx.Medic.WorldPosition, ctx.Patient.WorldPosition) <= Reach) return StepResult.Advance(SessionStep.Apply, "ao lado do paciente");
+        // Sem item (o RCP) o atendimento é contínuo; com item, uma aplicação.
+        var next = ctx.Session.Current?.Item is null ? SessionStep.Cpr : SessionStep.Apply;
+        if (Vector2.Distance(ctx.Medic.WorldPosition, ctx.Patient.WorldPosition) <= Reach) return StepResult.Advance(next, "ao lado do paciente");
         return ctx.RunChild("goto-patient-apply", () =>
                 new AIObjectiveGoTo(ctx.Patient, ctx.Medic, ctx.Manager, repeat: false, getDivingGearIfNeeded: true, ctx.PriorityModifier) { CloseEnough = Reach }) switch
         {
-            ChildState.Completed => StepResult.Advance(SessionStep.Apply, "ao lado do paciente"),
+            ChildState.Completed => StepResult.Advance(next, "ao lado do paciente"),
             ChildState.Failed => Unreachable(ctx),
             _ => StepResult.Running(),
         };

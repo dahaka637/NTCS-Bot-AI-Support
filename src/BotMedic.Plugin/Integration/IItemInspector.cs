@@ -7,4 +7,7 @@ namespace BotMedic;
 internal interface IItemInspector
 {
     ItemOption Describe(Item item, ItemSource source, float secondsToHand);
+
+    /// <summary>Carga do aparelho (condição da bateria), ou <c>null</c> se o item não tiver bateria.</summary>
+    float? Charge(Item item);
 }

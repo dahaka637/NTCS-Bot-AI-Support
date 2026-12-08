@@ -68,6 +68,8 @@ internal sealed class MedicRescueAllObjective : AIObjectiveRescueAll
         var duty = DutyReader.Read(character, objectiveManager);
         if (Veto(target, duty) is { } veto)
         {
+            // O despacho precisa saber: sem isto ele atribuiria o mesmo par vetado a cada segundo e ninguém atenderia.
+            round.Failures.Remember(FailureMemory.Unreachable(character.ID, target.ID), RoundCoordinator.Now, FailureMemory.TtlSeconds);
             round.Trace.Add(character.ID, target.ID, $"veto: {veto}");
             return false;
         }
