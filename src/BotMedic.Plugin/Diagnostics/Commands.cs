@@ -3,7 +3,7 @@ using Barotrauma.Plugins;
 
 namespace BotMedic;
 
-/// <summary>Comando de console <c>botmedic</c>: <c>status</c> e, com <c>botmedic.debug</c> ligado, <c>debug throw</c>.</summary>
+/// <summary>Comando de console <c>botmedic</c>: <c>status</c>, <c>why</c>, <c>patient</c> e, com <c>botmedic.debug</c> ligado, <c>debug throw</c> e <c>debug nt-silent</c>.</summary>
 internal static class Commands
 {
     private const string Name = "botmedic";

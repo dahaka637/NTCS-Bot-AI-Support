@@ -59,6 +59,7 @@ internal sealed class AcquireStep : IStepHandler
         {
             ctx.Round.LastEscalation[ctx.Patient.ID] = ctx.Now;
             ctx.Round.Trace.Add(ctx.Medic.ID, ctx.Patient.ID, $"escalonar: {escalation}");
+            Speech.Escalation(ctx.Medic, ctx.Patient);
         }
         return selection;
     }
@@ -72,6 +73,11 @@ internal sealed class AcquireStep : IStepHandler
         {
             var why = selection.Rejected.Count == 0 ? "nenhum achado" : string.Join("; ", selection.Rejected.Select(r => $"{r.Id}: {r.Reason}").Distinct().Take(4));
             ctx.Round.Failures.Remember(FailureMemory.NothingActionable(ctx.Medic.ID, ctx.Patient.ID), ctx.Now, FailureMemory.NothingActionableTtlSeconds);
+            // Só pede item para ameaça imediata ou urgente: para casos leves a fala viraria ruído.
+            if (ctx.Round.AssessmentOf(ctx.Patient.ID)?.Category is TriageCategory.Immediate or TriageCategory.Urgent
+                && selection.Rejected.FirstOrDefault(r => r.Reason == "sem item").Id is { } missing
+                && ctx.Round.ActiveCatalog.Interventions.FirstOrDefault(i => i.Id == missing)?.ItemIds.FirstOrDefault() is { } itemId)
+                Speech.MissingItem(ctx.Medic, itemId);
             return StepResult.Advance(SessionStep.Release, $"nada acionável ({why})");
         }
         ctx.Session.Current = chosen;

@@ -67,5 +67,6 @@ internal static class Runtime
         Catalog = null;
         Round = null;
         DebugNtSilent = false;
+        Speech.Reset();
     }
 }

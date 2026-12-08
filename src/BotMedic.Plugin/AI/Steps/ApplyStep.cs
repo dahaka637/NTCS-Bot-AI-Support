@@ -1,4 +1,5 @@
 using Barotrauma;
+using BotMedic.Core;
 using Microsoft.Xna.Framework;
 
 namespace BotMedic;
@@ -28,6 +29,7 @@ internal sealed class ApplyStep : IStepHandler
         {
             ctx.Medic.SelectCharacter(ctx.Patient);
             session.ApplyStartedAt = ctx.Now;
+            if (ctx.Round.AssessmentOf(ctx.Patient.ID)?.Category == TriageCategory.Immediate) Speech.Immediate(ctx.Medic, ctx.Patient, chosen);
             return StepResult.Running();
         }
         if (ctx.Now - session.ApplyStartedAt < chosen.Intervention.ApplySeconds) return StepResult.Running();

@@ -29,3 +29,26 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versioname
   - descarregamento que tira da IA os objetivos do BotMedic;
   - configuração `botmedic.debug` e o comando `botmedic debug throw`;
   - `tools/smoke-server.sh`: rodada com bots no servidor dedicado, sem interface.
+- Núcleo clínico e de coordenação (Fases 1–3), puro e testado fora do jogo:
+  - modelo do paciente, tipos sanguíneos e compatibilidade;
+  - posse com precedência de expiração, reservas de item e memória de falhas;
+  - mandato por dever e política única de prioridade;
+  - catálogo tipado com validação de IDs contra o conteúdo real do NT;
+  - avaliação clínica (tier, ameaça, categoria de triagem) e histórico de doses com três eixos (execução, efeito, segurança);
+  - seletor de tratamento com filtros rígidos, risco e histerese;
+  - despacho guloso com permanência do dono e autocuidado.
+- Atendimento no jogo (Fases 2–6):
+  - coordenador por rodada, sessões reanexáveis e objetivo de resgate com aproximação;
+  - fatia de hemorragia de ponta a ponta: busca segura de item (nunca do inventário de jogador) e evidência por marcador;
+  - ressuscitação por ETR: adrenalina, desfibrilador e AED, RCP, transfusão de sangue compatível e soro;
+  - via aérea e respiração: parada respiratória, naloxona, agulha;
+  - protocolos operacionais: fratura, luxação, dor, queimadura, corpo estranho;
+  - manutenção (bandagem suja, torniquete depois do reparo, infecção) e aviso de cirurgia necessária;
+  - assegurar o paciente: arrasto para fora de compartimento perigoso (sem ar, alagado, em chamas, pressão letal) e oxigênio do traje;
+  - ajuda de não-médicos só em ameaça imediata, sem médico por perto.
+- Configurações no menu do jogo, com autoridade do servidor: `botmedic.enabled`, `botmedic.nonmedic`, `botmedic.selfcare`, `botmedic.speech`, `botmedic.debug`.
+- Comandos `botmedic why "<bot>"`, `botmedic patient "<nome>"` e `botmedic debug nt-silent`; o `status` mostra configurações, pacote do perfil, catálogo e tick médio.
+- Endurecimento: o disjuntor encerra todas as sessões ao degradar; vivacidade desativa as intervenções que dependem do NT quando ele para de responder; a evidência é conferida pelo coordenador mesmo se a sessão terminar antes.
+- Falas de continuidade, em português ou inglês conforme o idioma do jogo, com intervalo mínimo por fala: intervenção imediata, item em falta, cirurgia necessária, paciente inalcançável.
+- README com instalação, configurações, comandos, limitações e matriz de multiplayer.
+- Smoke no servidor dedicado com os cenários de hemorragia, paciente morto, parada cardíaca, arrasto, não-médicos, configurações, NT sem resposta e degradação.

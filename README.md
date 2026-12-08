@@ -8,11 +8,73 @@ O BotMedic faz os bots da tripulação socorrerem feridos com competência: esta
 
 ## Estado
 
-| Item | Situação |
+v1 completa no código (20 tarefas do [plano](docs/plano/2026-12-05-plano-v1.md)): 146 testes do núcleo e o smoke no servidor dedicado passando. Falta a rodada manual no jogo com jogadores (veja a [matriz](#matriz-de-multiplayer)).
+
+## O que os bots fazem
+
+| Área | Intervenções |
 |---|---|
-| Visão, requisitos e arquitetura | ✅ Concluídos; revisados em 4 rodadas de revisão e 2 verificações independentes de consistência (contas dos testes recalculadas) |
-| Plano de implementação da v1 | ✅ Pronto (20 tarefas, 8 fases) |
-| Código | 🧱 Fase 0 (v0.1.0), ainda sem comportamento médico: no servidor dedicado, todos os bots recebem o objetivo do BotMedic e a sonda lê o NT; singleplayer aguarda teste no jogo ([registro](docs/testes/registro.md)) |
+| Hemorragia | bandagem, torniquete, sutura, cola antibiótica |
+| Circulação | adrenalina, desfibrilador manual e AED, RCP, transfusão de sangue compatível, soro |
+| Via aérea e respiração | parada respiratória, naloxona, agulha (pneumotórax e tamponamento) |
+| Operacional | bandagem e gesso em fratura, morfina, pomada, pinça |
+| Manutenção | trocar bandagem suja, tirar torniquete depois do reparo, tratar infecção |
+| Segurança | tirar o paciente desmaiado de compartimento sem ar, alagado, em chamas ou com pressão letal; oxigênio do traje |
+
+- Um coordenador por rodada distribui pacientes por gravidade e distância; um único bot atende cada paciente, e os itens são reservados para ninguém buscar o mesmo.
+- O médico atende todos. Sem médico disponível, outros bots só cuidam de ameaça imediata (ex.: torniquete) e de si mesmos.
+- Cada aplicação é conferida pelo efeito no NT: sem evidência, a tentativa fica "incerta", nunca "sucesso".
+- O que pede cirurgia é anunciado, não executado.
+- Itens só vêm de armários, do chão ou do próprio bot: nunca do inventário de um jogador.
+
+## Instalação
+
+1. Assine o **Neurotrauma CS 2.0.15** (Workshop `3744761298`) e a dependência dele, o **LuaCs plugin** (`2559634234`). O BotMedic em si não usa LuaCs nem Harmony.
+2. Copie a pasta `BotMedic` para `LocalMods/` (ou assine pelo Workshop, quando publicado).
+3. Na lista de mods, deixe o BotMedic **acima** do Neurotrauma CS.
+4. Ao iniciar, o jogo pede aprovação para o plugin sem assinatura; cada build nova pede de novo.
+
+No multiplayer, **só quem hospeda** instala. O pacote não é sincronizado: os clientes entram sem baixar nada.
+
+## Configurações
+
+No menu de configurações do jogo (seção de mods). No multiplayer, quem manda é o servidor, e só quem tem a permissão *ManageSettings* altera.
+
+| Configuração | Padrão | Efeito |
+|---|---|---|
+| `botmedic.enabled` | ligado | Liga o BotMedic. Desligado, os bots largam os atendimentos na hora. |
+| `botmedic.nonmedic` | ligado | Sem médico disponível, outros bots socorrem ameaças imediatas. |
+| `botmedic.selfcare` | ligado | Bots feridos sem médico disponível tratam a si mesmos. |
+| `botmedic.speech` | ligado | Falas no chat: intervenção imediata, item em falta, cirurgia necessária, paciente inalcançável. Cada fala tem intervalo mínimo (15 a 120 s). |
+| `botmedic.debug` | desligado | Habilita os subcomandos `botmedic debug`. |
+
+## Comandos no console
+
+- `botmedic status`: se está ativo, configurações, sonda do NT, pacote do perfil, catálogo, posses, reservas e tick médio.
+- `botmedic why "<bot>"`: o que o bot está fazendo e por quê (passo atual e rastro de decisões).
+- `botmedic patient "<nome>"`: leituras por parte do corpo, achados, categoria de triagem, última seleção com as rejeições e as tentativas.
+- Com `botmedic.debug`: `botmedic debug throw` (força 25 exceções para testar a degradação) e `botmedic debug nt-silent` (simula o NT sem resposta).
+
+## Limitações conhecidas
+
+- **RCP e arrasto não funcionam em física simplificada.** O jogo liga essa física para bots longe de qualquer jogador; nesse caso o BotMedic escolhe outra intervenção ou espera.
+- **Doses de jogadores ainda em andamento não são detectáveis.** Se um jogador e um bot medicarem o mesmo paciente ao mesmo tempo, pode haver dose dupla.
+- **Cirurgia fora do escopo.** O bot avisa que o paciente precisa de cirurgia e cuida do resto.
+- Paciente fora do submarino só é atendido por médico, ou por quem recebeu ordem, com traje.
+- Se o NT parar de responder (3 pacientes seguidos sem efeito confirmado), o BotMedic desativa as intervenções que dependem dele até o fim da rodada. Mais de 20 erros internos em 60 s desligam o BotMedic na rodada (modo degradado), sem afetar o jogo.
+
+## Matriz de multiplayer
+
+| Modo | Situação |
+|---|---|
+| Servidor dedicado | ✅ Verificado pelo smoke automático: hemorragia, torniquete, parada cardíaca, arrasto, não-médicos, configurações, vivacidade e degradação ([registro](docs/testes/registro.md)) |
+| Singleplayer | ⏳ Teste manual pendente |
+| Host pelo menu | ⏳ Teste manual pendente |
+| Cliente sem o BotMedic entrando num servidor com ele | ⏳ Teste manual pendente (o pacote não é sincronizado; deve entrar sem baixar nada) |
+| Cliente com o BotMedic num servidor | ⏳ Teste manual pendente (não pode agir localmente: falas e comandos de depuração ficam com o servidor) |
+| Transição SP → MP → SP | ⏳ Teste manual pendente |
+
+Em cada modo, os cenários são S1 (torniquete), ressuscitação e fratura ([06 §5](docs/06-estrategia-de-testes.md)).
 
 ## Mapa da documentação
 
@@ -70,15 +132,10 @@ O deploy gera `LocalMods/BotMedic/`, que é o mod em si e o que vai para o Works
 tools/deploy.sh                                         # builds Client e Server + LocalMods/BotMedic/
 tools/smoke-server.sh                                   # servidor sem interface: rodada com bots e relatório da injeção
 dotnet run --project tests/BotMedic.Tests -c Release   # suíte: deve terminar com "N testes, 0 falhas, 0 ignorados"
+# A suíte lê o conteúdo real do jogo e do NT: defina BAROTRAUMA_CONTENT_DIR e NTCS_CONTENT_DIR.
 ```
 
 No jogo, habilite o BotMedic **acima** do Neurotrauma CS. Plugins sem assinatura pedem aprovação ao iniciar, e cada build nova pede de novo: o jogo guarda a aprovação pelo hash da DLL. Rode o deploy com o jogo fechado: ele só relê o mod ao iniciar.
-
-## Comandos no jogo
-*(disponíveis conforme o plano avança)*
-- `botmedic status`: prontidão, modo da sonda, posses, reservas, desempenho.
-- `botmedic why "<bot>"`: o que o bot está fazendo e por quê.
-- `botmedic patient "<nome>"`: avaliação, achados, rejeições e doses do paciente.
 
 ## Licença
 A definir pelo autor. O BotMedic não contém código nem conteúdo do Neurotrauma.

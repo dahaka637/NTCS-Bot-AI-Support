@@ -28,6 +28,7 @@ internal sealed class ApproachStep : IStepHandler
     private static StepResult Unreachable(StepContext ctx)
     {
         ctx.Round.Failures.Remember(FailureMemory.Unreachable(ctx.Medic.ID, ctx.Patient.ID), ctx.Now, FailureMemory.TtlSeconds);
+        Speech.Unreachable(ctx.Medic, ctx.Patient);
         return StepResult.Fail("inalcançável");
     }
 }

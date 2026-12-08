@@ -14,7 +14,11 @@ internal sealed class CprStep : IStepHandler
 
     public SessionStep Step => SessionStep.Cpr;
 
-    public void Enter(StepContext ctx) => ctx.Session.NextCprCheck = ctx.Now + RecheckSeconds;
+    public void Enter(StepContext ctx)
+    {
+        ctx.Session.NextCprCheck = ctx.Now + RecheckSeconds;
+        if (ctx.Session.Current is { } current) Speech.Immediate(ctx.Medic, ctx.Patient, current);
+    }
 
     public StepResult Tick(StepContext ctx)
     {
