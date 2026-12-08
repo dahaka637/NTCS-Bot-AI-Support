@@ -27,6 +27,9 @@ public interface IMedicalProfile
     /// </summary>
     bool Unconscious(PatientSnapshot snapshot) => !snapshot.Vitals.Conscious;
 
+    /// <summary>Paciente suspenso pelo mod (ex.: bolsa de estase do NT): sem achados, como o morto, até sair dela.</summary>
+    bool Suspended(PatientSnapshot snapshot) => false;
+
     /// <summary>Prognóstico sem tratamento (03 §2.6). Sem modelo, ninguém é expectante.</summary>
     Prognosis Prognose(PatientSnapshot snapshot) => Prognosis.Stable;
 

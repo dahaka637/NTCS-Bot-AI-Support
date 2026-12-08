@@ -38,7 +38,7 @@ Categoria do paciente:
 - `Minor`: algum achado K ou X;
 - `None`: os demais casos.
 
-Paciente morto → `None`, sem achados. As **faixas de ameaça** do seletor usam os mesmos cortes: ≥ 0,8 / ≥ 0,5 / < 0,5.
+Paciente morto, ou suspenso pelo mod (no NT, na bolsa de estase, que congela a progressão e força a parada a cada ciclo), → `None`, sem achados. As **faixas de ameaça** do seletor usam os mesmos cortes: ≥ 0,8 / ≥ 0,5 / < 0,5.
 
 ### 2.6 Prognóstico e expectante
 Com vários feridos e poucos socorristas, o mais grave nem sempre deve ser o primeiro: quem não sobrevive mesmo atendido agora toma o tempo de quem sobreviveria ([ADR-0016](adr/0016-triagem-por-chance-de-sobrevivencia.md)). O perfil calcula, a cada leitura, um `Prognosis` sem tratamento:
@@ -137,7 +137,7 @@ O despacho ordena os pacientes (02 §6.5): `Immediate` recuperável → `Urgent`
 | `wrench_analgesic` / `wrench_cold` | `dislocation` = 0 | `fracturedextremity` +1 |
 | `morphine` | `analgesia` subindo | — |
 | `ointment` / `ointment_infection` | `ointmented` subiu | — |
-| `tweezers` | `foreignbody` caiu | `internaldamage` +5 |
+| `tweezers` | `foreignbody` caiu | `internaldamage` +5; choque traumático ≥ 20 (cada extração soma 5; acima de 30, parada respiratória) |
 | `remove_tourniquet` | `tourniqueted` = 0 | `bleeding` +10 no membro |
 
 **Limite de execução:** max(4 s; 2 × intervalo do NT). Sem sinal até lá → `Uncertain`.

@@ -15,6 +15,9 @@ public sealed class OperationalPack : IProtocolPack
 
     public string Id => "operational";
 
+    /// <summary>Choque traumático a partir do qual a pinça espera (cada extração soma 5; acima de 30, parada respiratória 20%).</summary>
+    private const float TweezersShockLimit = 20;
+
     public IReadOnlyList<ConditionDef> Conditions { get; } =
     [
         new("fractured_extremity", Tier.O, Extremities, [NtIds.FracturedExtremity, NtIds.PlasterCast], (ctx, site) =>
@@ -82,8 +85,10 @@ public sealed class OperationalPack : IProtocolPack
             Id = "tweezers", Treats = ["foreign_body"], ItemIds = [NtIds.Tweezers], ReusableItem = true,
             Formula = SkillFormula.Linear, RequiredSkill = 30, Benefit = 0.6f, FailureHarm = 0.3f, ApplySeconds = 3, RedoseSeconds = 10,
             MaxPatientCategory = TriageCategory.Delayed,
-            RequiredAfflictionIds = [NtIds.ForeignBody, NtIds.GunshotWound, NtIds.ExplosionDamage, NtIds.InternalDamage], UsesProfileHandler = true,
-            Blocker = ctx => OpenWound(ctx.Patient, ctx.Site) ? null : "sem ferida aberta",
+            RequiredAfflictionIds = [NtIds.ForeignBody, NtIds.GunshotWound, NtIds.ExplosionDamage, NtIds.InternalDamage, NtIds.TraumaticShock], UsesProfileHandler = true,
+            // Cada extração soma choque traumático 5, e acima de 30 vem parada respiratória: com 20 ou mais, espera o choque cair.
+            Blocker = ctx => !OpenWound(ctx.Patient, ctx.Site) ? "sem ferida aberta"
+                : ctx.Patient.Body(NtIds.TraumaticShock) >= TweezersShockLimit ? "choque traumático alto" : null,
             Evidence = e => e.After.Get(NtIds.ForeignBody, e.Site) < e.Before.Get(NtIds.ForeignBody, e.Site) ? ExecutionSignal.Triggered
                 : e.After.Get(NtIds.InternalDamage, e.Site) - e.Before.Get(NtIds.InternalDamage, e.Site) >= 5 ? ExecutionSignal.Failed
                 : ExecutionSignal.None,

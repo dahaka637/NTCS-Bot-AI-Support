@@ -73,6 +73,9 @@ public sealed class NeurotraumaProfile : IMedicalProfile
         !snapshot.Vitals.Conscious || snapshot.Max(NtIds.CardiacArrest) > 0.1f || snapshot.Max(NtIds.Neurotrauma) > 100
         || snapshot.Max(NtIds.Hypoxemia) > 80 || snapshot.Max(NtIds.OpiateOverdose) > 60;
 
+    /// <summary>Na bolsa de estase o NT congela quase toda a progressão e força a parada a cada ciclo: não há o que tratar até sair dela.</summary>
+    public bool Suspended(PatientSnapshot snapshot) => snapshot.Max(NtIds.Stasis) > 0;
+
     public bool IsContaminationTag(string tag) =>
         tag == "sepsis" || tag.StartsWith("acid:", StringComparison.Ordinal) || tag.StartsWith("alkal:", StringComparison.Ordinal);
 }

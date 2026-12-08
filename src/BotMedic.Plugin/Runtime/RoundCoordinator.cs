@@ -392,7 +392,7 @@ internal sealed class RoundCoordinator
         var snapshot = PatientReader.Read(character, now);
         if (character.IsIncapacitated) lastIncapacitatedAt[character.ID] = now;
         var assessment = Assessor.Assess(snapshot, ActiveCatalog.Conditions, lastArrestAt.TryGetValue(character.ID, out var arrest) ? arrest : null,
-            Runtime.Profile is { } profile ? profile.Prognose : null);
+            Runtime.Profile is { } profile ? profile.Prognose : null, Runtime.Profile is { } suspension ? suspension.Suspended : null);
         // A última parada vista deixa a fibrilação logo depois dela com ameaça de pós-parada (03 §7).
         if (assessment.Findings.Any(f => f.ConditionId == Runtime.Profile?.ArrestConditionId)) lastArrestAt[character.ID] = now;
         // O paciente piorou, desmaiou ou mudou de compartimento seguro/perigoso: quem não tinha o que fazer reavalia já.

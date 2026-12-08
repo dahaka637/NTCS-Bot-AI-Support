@@ -53,4 +53,12 @@ public static class OperationalTests
 
     public static void Burn_ChoosesOintment() =>
         Check.Equal("ointment", Sel(Snap.Patient().With("burn", BodySite.RightArm, 20).At(), Fx.Medic(), Fx.InHand("ointment")).Chosen!.Intervention.Id);
+
+    // cada extração soma choque 5; acima de 30 vem parada respiratória. Com choque ≥ 20, a pinça espera.
+    public static void Tweezers_Shock20Blocked()
+    {
+        var wound = Snap.Patient().With("foreignbody", BodySite.LeftArm, 20).With("gunshotwound", BodySite.LeftArm, 10);
+        Check.Equal("tweezers", Sel(wound.At(), Fx.Medic(), Fx.InHand("tweezers")).Chosen?.Intervention.Id);
+        Check.False(Sel(wound.WithBody("traumaticshock", 22).At(), Fx.Medic(), Fx.InHand("tweezers")).Ranked.Any(c => c.Intervention.Id == "tweezers"));
+    }
 }

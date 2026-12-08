@@ -36,4 +36,9 @@ public static class AssessorTests
     // Acordado, ele sai andando: não é atendimento.
     public static void ConsciousInUnsafeHull_HasNoFinding() =>
         Check.Equal(TriageCategory.None, Assessor.Assess(Snap.Patient().UnsafeHull().At(), Fx.Nt.Conditions, null).Category);
+
+    // na bolsa de estase o NT congela o paciente e força a parada; tratar só gastaria médicos e itens.
+    public static void Stasis_NoFindings() =>
+        Check.Equal(TriageCategory.None, Assessor.Assess(Snap.Patient().WithBody("cardiacarrest", 100).WithBody("stasis", 3).Unconscious().At(), Fx.Nt.Conditions,
+            null, suspended: Fx.Profile.Suspended).Category);
 }

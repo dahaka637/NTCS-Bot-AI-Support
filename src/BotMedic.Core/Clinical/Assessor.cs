@@ -10,9 +10,9 @@ public static class Assessor
     private const float UrgentThreat = 0.5f;
 
     public static Assessment Assess(PatientSnapshot snapshot, IReadOnlyList<ConditionDef> conditions, double? lastArrestAt,
-        Func<PatientSnapshot, Prognosis>? prognose = null)
+        Func<PatientSnapshot, Prognosis>? prognose = null, Func<PatientSnapshot, bool>? suspended = null)
     {
-        if (!snapshot.Vitals.Alive) return new Assessment(snapshot, [], 0, TriageCategory.None);
+        if (!snapshot.Vitals.Alive || suspended?.Invoke(snapshot) == true) return new Assessment(snapshot, [], 0, TriageCategory.None);
         var context = new ClinicalContext(snapshot, lastArrestAt);
         var findings = conditions
             .SelectMany(c => c.Sites.Select(site => new Finding(c.Id, c.Tier, site, c.Threat(context, site))))

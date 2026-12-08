@@ -119,6 +119,7 @@ public static class NtIds
     public const string BloodPackPrefix = "bloodpack";
 
     // Toxicologia (auditoria de aflições): a IA do jogo base não age sob o NT, então sem isto ninguém tratava
+    public const string Stasis = "stasis";
     public const string HuskInfection = "huskinfection";
     public const string CyanidePoisoning = "cyanidepoisoning";
     public const string SufforinPoisoning = "sufforinpoisoning";
