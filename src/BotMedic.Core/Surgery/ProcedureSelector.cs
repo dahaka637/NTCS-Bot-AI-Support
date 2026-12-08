@@ -7,7 +7,7 @@ namespace BotMedic.Core;
 /// </summary>
 public readonly record struct SurgeryContext(bool SurgeonAllowed, bool PortAvailable, bool HasKit, Func<string, bool> HasItem,
     bool Unconscious, bool AnesthesiaSafe, bool PropofolAvailable, bool AnalgesiaPossible, bool PatientIsPlayer,
-    Func<string, bool>? RecentlyFailed = null, bool MayClose = false);
+    Func<string, bool>? RecentlyFailed = null, bool MayClose = false, bool AnesthesiaRising = false);
 
 /// <summary>O procedimento escolhido, onde, e o preparo de anestesia que ele exige. <c>CloseOnly</c>: só fechar (emergência).</summary>
 public sealed record ProcedureChoice(ProcedureDef Procedure, Finding Finding, BodySite Site, bool NeedsPropofol, bool NeedsAnalgesia,
@@ -42,7 +42,8 @@ public static class ProcedureSelector
                 // O curto vai com analgesia: o propofol é raro e fica para o longo (AnesthesiaPlan decide igual).
                 if (reason is null)
                 {
-                    if (ctx.Unconscious || ctx.AnesthesiaSafe) return Chosen(new ProcedureChoice(procedure, finding, site, false, false));
+                    // Anestesia já subindo (propofol agindo): não pede outro; o passo espera chegar ao seguro.
+                    if (ctx.Unconscious || ctx.AnesthesiaSafe || ctx.AnesthesiaRising) return Chosen(new ProcedureChoice(procedure, finding, site, false, false));
                     if (procedure.ShockLoad < AwakeShockLimit && ctx.AnalgesiaPossible) return Chosen(new ProcedureChoice(procedure, finding, site, false, true));
                     if (ctx.PropofolAvailable) return Chosen(new ProcedureChoice(procedure, finding, site, true, false));
                     reason = "precisa de propofol";
@@ -69,6 +70,19 @@ public static class ProcedureSelector
         if (choice.Procedure.LifeSaving || choice.CloseOnly) return firstAid.Chosen is not { } urgent || urgent.Finding.Threat < choice.Finding.Threat;
         var firstAidBand = firstAid.Chosen is { } chosen ? TreatmentSelector.Band(chosen.Finding.Threat) : -1;
         return a.Category != TriageCategory.Immediate && firstAidBand < TreatmentSelector.Band(choice.Finding.Threat);
+    }
+
+    /// <summary>
+    /// O que fazer agora com a escolha: operar; só fechar, se o local já está aberto e não é hora de seguir (paciente instável
+    /// para um restaurador), com quem pode fechar e a sutura à mão; ou esperar (<c>null</c>). Nunca deixa o local aberto à espera.
+    /// </summary>
+    public static ProcedureChoice? Now(Assessment a, Selection firstAid, ProcedureChoice choice, SurgeryContext ctx)
+    {
+        if (ShouldOperateNow(a, firstAid, choice)) return choice;
+        if (choice.CloseOnly || !ctx.MayClose || !choice.Procedure.Open(a.Snapshot, choice.Site)
+            || !ProcedurePlanner.Close(choice.Procedure).Tools.Any(ctx.HasItem)) return null;
+        var close = choice with { CloseOnly = true };
+        return ShouldOperateNow(a, firstAid, close) ? close : null;
     }
 
     private static string? MissingItem(ProcedureDef procedure, Func<string, bool> hasItem) =>

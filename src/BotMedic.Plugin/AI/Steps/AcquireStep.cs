@@ -90,7 +90,8 @@ internal sealed class AcquireStep : IStepHandler
             || !assessment.Findings.Any(f => catalog.Procedures.Any(p => p.Treats.Contains(f.ConditionId)))) return null;
         var items = SurgeryReader.Items(ctx);
         var surgeon = DutyReader.MedicProfileOf(ctx.Medic, ctx.Patient, ctx.Manager);
-        var selection = ProcedureSelector.Select(assessment, surgeon, SurgeryReader.Context(ctx, assessment, items, profile), catalog);
+        var context = SurgeryReader.Context(ctx, assessment, items, profile);
+        var selection = ProcedureSelector.Select(assessment, surgeon, context, catalog);
         ctx.Round.LastProcedureSelection[ctx.Patient.ID] = selection;
         if (selection.Chosen is not { } choice)
         {
@@ -101,7 +102,9 @@ internal sealed class AcquireStep : IStepHandler
             return null;
         }
         planned = true;
-        if (!ProcedureSelector.ShouldOperateNow(assessment, firstAid, choice)) return null;
+        // Aberto e não é hora de seguir (ex.: restaurador com o paciente instável): fecha em vez de deixar aberto esperando.
+        if (ProcedureSelector.Now(assessment, firstAid, choice, context) is not { } now) return null;
+        choice = now;
         session.Surgery = new SurgeryState(choice.Procedure.Id, choice.Site, choice.NeedsPropofol, choice.NeedsAnalgesia)
         {
             // Quem chegou não pode seguir a cirurgia aberta: só fecha (desenho §7.3).

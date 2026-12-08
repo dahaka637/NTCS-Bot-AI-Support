@@ -27,6 +27,9 @@ internal sealed class SurgeryStep : IStepHandler
     /// <summary>Depois de medicar, espera o efeito aparecer antes de medicar de novo.</summary>
     private const double MedicationSeconds = 5;
 
+    /// <summary>Teto da espera pela anestesia: o NT leva ~47 s do propofol ao seguro; além disto, a posse vence normalmente.</summary>
+    private const double AnesthesiaWaitSeconds = 90;
+
     /// <summary>Fala de quem começa já fechando (emergência): "fechar a incisão".</summary>
     private const string CloseSpeechId = "close_incision";
 
@@ -44,14 +47,15 @@ internal sealed class SurgeryStep : IStepHandler
         var patient = PatientReader.Read(ctx.Patient, ctx.Now);
         var stageIds = ctx.Round.ActiveCatalog.SurgicalStageIds;
 
-        // Quem manda no paciente agora (§7.3).
+        // Quem manda no paciente agora (§7.3). Pausado pelo jogador, o mandato não vence; com o choque crítico, segue e fecha.
         var changed = state.PausedStages is { } paused && !paused.SetEquals(SurgeryReader.Stages(patient, stageIds));
-        switch (SurgeryHold.Decide(SurgeryReader.PlayerSelecting(ctx.Patient), changed, DutyReader.HasWaitOrder(ctx.Patient)))
+        switch (SurgeryHold.Decide(SurgeryReader.PlayerSelecting(ctx.Patient), changed, DutyReader.HasWaitOrder(ctx.Patient), profile.Shock(patient) > ShockLimit))
         {
             case HoldAction.Stop: return Leave(ctx, "ordem Aguardar: o jogador assume");
             case HoldAction.HandOver: return Leave(ctx, "o jogador assumiu a cirurgia");
             case HoldAction.Pause:
                 state.PausedStages ??= SurgeryReader.Stages(patient, stageIds);
+                ctx.Round.Ownership.KeepAlive(ctx.Session.Key, ctx.Now);
                 Deselect(ctx);
                 return StepResult.Running();
         }
@@ -97,12 +101,12 @@ internal sealed class SurgeryStep : IStepHandler
         if (next.Kind == PlanKind.Maturing || ctx.Now - state.ActedAt < ActionSeconds) return Stay(ctx);
         var step = next.Step!;
 
-        // O mod fechou sem curar (ex.: aorta no modo difícil do NT): aberto e fechado, e a indicação continua. Espera o efeito
-        // assentar antes de concluir: o NT amputa um instante depois da sutura.
-        if (state.Closing is null && state.WasOpen && !procedure.Open(patient, state.Site) && step == procedure.Steps[0])
-            return ctx.Now - state.ActedAt < EvidenceSeconds ? Stay(ctx) : Abort(ctx, procedure, "o mod fechou sem curar");
+        // O mod fechou sem curar (ex.: aorta no modo difícil do NT): repetir não muda, então não recomeça nesta rodada. Espera
+        // o efeito assentar antes de concluir: o NT amputa um instante depois da sutura.
+        if (state.Closing is null && ProcedurePlanner.ClosedWithoutCure(procedure, patient, state.Site, state.WasOpen))
+            return ctx.Now - state.ActedAt < EvidenceSeconds ? Stay(ctx) : Abort(ctx, procedure, "o mod fechou sem curar", FailureMemory.ForTheRound);
         if (!state.Prepared && !state.WasOpen && Prepare(ctx, state, procedure, profile) is { } preparing) return preparing;
-        if (state.Closing is null && Anesthetize(ctx, state, procedure, profile, patient) is { } anesthesia) return anesthesia;
+        if (state.Closing is null && step.NeedsAnesthesia && Anesthetize(ctx, state, procedure, profile, patient) is { } anesthesia) return anesthesia;
         return Act(ctx, state, procedure, profile, step, patient);
     }
 
@@ -144,21 +148,36 @@ internal sealed class SurgeryStep : IStepHandler
         return needed;
     }
 
-    /// <summary>Antes de abrir ou mexer: o mod exige analgesia ou inconsciência, e acordado o longo só com anestesia segura.</summary>
+    /// <summary>
+    /// Antes de uma etapa que pede o paciente operável: o mod exige analgesia ou inconsciência, e acordado o longo só com anestesia
+    /// segura. Com o local aberto não espera anestésico (AnesthesiaPlan): dá o analgésico ou fecha.
+    /// </summary>
     private static StepResult? Anesthetize(StepContext ctx, SurgeryState state, ProcedureDef procedure, ISurgeryProfile profile, PatientSnapshot patient)
     {
-        var items = SurgeryReader.Items(ctx);
-        bool Has(string id) => items.Any(o => o.ItemId == id && o.Ready);
+        // Os itens só são procurados se a decisão depender deles: a espera pela anestesia roda a cada quadro.
+        IReadOnlyList<ItemOption>? items = null;
+        bool Has(string id) => (items ??= SurgeryReader.Items(ctx)).Any(o => o.ItemId == id && o.Ready);
         var shortProcedure = procedure.ShockLoad < ProcedureSelector.AwakeShockLimit;
-        var action = AnesthesiaPlan.Decide(profile, patient, Unconscious(patient), shortProcedure, Has(profile.AnestheticItemId), Has(profile.AnalgesicItemId));
-        if (action == AnesthesiaAction.Ready) return null;
-        if (action == AnesthesiaAction.Wait || ctx.Now - state.MedicatedAt < MedicationSeconds) return Stay(ctx);
-        if (action == AnesthesiaAction.Unavailable)
+        var action = AnesthesiaPlan.Decide(profile, patient, Unconscious(patient), shortProcedure, procedure.Open(patient, state.Site), Has);
+        if (action != AnesthesiaAction.Wait) state.AnesthesiaWaitSince = null;
+        switch (action)
         {
-            Speech.SurgeryNeeds(ctx.Medic, ctx.Patient, profile.AnestheticItemId);
-            StartClosing(ctx, state, "sem anestesia");
-            return StepResult.Running();
+            case AnesthesiaAction.Ready:
+                return null;
+            case AnesthesiaAction.Wait:
+                // Espera legítima (o anestésico está agindo): o mandato não vence por falta de marco, até o teto.
+                state.AnesthesiaWaitSince ??= ctx.Now;
+                if (ctx.Now - state.AnesthesiaWaitSince < AnesthesiaWaitSeconds) ctx.Round.Ownership.KeepAlive(ctx.Session.Key, ctx.Now);
+                return Stay(ctx);
+            case AnesthesiaAction.Close:
+                StartClosing(ctx, state, "paciente acordado com o local aberto");
+                return StepResult.Running();
+            case AnesthesiaAction.Unavailable:
+                Speech.SurgeryNeeds(ctx.Medic, ctx.Patient, shortProcedure ? profile.AnalgesicItemId : profile.AnestheticItemId);
+                StartClosing(ctx, state, "sem anestesia");
+                return StepResult.Running();
         }
+        if (ctx.Now - state.MedicatedAt < MedicationSeconds) return Stay(ctx);
         var drug = action == AnesthesiaAction.GiveAnesthetic ? profile.AnestheticItemId : profile.AnalgesicItemId;
         switch (Obtain(ctx, state, [drug], null, out var item))
         {
@@ -303,9 +322,9 @@ internal sealed class SurgeryStep : IStepHandler
     }
 
     /// <summary>Encerra sem concluir: o procedimento não recomeça neste paciente por um tempo (laço abrir/fechar).</summary>
-    private static StepResult Abort(StepContext ctx, ProcedureDef procedure, string reason)
+    private static StepResult Abort(StepContext ctx, ProcedureDef procedure, string reason, double ttlSeconds = FailureMemory.ProcedureTtlSeconds)
     {
-        ctx.Round.Failures.Remember(FailureMemory.FailedProcedure(ctx.Patient.ID, procedure.Id), ctx.Now, FailureMemory.ProcedureTtlSeconds);
+        ctx.Round.Failures.Remember(FailureMemory.FailedProcedure(ctx.Patient.ID, procedure.Id), ctx.Now, ttlSeconds);
         return Finish(ctx, $"cirurgia encerrada: {reason}");
     }
 

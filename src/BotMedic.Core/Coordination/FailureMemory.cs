@@ -23,6 +23,9 @@ public sealed class FailureMemory
     /// <summary>Procedimento que fechou sem curar ou não pôde seguir: não recomeça no mesmo paciente por este tempo.</summary>
     public const double ProcedureTtlSeconds = 120;
 
+    /// <summary>Até o fim da rodada (a memória é da rodada): para o que repetir não muda, como o mod não curar por um caminho.</summary>
+    public const double ForTheRound = double.PositiveInfinity;
+
     private readonly Dictionary<FailureKey, double> expiresAt = new();
 
     /// <summary>O médico não alcança o paciente: lido pelo alvo do objetivo e pelo despacho (exclui a dupla).</summary>

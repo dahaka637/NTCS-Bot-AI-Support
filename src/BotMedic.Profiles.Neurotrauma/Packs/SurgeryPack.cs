@@ -69,7 +69,7 @@ public sealed class SurgeryPack : IProtocolPack
         new("carotid_cut", Tier.M, [BodySite.Head], [NtIds.CarotidArterialCut], (ctx, _) => Carotid(ctx.Patient) ? LethalBleed : 0),
         // Torniquete segurando o corte: sem reparo, o membro necrosa.
         new("vascular_repair", Tier.M, Extremities, [NtIds.ArterialCut, NtIds.Tourniqueted], (ctx, site) =>
-            ArteryCut(ctx.Patient, site) && ctx.Patient.Get(NtIds.Tourniqueted, site) >= 1 ? UrgentRepair : 0),
+            ArteryUnderTourniquet(ctx.Patient, site) ? UrgentRepair : 0),
         new("skull_fracture", Tier.D, [BodySite.Head], [NtIds.FracturedSkull], (ctx, _) => ctx.Patient.Max(NtIds.FracturedSkull) >= Present ? SkullFracture : 0),
         new("neck_fracture_surgical", Tier.D, [BodySite.Head], [NtIds.FracturedNeck], (ctx, _) => ctx.Patient.Max(NtIds.FracturedNeck) >= Present ? NeckFracture : 0),
         new("rib_fracture_surgical", Tier.O, [BodySite.Torso], [NtIds.FracturedRibs], (ctx, _) => ctx.Patient.Max(NtIds.FracturedRibs) >= Present ? RibFracture : 0),
@@ -134,21 +134,22 @@ public sealed class SurgeryPack : IProtocolPack
     private static readonly ProcedureStep Drain = new()
     {
         Id = "drain", Action = StepAction.Item, Tools = [NtIds.Drainage], RequiredSkill = 0, FailureHarm = 0,
-        Done = Never, Ready = Retracted, ShockSeconds = ConsumableShock,
+        Done = Never, Ready = Retracted, ShockSeconds = ConsumableShock, NeedsAnesthesia = false,
     };
 
-    // Fecha tudo; com a pele afastada madura, também repara o que a sutura cura (pesquisa/04 §4).
+    // Fecha tudo; com a pele afastada madura, também repara o que a sutura cura (pesquisa/04 §4). Sutura e dreno não pedem o
+    // paciente operável no NT: fechar nunca espera anestesia.
     private static readonly ProcedureStep Suture = new()
     {
         Id = "suture", Action = StepAction.Item, Tools = [NtIds.Suture], RequiredSkill = 30, FailureHarm = 0.2f,
-        Done = Never, Ready = Retracted,
+        Done = Never, Ready = Retracted, NeedsAnesthesia = false,
     };
 
     private static readonly ProcedureStep[] Opening = [Incise, Clamp, Retract];
 
     private static readonly ProcedureDef[] All =
     [
-        Repair("repair_artery", "vascular_repair", ArteryCut, [NtIds.ArterialCut, NtIds.Tourniqueted], lifeSaving: true),
+        Repair("repair_artery", "vascular_repair", ArteryUnderTourniquet, [NtIds.ArterialCut, NtIds.Tourniqueted], lifeSaving: true),
         Repair("repair_carotid", "carotid_cut", At(BodySite.Head, Carotid), [NtIds.CarotidArterialCut], lifeSaving: true),
         Repair("repair_aorta", "aortic_rupture", At(BodySite.Torso, Aorta), [NtIds.AorticRupture], lifeSaving: true),
         Repair("repair_internal_bleeding", "internal_bleeding", At(BodySite.Torso, InternalBleeding), [NtIds.InternalBleeding], lifeSaving: true),
@@ -197,6 +198,9 @@ public sealed class SurgeryPack : IProtocolPack
 
     private static bool Necrotic(PatientSnapshot p, BodySite s) => s.IsExtremity() && p.Get(NtIds.Gangrene, s) >= NecroticGangrene;
     private static bool ArteryCut(PatientSnapshot p, BodySite s) => p.Get(NtIds.ArterialCut, s) >= Present;
+
+    /// <summary>O reparo arterial é para o corte já seguro pelo torniquete; sem ele, primeiro o torniquete (e um local aberto fecha antes).</summary>
+    private static bool ArteryUnderTourniquet(PatientSnapshot p, BodySite s) => ArteryCut(p, s) && p.Get(NtIds.Tourniqueted, s) >= 1;
     private static bool Carotid(PatientSnapshot p) => p.Max(NtIds.CarotidArterialCut) >= Present;
     private static bool Aorta(PatientSnapshot p) => p.Max(NtIds.AorticRupture) >= Present;
     private static bool InternalBleeding(PatientSnapshot p) => p.Max(NtIds.InternalBleeding) >= InternalBleedingIndication;

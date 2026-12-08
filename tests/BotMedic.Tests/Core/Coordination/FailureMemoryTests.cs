@@ -21,6 +21,13 @@ public static class FailureMemoryTests
         Check.False(memory.Has(FailureMemory.FailedProcedure(8, "repair_aorta"), 1));
     }
 
+    public static void FailedProcedure_ForTheRound_NeverExpires()
+    {
+        var memory = new FailureMemory();
+        memory.Remember(FailureMemory.FailedProcedure(7, "repair_aorta"), 0, FailureMemory.ForTheRound);
+        Check.True(memory.Has(FailureMemory.FailedProcedure(7, "repair_aorta"), 1e9));
+    }
+
     public static void ForgottenAfterTtl()
     {
         var m = new FailureMemory();

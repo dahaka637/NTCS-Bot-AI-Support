@@ -98,6 +98,15 @@ public static class ProcedurePlannerTests
         Check.False(ProcedurePlanner.TookEffect(acted, 62, plan, after, Arm));
     }
 
+    public static void ClosedWithoutCure_OnlyAfterOpening()
+    {
+        var stillCut = Snap.Patient().With("cut", Arm, 50).At();
+        Check.True(ProcedurePlanner.ClosedWithoutCure(Repair, stillCut, Arm, wasOpen: true));
+        Check.False(ProcedurePlanner.ClosedWithoutCure(Repair, stillCut, Arm, wasOpen: false));
+        Check.False(ProcedurePlanner.ClosedWithoutCure(Repair, Snap.Patient().At(), Arm, wasOpen: true));
+        Check.False(ProcedurePlanner.ClosedWithoutCure(Repair, Snap.Patient().With("cut", Arm, 50).With("incision", Arm, 50).At(), Arm, wasOpen: true));
+    }
+
     public static void ShockLoad_SumsShockSeconds() =>
         Check.Near(34, (Repair with { Steps = [S("a", (_, _) => false, shock: 10), S("b", (_, _) => false, shock: 7)] }).ShockLoad);
 

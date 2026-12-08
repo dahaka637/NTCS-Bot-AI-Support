@@ -27,6 +27,9 @@ public sealed record ProcedureStep
     /// <summary>Repete até <c>Done</c> (a serra soma um pouco por uso).</summary>
     public bool Repeat { get; init; }
 
+    /// <summary>O mod só deixa a etapa agir com o paciente operável (analgesia ou inconsciência): pede o preparo de anestesia.</summary>
+    public bool NeedsAnesthesia { get; init; } = true;
+
     /// <summary>Etapa repetida: a medida que cada ação aumenta (ex.: o osso serrado), para conferir o efeito.</summary>
     public Func<PatientSnapshot, BodySite, float>? Progress { get; init; }
 

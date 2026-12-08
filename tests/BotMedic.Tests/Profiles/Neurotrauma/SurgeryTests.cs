@@ -149,6 +149,17 @@ public static class SurgeryTests
 
     public static void Amputation_IsLong() => Check.True(Proc("amputation").ShockLoad > ProcedureSelector.AwakeShockLimit);
 
+    public static void SutureAndDrain_NeedNoAnesthesia() =>
+        Check.Equal("drain,suture", string.Join(",", Proc("drain_chest").Steps.Where(s => !s.NeedsAnesthesia).Select(s => s.Id)));
+
+    public static void OpenLimbWithUntourniquetedCut_IsClosed()
+    {
+        // Aberto e o corte sem torniquete: o reparo não está indicado ali; fecha, e o torniquete vem depois.
+        var s = Open(Snap.Patient().With("arterialcut", Leg, 50), Leg, "surgeryincision");
+        Check.NotNull(Finding(s, "open_incision"));
+        Expect("repair_artery", s, Leg, PlanKind.Step, "suture");
+    }
+
     public static void VascularRepair_IsShort() => Check.True(Proc("repair_artery").ShockLoad < ProcedureSelector.AwakeShockLimit);
 
     public static void Osteosynthesis_IsLong() => Check.True(Proc("osteosynthesis").ShockLoad > ProcedureSelector.AwakeShockLimit);

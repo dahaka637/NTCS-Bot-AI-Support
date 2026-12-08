@@ -52,6 +52,14 @@ public sealed class Ownership
         mandate.TenureStart = now;
     }
 
+    /// <summary>Espera legítima do dono (jogador olhando a cirurgia, anestesia agindo): renova o progresso e o teto.</summary>
+    public void KeepAlive(AssignmentKey key, double now)
+    {
+        if (Active(key) is not { } mandate) return;
+        mandate.LastProgress = now;
+        mandate.TenureStart = now;
+    }
+
     public void Suspend(AssignmentKey key, double now)
     {
         if (Active(key) is not { } mandate) return;

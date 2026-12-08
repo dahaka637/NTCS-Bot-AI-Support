@@ -49,4 +49,7 @@ internal sealed class SurgeryState(string procedureId, BodySite site, bool needs
 
     /// <summary>Quando o anestésico ou analgésico foi aplicado por último.</summary>
     internal double MedicatedAt = double.NegativeInfinity;
+
+    /// <summary>Desde quando espera a anestesia subir até o seguro (o propofol leva ~47 s no NT).</summary>
+    internal double? AnesthesiaWaitSince;
 }

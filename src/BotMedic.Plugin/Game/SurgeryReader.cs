@@ -39,7 +39,8 @@ internal static class SurgeryReader
             AnalgesiaPossible: profile.CanOperateOn(patient) || Has(profile.AnalgesicItemId),
             PatientIsPlayer: ctx.Patient.IsPlayer,
             RecentlyFailed: id => ctx.Round.Failures.Has(FailureMemory.FailedProcedure(ctx.Patient.ID, id), ctx.Now),
-            MayClose: DutyReader.Mandate(ctx.Medic, ctx.Manager) == Mandate.Full);
+            MayClose: DutyReader.Mandate(ctx.Medic, ctx.Manager) == Mandate.Full,
+            AnesthesiaRising: profile.AnesthesiaRising(patient));
     }
 
     /// <summary>Etapas cirúrgicas presentes (força &gt; 0), em qualquer local.</summary>

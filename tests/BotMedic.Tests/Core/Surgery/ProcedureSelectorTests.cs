@@ -98,6 +98,41 @@ public static class ProcedureSelectorTests
         Check.True(ProcedureSelector.ShouldOperateNow(OpenArm(), bandage, close));
     }
 
+    public static void AnesthesiaRising_NoPropofolNeeded()
+    {
+        // O propofol já está agindo: não pede outro; o passo espera a anestesia chegar ao seguro.
+        var chosen = Pick(Proc("p", shock: 15), Ctx() with { AnesthesiaRising = true }).Chosen;
+        Check.NotNull(chosen);
+        Check.False(chosen!.NeedsPropofol);
+    }
+
+    private static readonly ConditionDef MildCut = new("cut", Tier.O, [Arm], ["cut"], (ctx, site) => ctx.Patient.Get("cut", site) > 0 ? 0.4f : 0);
+
+    public static void OpenRestorativeUnstable_ClosesInsteadOfWaiting()
+    {
+        // Aberto, restaurador e o paciente imediato sem primeiros socorros: fecha em vez de deixar aberto esperando.
+        var ctx = Ctx(unconscious: true) with { MayClose = true };
+        var choice = Pick(Proc("p", lifeSaving: false), ctx, OpenArm()).Chosen!;
+        var none = new Selection(null, [], []);
+        Check.False(ProcedureSelector.ShouldOperateNow(OpenArm(), none, choice));
+        Check.True(ProcedureSelector.Now(OpenArm(), none, choice, ctx)!.CloseOnly);
+    }
+
+    public static void OpenRestorativeStable_Resumes()
+    {
+        var ctx = Ctx(unconscious: true) with { MayClose = true };
+        var stable = Assessor.Assess(Snap.Patient().With("cut", Arm, 50).With("incision", Arm, 100).Unconscious().At(), [MildCut], null);
+        var choice = Pick(Proc("p", lifeSaving: false), ctx, stable).Chosen!;
+        Check.False(ProcedureSelector.Now(stable, new Selection(null, [], []), choice, ctx)!.CloseOnly);
+    }
+
+    public static void ClosedRestorativeUnstable_Waits()
+    {
+        var ctx = Ctx(unconscious: true) with { MayClose = true };
+        var choice = Pick(Proc("p", lifeSaving: false), ctx, Hurt(true)).Chosen!;
+        Check.Null(ProcedureSelector.Now(Hurt(true), new Selection(null, [], []), choice, ctx));
+    }
+
     public static void UnconsciousPatient_NoAnesthesiaNeeded()
     {
         var chosen = Pick(Proc("p", shock: 20), Ctx(unconscious: true), Hurt(true)).Chosen!;

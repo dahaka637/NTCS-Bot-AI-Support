@@ -14,6 +14,16 @@ public static class OwnershipTests
         Check.Equal(1, o.OwnerOf(9));
     }
 
+    public static void KeepAlive_RenewsProgressAndTenure()
+    {
+        // Espera legítima do dono (jogador olhando, anestesia agindo): não vence por "sem progresso" nem pelo teto.
+        var o = new Ownership();
+        o.TryAcquire(A, 0);
+        for (var t = 15.0; t <= 75; t += 15) o.KeepAlive(A, t);
+        Check.Equal(0, o.Expire(80, _ => true, _ => true).Count);
+        Check.Equal(1, o.Expire(96, _ => true, _ => true).Count);
+    }
+
     public static void ActiveWithoutProgress_ExpiresAfterTimeout()
     {
         var o = new Ownership();
