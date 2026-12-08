@@ -31,7 +31,7 @@ Plano detalhado: [plano/2026-12-05-plano-v1.md](plano/2026-12-05-plano-v1.md).
 
 | Expansão | Descrição | Entrada | Pré-requisito |
 |---|---|---|---|
-| **Cirurgia** | Procedimentos em etapas (incisão → retração → reparo → sutura), com gates de habilidade e mesa cirúrgica | pacote `surgery` (R2) + passos (R5) + ADR de "procedimentos" | v1 estável; NT sem minigames que bloqueiem bots |
+| **Cirurgia, fase C** | Transplante de órgão destruído com órgão doador já no submarino e prótese depois da amputação. As fases A e B (reparos, drenos, osteossíntese, implante espinhal, amputação) já existem ([ADR-0018](adr/0018-cirurgia-pelos-bots.md)) | procedimentos novos no pacote `surgery` (E-09) | Pesquisa de compatibilidade de órgão, imunossupressor e próteses no NT |
 | **Diagnóstico** | O bot só "sabe" o que examinou (scanner, sinais visíveis) | política de percepção (E-04) | Avaliar o custo do scanner no NT (radiação) |
 | **Papéis na equipe** | Dois socorristas no mesmo paciente (ressuscitação + hemorragia) | coordenação (E-05) + ADR | Medir ganho real na v1 |
 | **Perfil do jogo base** | Funcionar sem o NT, com a medicina padrão | perfil novo (R4) | — |

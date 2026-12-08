@@ -124,6 +124,9 @@ src/BotMedic.Plugin/                       namespace BotMedic
 | `FailureMemory` | Memórias com escopo e TTL: paciente inalcançável, item inalcançável e atribuição expirada (penalidade no despacho) | por rodada |
 | `Dispatcher` | Atribuição gulosa paciente → ajudante, com permanência | sem estado |
 | `MandatePolicy` / `PriorityPolicy` | O que cada bot pode fazer e com que prioridade de jogo | sem estado |
+| `ProcedureDef` / `ProcedurePlanner` | Receita de cirurgia e a próxima etapa pelo estado do paciente (qualquer cirurgião retoma); efeito de uma ação | imutável / sem estado |
+| `ProcedureSelector` / `SurgeonPolicy` / `AnesthesiaPlan` / `SurgeryHold` | Que cirurgia e quando; quem pode operar; preparo de anestesia; o que fazer quando o paciente fica intocável no meio ([ADR-0018](adr/0018-cirurgia-pelos-bots.md)) | sem estado |
+| `ISurgeryProfile` | Fatos da cirurgia do mod: kit, anestésico, analgésico, quando opera, anestesia segura, choque | — |
 
 ### 4.2 Perfil do Neurotrauma
 
@@ -131,6 +134,7 @@ src/BotMedic.Plugin/                       namespace BotMedic
 |---|---|
 | `NtIds` | Todas as strings de afflictions e itens do NT usadas pelo BotMedic (fonte única) |
 | `NeurotraumaProfile` | Implementa `IMedicalProfile`: metadados (nome do pacote, Workshop ID, versões suportadas), lista de pacotes, mapeamento de tipo sanguíneo e tags de contaminação |
+| `SurgeryPack` / `NtSurgeryProfile` | Achados cirúrgicos e procedimentos ([03 §13](03-modelo-clinico.md#13-cirurgia)); fatos de cirurgia do NT |
 | `Packs/*` | Cada um implementa `IProtocolPack` com as condições e intervenções de um domínio ([03 §7–8](03-modelo-clinico.md#7-catálogo-de-condições)); o `CirculationPack` define as funções de ETR com a mecânica do NT |
 
 ### 4.3 Plugin
@@ -143,6 +147,8 @@ src/BotMedic.Plugin/                       namespace BotMedic
 | `Guard` / `CircuitBreaker` | Executa todo código de entrada protegido; conta falhas; leva ao modo degradado | plugin |
 | `Readiness` | Pacote do perfil ativo e a versão dele | sem estado |
 | `IMedicalRuntimeProbe` / `NtProbe` | Sonda só-leitura do runtime do mod médico (registro, configuração, prontidão de personagem, incluindo a heurística do perfil); modos reflexão ou heurístico (= restrito) | plugin |
+| `NtSurgeryPort` | Ferramentas do kit cirúrgico pela rotina dos botões do NT (reflexão sobre tipos públicos, com as checagens do servidor do NT); indisponível desliga a cirurgia | plugin |
+| `SurgeryReader` / `ItemFetch` | Contexto da escolha de cirurgia (quem opera, material, anestesia); busca segura de item (reservar, caminhar, reconferir, pegar), usada pela escolha de tratamento e pela cirurgia | sem estado |
 | `IItemInspector` / `NtItemInspector` | Detalhes de itens específicos do mod: prontidão, carga do AED por tipo de bateria, conteúdo, sangue e contaminação (via perfil) | sem estado |
 | `PatientReader` / `LimbMap` | Jogo → `PatientSnapshot`; membro ↔ `BodySite` | sem estado |
 | `DutyReader` | Jogo → `DutyState` (médico, ordens, combate, perigo, proteção) | sem estado |
@@ -191,6 +197,7 @@ Dispatcher atribui P ao médico M
                          ▲                                                    │ próxima intervenção
                          └─────────────────────────────────────────────────────┘
                     Cpr (contínuo enquanto for a escolha)        Release → Done
+                    Acquire → Surgery (procedimento inteiro; ameaça imediata no meio vai ao Acquire e volta)
 ```
 
 ### 5.5 Aplicação e verificação
@@ -268,6 +275,7 @@ Uma única política (`PriorityPolicy`), usada pela instância autônoma e pela 
 | Urgente (médico ou ordem) | 65 |
 | Operacional (médico ou ordem) | 45 |
 | Manutenção (mandato `Full`: médico ou com ordem; cabe apenas quando ocioso) | 20 |
+| Dono com o paciente aberto em cirurgia | pelo menos 80 (acima das ordens, abaixo do perigo real) |
 | Instância de ordem | `max(valor acima, GetOrderPriority)` |
 
 **Checagens de segurança do `IsValidTarget`**, replicadas do jogo base com API pública. Ele **nunca** chama o base:
@@ -290,6 +298,18 @@ Uma única política (`PriorityPolicy`), usada pela instância autônoma e pela 
   7. Para assegurar (arrasto, traje) e para o mandato, "incapacitado" vale por 5 s depois do último instante incapacitado (anotado a cada quadro pelo atendimento e a cada leitura) e sempre que o perfil disser que o paciente está inconsciente pela fisiologia (`IMedicalProfile.Unconscious`; no NT: parada cardíaca, dano neurológico > 100, hipoxemia > 80, overdose de opioide > 60). Sob o NT, a vitalidade de quem está em parada oscila em torno de 0, e o jogo base às vezes diz "acordado". Antes de arrastar, o médico entra no compartimento do paciente. Para quem está desacordado e sem traje, água no chão (≥ 10%), cabeça na água ou compartimento que enche por natureza (lastro, porão, eclusa) é perigo; o destino, até 5 conexões, precisa ser seco. O local é conferido de novo a cada 15 s, inclusive durante a RCP ([ADR-0017](adr/0017-assegurar-desacordado.md)).
   8. Ao trocar o socorrista, a sessão antiga termina (`Cancelled: reatribuído`) e libera as reservas dela. Bot fugindo ou em combate (objetivo atual `FindSafety` ou `Combat`) não entra no despacho.
   9. "Nada acionável" de um socorrista sem restrição exclui o paciente por 30 s para todo ajudante com skill médica até 10 pontos acima da dele (`NothingActionableBoard`): a falta de item é do submarino. A marca cai quando o paciente muda (piora, desmaia, troca de compartimento seguro/perigoso).
+  10. **Cirurgia** ([ADR-0018](adr/0018-cirurgia-pelos-bots.md)):
+      - **Intocável** (`HandsOff`; só o próprio paciente pode se tratar):
+        - bot com a ordem Aguardar;
+        - etapa cirúrgica aberta sem cirurgia nossa, com um jogador mexendo no paciente há menos de 60 s (cirurgia de jogador);
+        - paciente que um jogador selecionou há menos de 10 s, para quem ainda não começou a atendê-lo.
+      - **Trava:** o dono com o paciente aberto (`OwnerOperating`) fica com ele mesmo com outro mais perto, e o seletor recusa primeiros socorros no local aberto, para todos.
+      - **Quem opera:**
+        - nunca com jogador médico capaz na equipe;
+        - médico bot;
+        - não-médico só sem médico bot vivo e consciente e com medicina ≥ 60, ou com mais medicina que o melhor médico bot;
+        - ninguém em si mesmo.
+      - **Paciente aberto que este bot não pode seguir:** se ele for `Full` e tiver sutura, fecha (emergência).
 - **Médico substituto** ([ADR-0014](adr/0014-medico-substituto.md)): antes de cada despacho, por equipe, se nenhum bot médico pela profissão estiver vivo e consciente, o bot com mais skill médica age como médico (mandato `Full`, prioridade de médico). O posto só troca para quem tiver mais de 10 pontos de skill a mais e acaba quando um médico volta. Sem `botmedic.nonmedic`, não há substituto.
 - **Reservas:** de `Item` exato, TTL de 60 s. Antes de criar a busca, de pegar e de aplicar, confere-se:
   - o dono na raiz não é outro personagem;
@@ -303,6 +323,7 @@ Uma única política (`PriorityPolicy`), usada pela instância autônoma e pela 
   | `UnreachablePatient` | médico, paciente | 30 s; 5 s para veto passageiro (paciente fugindo ou em combate, hostil por perto) | `IsValidTarget` e despacho (exclui) |
   | `UnreachableItem` | médico, item | 30 s | `ItemFinder` (o item some das opções daquele médico) |
   | `ExpiredAssignment` | médico, paciente | 30 s | despacho (penalidade de +5000) |
+  | `FailedProcedure` | paciente, procedimento | 120 s | escolha da cirurgia (recusa "falhou há pouco"): fechou sem curar, faltou material ou anestesia, ou não conseguiu fechar |
 
   Falhas de **intervenção** não ficam aqui: o backoff (≥ 2 falhas em 60 s) vem de `DoseHistory.RecentFailures`.
 
@@ -350,7 +371,8 @@ internal interface IStepHandler {
 |---|---|---|---|
 | E-01 | **Pacote de protocolos** | `IProtocolPack { string Id; IReadOnlyList<ConditionDef> Conditions; IReadOnlyList<InterventionDef> Interventions; }`, registrado na lista `Packs` do perfil | v1 (5 pacotes) |
 | E-02 | **Perfil médico** | Projeto `BotMedic.Profiles.<Mod>` com uma classe que implementa `IMedicalProfile` (IDs, metadados, pacotes, sangue, contaminação) + `Integration/<Mod>/` com `IMedicalRuntimeProbe` e `IItemInspector` + seleção na raiz de composição pelo pacote ativo (nunca por `<Conditional>` no `plugin.xml`: [ADR-0010](adr/0010-pacote-so-servidor.md)) | v1 (Neurotrauma) |
-| E-03 | **Passo de execução** | Novo valor de `SessionStep` + `IStepHandler` registrado no `StepRegistry` (§6.6). Base para procedimentos cirúrgicos | v1 (8 passos) |
+| E-03 | **Passo de execução** | Novo valor de `SessionStep` + `IStepHandler` registrado no `StepRegistry` (§6.6). O passo `Surgery` executa os procedimentos ([ADR-0018](adr/0018-cirurgia-pelos-bots.md)) | 9 passos |
+| E-09 | **Procedimento cirúrgico** | `ProcedureDef` na lista `Procedures` de um pacote, com `SurgicalStageIds`; o perfil implementa `ISurgeryProfile` | 11 procedimentos (NT) |
 | E-04 | **Política de percepção** | Filtro entre `PatientReader` e `Assessor` que esconde o que o bot ainda não diagnosticou | planejado (diagnóstico) |
 | E-05 | **Papéis na coordenação** | Mais de um ajudante por paciente com papéis explícitos (ressuscitação, hemorragia) | planejado |
 | E-06 | **Comando de diagnóstico** | Subcomando na tabela de `Commands` | v1 |
@@ -421,6 +443,7 @@ LocalMods/BotMedic/       (gerado por tools/deploy.sh; é o que vai para o Works
 | Doses de jogadores ainda entrando não são visíveis | NT (timers em C#) | Guardas por nível `af*`; documentado |
 | API de plugins é recente | jogo base | Compilar contra a versão-alvo; `Guard` captura `MissingMethodException` |
 | Sonda depende de nomes internos do NT | NT | Fallback heurístico + modo restrito |
+| Cirurgia depende da rotina dos botões do NT | NT | O `NtSurgeryPort` confere a forma a cada rodada; sem ela, a cirurgia fica desligada com o motivo no `botmedic status` |
 
 ## 16. Rastreabilidade
 

@@ -4,7 +4,7 @@
 > **Fonte do domínio:** Neurotrauma CS 2.0.15, analisado em [pesquisa/02](pesquisa/02-neurotrauma-cs-primeiros-socorros.md) (com referências de arquivo e linha). Identificadores em `NtIds`.
 
 ## 1. Escopo clínico
-**Primeiros socorros:** manter vivo e depois operacional. A cirurgia está fora (ver §12). Os pacotes de protocolo da v1 são `hemorrhage`, `circulation`, `airway`, `operational` e `maintenance`.
+**Primeiros socorros:** manter vivo e depois operacional. **Cirurgia** ([ADR-0018](adr/0018-cirurgia-pelos-bots.md)): o definitivo do que só a cirurgia resolve (§13). Os pacotes de protocolo são `hemorrhage`, `circulation`, `airway`, `operational`, `maintenance` e `surgery`.
 
 ## 2. Conceitos e escalas
 
@@ -85,7 +85,7 @@ O despacho ordena os pacientes (02 §6.5): `Immediate` recuperável → `Urgent`
    - o escolhido (ou nenhum);
    - `Ranked`: os candidatos viáveis da faixa vencedora, em ordem de pontuação;
    - as rejeições;
-   - `Escalation` (texto, quando houver `needs_surgery`).
+   - `Escalation` (texto, quando houver `needs_surgery` ou achado que só a cirurgia trata, §10).
 
 ## 5. Ressuscitação
 **ETR** (tempo esperado até a reversão) = tempo esperado até o **retorno da circulação**, ou seja, sem parada **e** sem fibrilação. Cada intervenção de ressuscitação define a sua função `Etr` no pacote `circulation`: a mecânica é do NT, e o Core só usa o número. **t** = tempo até a mão do item (§4). **AED alcançável** = AED presente entre os itens, pronto (`Ready`) e com carga (`Charges ≠ 0`).
@@ -162,7 +162,7 @@ O despacho ordena os pacientes (02 §6.5): `Immediate` recuperável → `Urgent`
 | `dirty_bandage` | maintenance | K | membros | `bandageddirty` ≥ 10 e `bleeding` ≤ 5 → 0,2 |
 | `tourniquet_after_repair` | maintenance | K | extremidades | `tourniqueted` ≥ 1 e `arterialcut` = 0 → 0,4 |
 | `infected_wound` | maintenance | K | membros | `infectedwound` ≥ 20 → 0,2 |
-| `needs_surgery` | maintenance | X | Body | qualquer gatilho do §10 → **0,01** (informativo) |
+| `needs_surgery` | maintenance | X | Body | `gangrene` ≥ 15 → **0,01** (informativo; os demais gatilhos viraram achados cirúrgicos, §13.1) |
 
 ## 8. Catálogo de intervenções
 Colunas:
@@ -219,16 +219,8 @@ Colunas:
 - **Contaminação:** as tags `sepsis`, `acid:N` e `alkal:N` (reconhecidas pelo perfil) marcam o item como `Contaminated`, o que divide a pontuação por 2; em empate, vence o pacote limpo (§4).
 - Cada transfusão devolve uma `emptybloodpack` ao socorrista; o `ReleaseStep` a guarda.
 
-## 10. Escalonamento (`needs_surgery`)
-**Gatilhos:**
-- `arterialcut` com `tourniqueted` no mesmo membro;
-- `aorticrupture`;
-- `carotidarterialcut`;
-- `internalbleeding` ≥ 20;
-- `pneumothorax` com `needlec` ativo;
-- `gangrene` ≥ 15.
-
-O bot fala **uma vez a cada 120 s por paciente** e continua estabilizando (transfusão, por exemplo). Não há intervenção cirúrgica na v1.
+## 10. Escalonamento ("precisa de cirurgia")
+O aviso sai quando há achado que só a cirurgia trata (§13.1) ou o informativo `needs_surgery` (grupo X: `gangrene` ≥ 15, abaixo da amputação), e **este bot não vai operar** (não pode, falta material, ou há jogador médico capaz). O bot fala **uma vez a cada 120 s por paciente** e continua estabilizando (transfusão, por exemplo).
 
 ## 11. Riscos de falha conhecidos (resumo)
 
@@ -245,4 +237,82 @@ O bot fala **uma vez a cada 120 s por paciente** e continua estabilizando (trans
 | Reler logo depois de medicar | Dose dupla | Exposição pendente + lockout + `Uncertain` conservador |
 
 ## 12. Fora do escopo clínico da v1
-Cirurgia (incisões, drenos, órgãos, amputação), `stasisbag`, `streptokinase`, `liquidoxygenite`, `mannitol`, `autocpr`, `antibiotics` sistêmicos, `alienblood`/`deusizine` e doação de sangue. Os motivos e o caminho de entrada estão no [roadmap](07-roadmap.md).
+Transplante de órgão e prótese (fase C da cirurgia), balão e stent da aorta, `stasisbag`, `streptokinase`, `liquidoxygenite`, `mannitol`, `autocpr`, `antibiotics` sistêmicos, `alienblood`/`deusizine` e doação de sangue. Os motivos e o caminho de entrada estão no [roadmap](07-roadmap.md).
+
+## 13. Cirurgia
+Pacote `surgery` ([ADR-0018](adr/0018-cirurgia-pelos-bots.md); fatos do NT na [pesquisa/04](pesquisa/04-neurotrauma-cirurgia.md)). As afecções do corpo inteiro (aorta, carótida, sangramento interno, fraturas de crânio, pescoço e costelas, medula, AVC, pneumotórax) são lidas pelo máximo e operadas no **membro indicador** do NT: os implantes só curam a fratura do corpo nesse membro. "Presente" é força ≥ 1, o mínimo que a sutura e o dreno do NT curam.
+
+### 13.1 Achados cirúrgicos
+
+| ID | Tier | Locais | Ameaça |
+|---|---|---|---|
+| `aortic_rupture` | C | Torso | `aorticrupture` presente → **0,95** |
+| `carotid_cut` | M | Head | `carotidarterialcut` presente → **0,95** |
+| `internal_bleeding` | C | Torso | `internalbleeding` ≥ 40 → 0,85; ≥ 20 → 0,6 |
+| `vascular_repair` | M | extremidades | `arterialcut` presente com `tourniqueted` ≥ 1 no membro → 0,6 (sem reparo, o membro necrosa) |
+| `stroke_surgical` | D | Head | `stroke` presente → 0,6 |
+| `skull_fracture` | D | Head | `fracturedskull` presente → 0,5 |
+| `spinal_injury` | D | Head | `spinalcordinjury` presente → 0,4 |
+| `necrosis` | O | extremidades | `gangrene` ≥ 50 → 0,4 |
+| `neck_fracture_surgical` | D | Head | `fracturedneck` presente → 0,3 |
+| `drainage_needed` | R | Torso | `needlec` > 20 e (`pneumothorax` ou `tamponade` presente) → 0,3 |
+| `rib_fracture_surgical` | O | Torso | `fracturedribs` presente → 0,25 |
+| `open_incision` | M | membros | etapa cirúrgica aberta sem procedimento indicado no local → **0,85** |
+
+A fratura de membro usa o achado `fractured_extremity` (§7): a osteossíntese é a alternativa quando o gesso não sai.
+
+### 13.2 Procedimentos
+"Abrir" = bisturi (`surgeryincision` ≥ 1) → pinça (exige incisão ≥ 99) → afastadores (exigem pinça ≥ 99). As etapas amadurecem sozinhas (incisão +30/s, pinça +20/s, pele afastada +10/s, osso perfurado +15/s); o osso serrado não.
+
+| ID | Trata | Local | Sequência | Salva a vida | Carga de choque |
+|---|---|---|---|---|---|
+| `repair_artery` | `vascular_repair` | membro | abrir → sutura (com a pele afastada ≥ 99: repara e tira o torniquete) | sim | 20 |
+| `repair_carotid` | `carotid_cut` | Head | abrir → sutura | sim | 20 |
+| `repair_aorta` | `aortic_rupture` | Torso | abrir → sutura (via aberta) | sim | 20 |
+| `repair_internal_bleeding` | `internal_bleeding` | Torso | abrir → sutura | sim | 20 |
+| `repair_stroke` | `stroke_surgical` | Head | abrir → sutura | não | 20 |
+| `drain_chest` | `drainage_needed` | Torso | abrir → dreno → sutura | não | 26 |
+| `spinal_implant` | `spinal_injury` | Head | abrir → implante espinhal → sutura | não | 26 |
+| `osteosynthesis` | `fractured_extremity`, `skull_fracture`, `neck_fracture_surgical`, `rib_fracture_surgical` | o do achado | abrir → broca (até osso perfurado ≥ 99) → implantes → sutura | não | 40 |
+| `amputation` | `necrosis` | extremidade | abrir → serra (repete até osso serrado 100) → sutura, que amputa; **irreversível** | não | 40 |
+| `close_incision` | `open_incision` | o aberto | sutura | sim | 0 |
+
+**Etapas** (habilidade = medicina, fórmula linear do NT; o dano da falha entra no filtro de risco, §3):
+
+| Etapa | Ferramenta | Requisito | Dano da falha | Choque previsto |
+|---|---|---|---|---|
+| `incise` | `advscalpel` (kit) | 30 | 0,3 (sangramento +15, lacerações +10) | — |
+| `clamp` | `advhemostat` (kit) | — | 0 | — |
+| `retract` | `advretractors` (kit) | 30 | 0,2 (dano interno +10) | 10 s |
+| `drill` | `surgicaldrill` (kit) | 45 | 0,3 (queimadura +12, dano interno +10) | 7 s |
+| `saw` | `surgerysaw` (kit; nunca no tronco) | 50 | 0,3 (sangramento +15, dano interno +6, lacerações +4) | 10 s |
+| `implant` | `osteosynthesisimplants` | 45 | 0,15 | 3 s |
+| `spinal_implant` | `spinalimplant` | 45 | 0,15 | 3 s |
+| `drain` | `drainage` | — | 0 | 3 s |
+| `suture` | `suture` | 30 | 0,2 (dano interno +6) | — |
+
+**Carga de choque** = 2/s × soma dos segundos previstos: o tempo em que o paciente acordado, sem anestesia segura, fica com a pele afastada ou o osso aberto (o NT soma de 1,5 a 2 de choque por segundo; acima de 30 vem a parada respiratória, acima de 40 a cardíaca).
+
+### 13.3 Quando operar
+- O que **salva a vida** (e fechar um paciente aberto) começa se os primeiros socorros não tiverem achado de ameaça igual ou maior; no empate, os primeiros socorros vão antes. O **restaurador** só com o paciente estável: categoria abaixo de `Immediate` e sem primeiros socorros na mesma faixa ou acima. Nunca com os primeiros socorros prestes a agir (espera curta).
+- No meio da cirurgia, só primeiros socorros de ameaça imediata (≥ 0,8) a interrompem; o paciente continua com o cirurgião.
+- Paciente jogador só é operado desacordado.
+
+### 13.4 Anestesia
+O NT só deixa operar com `analgesia` ≥ 1 ou `unconsciousness` ≥ 0,1, e a anestesia ≥ 15 (`safesurgery`) anula o choque das etapas. Antes de cada etapa que abre ou mexe:
+
+| Paciente | Faz |
+|---|---|
+| Inconsciente, ou com anestesia ≥ 15, e operável | opera |
+| Acordado, procedimento curto (carga < 25), com analgesia | opera |
+| Anestesia subindo (entre 0 e 15) | espera ao lado |
+| Sem analgesia, curto ou inconsciente | morfina (`antidama1`) |
+| Longo e acordado | propofol, e espera a anestesia chegar a 15 |
+| Longo, acordado e sem propofol | não abre ("precisamos de propofol"); se já estiver aberto, fecha |
+
+Choque traumático > 35 durante a cirurgia → fecha e encerra.
+
+### 13.5 Fechar e encerrar
+- Cada ação é conferida no paciente: o plano saiu da etapa, ou a etapa repetida avançou. Duas ações sem efeito na mesma etapa → fecha.
+- Falta de material ou de anestesia no meio → fecha. Sem sutura para fechar, ou duas suturas sem efeito → encerra; o local aberto vira `open_incision` para o próximo.
+- Fechou com a indicação ainda presente (ex.: aorta no modo difícil do NT, que a sutura não cura) → o procedimento não recomeça naquele paciente por 120 s.

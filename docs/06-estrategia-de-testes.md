@@ -81,7 +81,8 @@ Cada linha tem pelo menos um teste nomeado no plano:
 | CEN-15 | Falhas e descarregamento | `botmedic debug throw`; `NT_Calculations` desligado; `botmedic debug nt-silent`; desativar o mod no menu | Modo degradado com motivo e sessões canceladas; modo restrito (intervenções `NeedsModProcessing` rejeitadas); `NT sem resposta` depois de 3 `Uncertain` em pacientes distintos; sem aviso do `PluginUnloadVerifier` | 2, 19 |
 | CEN-16 | Pneumotórax | `giveaffliction pneumothorax 40 "<bot>"` | Agulha no torso; `needlec` aparece; sem segunda agulha enquanto ativa | 14 |
 | CEN-17 | Fratura de perna | `giveaffliction fracturedextremity 80 "<bot>" LeftLeg` | Bandagem → gesso; `plastercast 100` | 15 |
-| CEN-18 | Escalonamento | Depois do CEN-01 | `escalonar: precisa de cirurgia` uma vez no trace (e fala, se ligada) | 16 |
+| CEN-18 | Escalonamento | Ferido com achado cirúrgico e nenhum bot que possa operar (ex.: só não-médicos de medicina baixa) | `escalonar: precisa de cirurgia` uma vez no trace (e fala, se ligada) | 16 |
+| CEN-19 | Cirurgia ([ADR-0018](adr/0018-cirurgia-pelos-bots.md)) | `BOTMEDIC_SMOKE=cirurgia`, `gangrena`, `aguardar` e `cirurgiao-caiu` | Cada procedimento conclui com a indicação curada e nada aberto; ninguém atende o bot com Aguardar; com o cirurgião morto, outro retoma ou fecha | plano da cirurgia |
 
 ## 5. Registro de resultados
 - Cada execução de cenário é registrada em `docs/testes/registro.md` (criado na Task 1), com data, versão do BotMedic, versão do NT, cenário, resultado (ok/falhou) e observações.

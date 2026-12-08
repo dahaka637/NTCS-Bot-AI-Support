@@ -48,14 +48,15 @@ O **BotMedic** é um addon **separado** do NT CS, escrito como **plugin oficial 
   - via aérea e respiração (naloxona, ambu, agulha de descompressão);
   - imobilização (bandagem → gesso), luxações, dor, queimaduras leves, corpo estranho com o paciente estável;
   - manutenção (rebandagem, retirada de torniquete após reparo, infecção leve);
-  - **escalonamento** de quem precisa de cirurgia.
+  - **escalonamento** de quem precisa de cirurgia que ninguém pode fazer.
+- **Cirurgia** ([ADR-0018](adr/0018-cirurgia-pelos-bots.md)): reparos vasculares e de sangramento, AVC, dreno do tórax, osteossíntese, implante espinhal e amputação do membro necrosado, sem jogador médico em condições.
 - **Assegurar o paciente:** arrastar o inconsciente para fora de perigo e garantir oxigênio no traje.
 - **Coordenação entre bots**, **autocuidado** e ajuda de **não-médicos** em ameaças à vida.
 - **Observabilidade:** comandos de console e trace de decisões.
 - Singleplayer e multiplayer (só-servidor).
 
 ### 3.2 Fora do escopo da v1 (planejado no [roadmap](07-roadmap.md))
-- Cirurgia (incisões, órgãos, amputação, drenos).
+- Cirurgia: transplante de órgão e prótese (fase C da [ADR-0018](adr/0018-cirurgia-pelos-bots.md)), balão e stent da aorta, mesa de operação, talentos do SurgeryPlus.
 - Diagnóstico com scanner: os bots leem o estado real.
 - Ordens novas no menu, como "trate fulano": exigiriam conteúdo sincronizado (ver NFR-03).
 - AutoPulse, bolsa de estase, estreptoquinase, oxigenita líquida, manitol, antibióticos sistêmicos, doação de sangue.
@@ -88,13 +89,14 @@ Seria um fracasso, mesmo que "funcionasse":
 | FR-12 | **Observabilidade.** Comandos `botmedic status`, `why` e `patient` explicam estado, decisões, rejeições e doses; toda decisão fica no trace. | CEN-01 a CEN-12 |
 | FR-13 | **Falas de continuidade.** O bot anuncia intervenções críticas, faltas de suprimento, escalonamentos e pacientes inalcançáveis, com limite de repetição. | CEN-13 |
 | FR-14 | **Configuração.** Ligado/desligado, ajuda de não-médicos, autocuidado, falas e depuração. | CEN-12 |
+| FR-15 | **Cirurgia.** Sem jogador médico capaz, o médico bot (ou o não-médico pela regra da ADR-0018) faz o procedimento inteiro pelo estado do paciente, com anestesia adequada, sem interferir na cirurgia de outro, respeitando a ordem Aguardar e sem nunca deixar o paciente aberto. | `ProcedurePlannerTests`, `ProcedureSelectorTests`, `SurgeonPolicyTests`, `SurgeryHoldTests`, `AnesthesiaPlanTests`, `SurgeryTests`; smoke `cirurgia`, `gangrena`, `aguardar`, `cirurgiao-caiu` |
 
 ## 5. Requisitos não-funcionais
 
 | ID | Requisito | Medida |
 |---|---|---|
 | NFR-01 | **Zero dependências de runtime.** Nenhum pacote NuGet, LuaCs ou Harmony no BotMedic. | Teste de arquitetura; checagem do deploy |
-| NFR-02 | **Integração sem patch.** Só API pública ou protegida via herança; a única reflexão permitida é a sonda só-leitura do NT (ADR-0011). | Revisão; checagem do deploy |
+| NFR-02 | **Integração sem patch.** Só API pública ou protegida via herança; a reflexão fica restrita à sonda só-leitura do NT (ADR-0011) e ao porto cirúrgico, que chama a rotina pública dos botões do kit do NT (ADR-0018). | Revisão; checagem do deploy |
 | NFR-03 | **Multiplayer só-servidor.** Clientes não precisam do BotMedic para entrar. | Matriz MP (CEN-14) |
 | NFR-04 | **Tolerância a falhas.** Nenhuma exceção escapa; circuit breaker leva ao modo degradado com aviso; falhas do NT levam ao modo restrito. | CEN-15 |
 | NFR-05 | **Compatibilidade de versões.** IDs validados no início da rodada; só o que mudou é desativado; versão do NT não suportada gera aviso. | `CatalogTests`; `botmedic status` |

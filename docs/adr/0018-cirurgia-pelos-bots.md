@@ -1,0 +1,59 @@
+# ADR-0018 — Cirurgia pelos bots
+- **Status:** Aceita (2026-12-08)
+- **Contexto (pedido do usuário):** o BotMedic só anunciava "precisa de cirurgia". O usuário quer os bots "altamente capacitados": sem jogador médico em condições, o médico bot faz as cirurgias do Neurotrauma (crânio, coluna, aorta, artérias, drenos e, quando a situação exige, amputação), com estas regras dele:
+  - preferência do jogador médico;
+  - nenhum bot atrapalha uma cirurgia em andamento;
+  - paciente com a ordem Aguardar fica intocável para os bots;
+  - não-médico só opera sem médico e com medicina alta, ou com mais medicina que o médico.
+
+  No NT, a cirurgia é feita pelos botões do kit na interface de saúde: cada ferramenta é uma rotina registrada no mod, chamada pelo servidor com as checagens dele ([pesquisa/04](../pesquisa/04-neurotrauma-cirurgia.md)).
+- **Decisão:**
+  - **Procedimento inteiro, receita no perfil.** Cada cirurgia é um `ProcedureDef` com etapas (`ProcedureStep`: ferramenta do kit ou consumível, requisito, dano da falha, feito, pronto, repetição, choque previsto). O andamento vem do paciente: `ProcedurePlanner.Next` devolve a primeira etapa não feita e se ela está pronta ou amadurecendo, então qualquer cirurgião retoma de onde o outro parou.
+  - **Integração sem patch.** As ferramentas do kit são acionadas como o servidor do NT aciona um botão, pelo `NtSurgeryPort`: `Initialization.NTItemsLoader.Get(id)` com `ItemUpdateFunctionInfos(null, cirurgião, paciente, membro)`, por reflexão sobre tipos públicos. Antes, as mesmas checagens do NT: cirurgião vivo e capaz, kit no inventário, alcance de 200 e 0,4 s entre ações. Os consumíveis (sutura, implantes, implante espinhal, dreno) vão pelo `ApplyTreatment`. Sem o porto, a cirurgia fica desligada, com o motivo no `botmedic status`.
+  - **Quem opera** (`SurgeonPolicy`):
+    - ninguém, com jogador médico capaz na equipe (vivo, consciente e sem achado imediato ou urgente);
+    - o médico bot;
+    - não-médico (inclusive o substituto da ADR-0014 e quem tem a ordem de resgate) só se nenhum médico bot estiver vivo e consciente e ele tiver medicina ≥ 60, ou se tiver mais medicina que o melhor deles;
+    - ninguém opera a si mesmo;
+    - além disso, o filtro de risco por etapa (medicina contra o requisito do NT).
+  - **Quando operar** (`ProcedureSelector.ShouldOperateNow`):
+    - o que salva a vida entra se os primeiros socorros não tiverem achado de ameaça igual ou maior (no empate, os primeiros socorros vão antes: o torniquete leva segundos);
+    - o restaurador, só com o paciente estável;
+    - nunca com os primeiros socorros prestes a agir.
+  - **Anestesia** (`AnesthesiaPlan`):
+    - inconsciente, opera;
+    - procedimento curto (choque previsto < 25), com analgesia;
+    - longo com o paciente acordado, só com anestesia segura (propofol, anestesia ≥ 15);
+    - o curto vai com morfina, porque o propofol é raro;
+    - choque traumático > 35 durante a cirurgia → fecha e encerra;
+    - paciente jogador só é operado desacordado (se acordar no meio, fecha).
+  - **Coordenação:**
+    - **Intocáveis no despacho:**
+      - bot com a ordem Aguardar;
+      - cirurgia de jogador (etapa aberta sem cirurgia nossa) mexida há menos de 60 s;
+      - paciente que um jogador selecionou há menos de 10 s, para quem ainda não começou a atendê-lo.
+    - **Trava de cirurgia:**
+      - o dono com o paciente aberto não muda de mão e tem prioridade 80;
+      - o seletor recusa primeiros socorros no local aberto, para todos.
+    - **Paciente que fica intocável no meio** (`SurgeryHold`): jogador selecionando, pausa ao lado; jogador avançou as etapas, entrega; ordem Aguardar, para na hora.
+  - **Sempre terminar ou fechar:**
+    - **Quando fecha:** duas falhas na mesma etapa, choque alto ou falta de material ou de anestesia → fecha com a sutura.
+    - **Cirurgião caiu:** o próximo elegível retoma pelo estado do paciente. Quem não pode seguir, se for médico com mandato completo e tiver sutura, fecha (emergência).
+    - **Local aberto sem nada indicado:** vira o achado `open_incision`, que o procedimento `close_incision` fecha.
+    - **Fechou sem curar** (ex.: aorta no modo difícil do NT): o procedimento não recomeça naquele paciente por 120 s.
+  - **Cobertura:**
+    - **Fase A:** reparo arterial sob torniquete, carótida, aorta pela via aberta, sangramento interno, AVC, drenagem do tórax com a agulha já posta, osteossíntese (crânio, pescoço, costelas e membro sem gesso), implante espinhal.
+    - **Fase B:** amputação do membro necrosado (gangrena ≥ 50), irreversível e só com essa indicação.
+    - **Fase C:** transplante e prótese ficam para depois da pesquisa.
+- **Alternativas consideradas:**
+  - Cada ferramenta como uma intervenção solta: o bot poderia largar o paciente aberto para atender outra coisa, e seria difícil garantir anestesia, ordem e exclusividade.
+  - Deixar com a IA do jogo ou do NT: nenhuma das duas faz bots operarem.
+  - Copiar a lógica das ferramentas do NT: divergiria do mod a cada versão.
+- **Consequências:**
+  - (+) Os bots operam como o jogador opera, com o mesmo kit e a mesma rotina, e qualquer cirurgião retoma pelo estado do paciente.
+  - (+) Nenhum paciente fica aberto sem alguém continuando ou fechando.
+  - (−) O propofol é raro: procedimentos longos num paciente acordado esperam ele desmaiar ou o propofol aparecer.
+  - (−) Balão e stent da aorta e o dreno quase não aparecem nos submarinos; a aorta vai pela via aberta, e sem dreno o pneumotórax fica com a agulha.
+  - (−) Depende da forma da rotina dos botões do NT (conferida pelo porto a cada rodada e pelo smoke).
+  - (−) Com a ordem Aguardar, os outros bots não intervêm, e o próprio bot só se trata quando há ameaça à vida: a ordem pesa mais que o autocuidado urgente (smoke `aguardar`).
+- **Referências:** [pesquisa/04](../pesquisa/04-neurotrauma-cirurgia.md); [desenho](../plano/2026-12-08-cirurgia-design.md); [02 §6.5](../02-arquitetura.md#65-coordenação); [03 §13](../03-modelo-clinico.md#13-cirurgia); `src/BotMedic.Core/Surgery/`; `src/BotMedic.Profiles.Neurotrauma/Packs/SurgeryPack.cs`; `src/BotMedic.Plugin/AI/Steps/SurgeryStep.cs`; `src/BotMedic.Plugin/Integration/Neurotrauma/NtSurgeryPort.cs`.
