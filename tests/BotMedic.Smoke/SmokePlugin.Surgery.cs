@@ -33,6 +33,8 @@ public sealed partial class SmokePlugin
 
     /// <summary>Modo saque: o material que estava com o cirurgião morto, para ver com quem terminou.</summary>
     private readonly List<ushort> lootIds = [];
+    private Character? deadSurgeon;
+    private double nextLootProbe;
 
     private readonly List<(string Label, Character Patient)> surgeryPatients = [];
     private readonly HashSet<string> seenSurgeryTrace = [];
@@ -80,6 +82,7 @@ public sealed partial class SmokePlugin
     {
         if (surgeryAt < 0) return;
         var t = now - surgeryAt;
+        if (SurgeryMode == "saque" && deadSurgeon is not null && now >= nextLootProbe) ProbeLoot(now);
         // Fere um segundo depois do teleporte, já no compartimento novo.
         if (!surgeryInjured && t >= 1)
         {
@@ -167,6 +170,7 @@ public sealed partial class SmokePlugin
         if (surgeon is null) return;
         surgeon.Kill(CauseOfDeathType.Unknown, null);
         surgeonKilledAt = now;
+        deadSurgeon = surgeon;
         Say($"cirurgia: cirurgião {surgeon.Name} morto depois da incisão; etapas abertas: {string.Join(", ", OpenStages(patient))}");
         if (SurgeryMode != "saque") return;
         // Só o corpo fica com material: o dos outros médicos e o dos armários sai do jogo.
@@ -181,6 +185,23 @@ public sealed partial class SmokePlugin
             }
         }
         Say($"cirurgia: saque: {removed} itens de cirurgia retirados; no corpo de {surgeon.Name}: {lootIds.Count}");
+    }
+
+    /// <summary>
+    /// Diagnóstico do saque: para cada médico vivo, as condições que o jogo exige para pegar um item do inventário do corpo
+    /// (Character.CanInteractWith(Item) → CanAccessInventory → IsInventoryAccessibleTo e CanInteractWith(corpo)).
+    /// </summary>
+    private void ProbeLoot(double now)
+    {
+        nextLootProbe = now + 5;
+        var corpse = deadSurgeon!;
+        var loot = lootIds.Select(id => Entity.FindEntityByID(id)).OfType<Item>().FirstOrDefault(i => !i.Removed && i.GetRootInventoryOwner() == corpse);
+        if (loot is null) return;
+        foreach (var medic in Bots().Where(IsMedic))
+            Say($"cirurgia: sonda: {medic.Name} a {Vector2.Distance(medic.WorldPosition, corpse.WorldPosition) / 100:0.0} m do corpo; item {loot.Name} "
+                + $"(oculto {loot.IsHidden}, interagível {loot.IsInteractable(medic)}); inventário travado {corpse.Inventory.Locked}; "
+                + $"acessível {corpse.IsInventoryAccessibleTo(medic)}; corpo selecionável {corpse.CanBeSelected}; "
+                + $"interage com o corpo {medic.CanInteractWith(corpse)}; interage com o item {medic.CanInteractWith(loot)}; pode interagir {medic.CanInteract}");
     }
 
     private static bool Cured(string label, Character patient) => label switch
