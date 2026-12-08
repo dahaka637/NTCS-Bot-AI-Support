@@ -25,4 +25,15 @@ public static class AssessorTests
 
     public static void DeadPatient_HasNoFindings() =>
         Check.Equal(0, Assessor.Assess(Snap.Patient().With("arterialcut", BodySite.LeftArm, 20).Dead().At(), Fx.Nt.Conditions, null).Findings.Count);
+
+    // desacordado afogando ou sem ar, sem outro achado, entra no despacho.
+    public static void UnconsciousInUnsafeHull_IsImmediate() =>
+        Check.Equal(TriageCategory.Immediate, Assessor.Assess(Snap.Patient().Unconscious().UnsafeHull().At(), Fx.Nt.Conditions, null).Category);
+
+    public static void UnconsciousInEmptySuit_IsImmediate() =>
+        Check.Equal(TriageCategory.Immediate, Assessor.Assess(Snap.Patient().Unconscious().SuitWithoutAir().At(), Fx.Nt.Conditions, null).Category);
+
+    // Acordado, ele sai andando: não é atendimento.
+    public static void ConsciousInUnsafeHull_HasNoFinding() =>
+        Check.Equal(TriageCategory.None, Assessor.Assess(Snap.Patient().UnsafeHull().At(), Fx.Nt.Conditions, null).Category);
 }

@@ -65,6 +65,7 @@ O despacho ordena os pacientes (02 §6.5): `Immediate` recuperável → `Urgent`
 1. **Candidatos:** para cada achado, cada intervenção do catálogo que o trata, combinada com cada item possível (mão, inventário com mochilas, mundo) ou sem item, se a intervenção não exige item. O local é o de `TargetSite(achado)`.
    - **Tempo até a mão:** mão 0 s; inventário (inclusive mochilas) 1 s; mundo = distância ÷ 300 + 1 s (corrida ≈ 300 unidades/s, estimativa).
    - `Charges = null` (carga desconhecida) é tratado como suficiente.
+   - **Item vazio:** com `RequiredContent` e o item sem o conteúdo (o Ambu do armário, que o NT põe sem tanque), o candidato usa o conteúdo mais próximo entre os itens: tempo até a mão = item + conteúdo + **2 s**. O passo de buscar põe o conteúdo antes de ir ao paciente. Tanque de traje ou máscara (inclusive o do próprio médico) e tanque abaixo de 10% nunca entram.
 2. **Filtros rígidos**, nesta ordem. Cada rejeição registra (intervenção, motivo):
    1. `Blocker` da intervenção (contraindicação ou pré-condição), que vê paciente, local, item e socorrista (`BlockerContext`);
    2. `MaxPatientCategory` (categoria do paciente pior que o limite);
@@ -153,6 +154,7 @@ O despacho ordena os pacientes (02 §6.5): `Immediate` recuperável → `Urgent`
 | `respiratory_arrest` | airway | A | Body | `respiratoryarrest` > 0,1 → **0,95** |
 | `pneumothorax` | airway | R | Body | `pneumothorax` ≥ 10 → clamp(valor/40; 0,3; 0,9) |
 | `tamponade` | airway | C | Body | `tamponade` ≥ 10 → clamp(valor/40; 0,3; 0,9) |
+| `unsafe_unconscious` | airway | D | Body | incapacitado (com a tolerância de 5 s) **e** compartimento perigoso para quem está deitado (o critério de assegurar) ou traje sem ar → **0,85**. Sem intervenção: quem resolve é o passo de assegurar. Sem ele, o desacordado afogando nunca entrava no despacho |
 | `fractured_extremity` | operational | O | extremidades | `fracturedextremity` ≥ 1 e `plastercast` = 0 → perna 0,5; braço 0,35 |
 | `dislocation` | operational | O | extremidades | `dislocation` ≥ 1 → 0,4 |
 | `neck_fracture` | operational | D | Head | `fracturedneck` ≥ 1 e cabeça sem `bandaged` → 0,6 |

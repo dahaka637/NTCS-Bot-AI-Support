@@ -67,7 +67,8 @@ internal sealed class RoundCoordinator
         Report = report;
         if (report.DisabledConditions.Count + report.DisabledInterventions.Count > 0)
             Log.Warn("catálogo", $"desativadas por conteúdo ausente: {string.Join(", ", report.DisabledConditions.Concat(report.DisabledInterventions))}");
-        ItemIds = ActiveCatalog.Interventions.SelectMany(i => i.ItemIds).ToHashSet();
+        // Com os conteúdos (o tanque do Ambu): o item vazio pode ser preparado (03 §4).
+        ItemIds = ActiveCatalog.Interventions.SelectMany(i => i.ItemIds.Concat(i.RequiredContent.Values)).ToHashSet();
         SurgeryItemIds = Runtime.Profile?.Surgery is { } surgery
             ? ActiveCatalog.Procedures.SelectMany(p => p.Steps).Where(s => s.Action == StepAction.Item).SelectMany(s => s.Tools)
                 .Append(surgery.KitItemId).Append(surgery.AnestheticItemId).Append(surgery.AnalgesicItemId).ToHashSet()
@@ -258,7 +259,10 @@ internal sealed class RoundCoordinator
             var touched = SincePlayerTouch(id, now);
             var playerSurgery = session?.Surgery is null && touched <= PlayerSurgerySeconds
                 && entry.Snapshot.Readings.Any(r => r.Strength > 0 && ActiveCatalog.SurgicalStageIds.Contains(r.Id));
-            var handsOff = DutyReader.HasWaitOrder(patient) || !operating && (playerSurgery || touched <= PlayerTouchSeconds && !working);
+            // A ordem Aguardar cede na emergência que o bot não resolve sozinho (ADR-0020): desacordado, ameaça imediata, sem jogador.
+            var waitHolds = DutyReader.HasWaitOrder(patient)
+                && !WaitOrderPolicy.Yields(RecentlyIncapacitated(patient, now), entry.Assessment.MaxThreat, touched <= PlayerTouchSeconds);
+            var handsOff = waitHolds || !operating && (playerSurgery || touched <= PlayerTouchSeconds && !working);
             patients.Add(new PatientSlot(id, entry.Assessment.MaxThreat, entry.Assessment.Category, patient.WorldPosition.X, patient.WorldPosition.Y,
                 owner, applying, working, prognosis.Expectant, prognosis.SecondsToDeath, handsOff, operating));
         }
@@ -278,7 +282,7 @@ internal sealed class RoundCoordinator
         var skills = helpers.ToDictionary(h => h.MedicId, h => h.MedicalSkill);
         var next = Dispatcher.Assign(patients, helpers,
             (medic, patient) => Failures.Has(FailureMemory.Unreachable(medic, patient), now) || Failures.Has(FailureMemory.NothingActionable(medic, patient), now)
-                || Unactionable.Excludes(patient, skills[medic], now)
+                || Unactionable.Excludes(patient, skills[medic], now, item => Carries(medic, item))
                 || !Runtime.Options.SelfCare && medic == patient,
             (medic, patient) => Failures.Has(FailureMemory.Expired(medic, patient), now) ? Dispatcher.ExpiredPenaltyUnits : 0);
 
@@ -336,6 +340,10 @@ internal sealed class RoundCoordinator
 
     private static IEnumerable<MedicRescueAllObjective> RescueObjectives(HumanAIController ai) =>
         ai.ObjectiveManager.Objectives.Concat(ai.ObjectiveManager.CurrentOrders.Select(o => o.Objective)).OfType<MedicRescueAllObjective>();
+
+    /// <summary>O socorrista leva o item consigo (inclusive em mochilas).</summary>
+    private static bool Carries(int medicId, string itemId) =>
+        Entity.FindEntityByID((ushort)medicId) is Character { Inventory: { } inventory } && inventory.FindItemByIdentifier(itemId.ToIdentifier(), recursive: true) is not null;
 
     private static void RefreshTargets(int medicId)
     {

@@ -13,13 +13,18 @@ public sealed class NothingActionableBoard
     /// <summary>Quem tem mais que isto de skill médica acima do que olhou ainda tenta (pode passar no teste de risco).</summary>
     public const float SkillMargin = 10;
 
-    private readonly Dictionary<int, (double Until, float Skill)> marks = new();
+    private readonly Dictionary<int, (double Until, float Skill, string[] Missing)> marks = new();
 
-    public void Mark(int patientId, float skill, double now) =>
-        marks[patientId] = (now + TtlSeconds, marks.TryGetValue(patientId, out var m) && now < m.Until ? Math.Max(m.Skill, skill) : skill);
+    /// <param name="missingItems">Itens que faltaram a quem olhou: quem carrega algum deles ainda tenta (o item com outro vivo é
+    /// invisível para quem marcou).</param>
+    public void Mark(int patientId, float skill, double now, IReadOnlyCollection<string>? missingItems = null)
+    {
+        var valid = marks.TryGetValue(patientId, out var m) && now < m.Until;
+        marks[patientId] = (now + TtlSeconds, valid ? Math.Max(m.Skill, skill) : skill, [.. (valid ? m.Missing : []).Union(missingItems ?? [])]);
+    }
 
-    public bool Excludes(int patientId, float skill, double now) =>
-        marks.TryGetValue(patientId, out var m) && now < m.Until && skill <= m.Skill + SkillMargin;
+    public bool Excludes(int patientId, float skill, double now, Func<string, bool>? carries = null) =>
+        marks.TryGetValue(patientId, out var m) && now < m.Until && skill <= m.Skill + SkillMargin && (carries is null || !m.Missing.Any(carries));
 
     /// <summary>O paciente mudou (piorou, desmaiou, trocou de compartimento): vale olhar de novo.</summary>
     public void Forget(int patientId) => marks.Remove(patientId);

@@ -227,8 +227,10 @@ internal sealed class SecureStep : IStepHandler
         patient.CurrentHull is { } hull && hull.LethalPressure <= 0 && hull.FireSources.Count == 0 && hull.OxygenPercentage >= BreathableOxygen
         && !patient.AnimController.HeadInWater;
 
-    private static bool HullUnsafe(Character medic, Character patient) =>
-        medic.Submarine is not null && patient.CurrentHull is { } hull && UnsafeFor(patient, hull, here: true);
+    private static bool HullUnsafe(Character medic, Character patient) => medic.Submarine is not null && UnsafeHere(patient);
+
+    /// <summary>O compartimento do paciente é perigoso para quem está deitado nele (o mesmo critério do achado <c>unsafe_unconscious</c>).</summary>
+    internal static bool UnsafeHere(Character patient) => patient.CurrentHull is { } hull && UnsafeFor(patient, hull, here: true);
 
     // Fatores do jogo base (CalculateHullSafety, privado) calculados para o paciente. O cache de segurança não serve: o do médico
     // guarda o valor dele (de traje, o compartimento sem oxigênio parece seguro) e o do paciente inconsciente nunca expira.
@@ -258,7 +260,7 @@ internal sealed class SecureStep : IStepHandler
     }
 
     /// <summary>Traje de mergulho vestido sem nenhuma fonte de oxigênio com carga.</summary>
-    private static Item? SuitWithoutOxygen(Character patient)
+    internal static Item? SuitWithoutOxygen(Character patient)
     {
         if (!HumanAIController.HasItem(patient, Tags.HeavyDivingGear, out var suits, requireEquipped: true)
             && !HumanAIController.HasItem(patient, Tags.LightDivingGear, out suits, requireEquipped: true)) return null;

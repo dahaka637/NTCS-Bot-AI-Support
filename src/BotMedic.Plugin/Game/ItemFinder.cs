@@ -29,14 +29,14 @@ internal static class ItemFinder
         foreach (var item in Item.ItemList)
         {
             if (!itemIds.Contains(item.Prefab.Identifier.Value) || !SameSub(medic, item)) continue;
-            if (round.Failures.Has(FailureMemory.UnreachableItem(medic.ID, item.ID), now) || !IsSafeToTake(medic, item, round, key, now, requireReach: false)) continue;
+            if (round.Failures.Has(FailureMemory.UnreachableItem(medic.ID, item.ID), now) || InBreathingGear(item) || !IsSafeToTake(medic, item, round, key, now, requireReach: false)) continue;
             Add(item, ItemSource.World, Vector2.Distance(medic.WorldPosition, item.WorldPosition) / WorldUnitsPerSecond + 1);
         }
         return options;
 
         void Add(Item item, ItemSource source, float seconds)
         {
-            if (item.Removed || !itemIds.Contains(item.Prefab.Identifier.Value) || !seen.Add(item.ID)) return;
+            if (item.Removed || !itemIds.Contains(item.Prefab.Identifier.Value) || InBreathingGear(item) || !seen.Add(item.ID)) return;
             if (Runtime.Inspector is { } inspector) options.Add(inspector.Describe(item, source, seconds));
         }
     }
@@ -51,6 +51,17 @@ internal static class ItemFinder
         && (item.GetRootInventoryOwner() is not Character owner || owner == medic || owner.IsDead)
         && !round.Reservations.IsReservedByOther(item.ID, key, now)
         && (!requireReach || medic.CanInteractWith(item));
+
+    /// <summary>Abaixo disto o tanque não serve para carregar o Ambu (o mesmo corte do tanque do traje).</summary>
+    private const float MinTankPercent = 10;
+
+    /// <summary>
+    /// Nunca o tanque de um traje ou máscara (nem o do próprio médico, que ficaria sem ar), nem um tanque quase vazio: o Ambu
+    /// carregado com ele não ventilaria.
+    /// </summary>
+    private static bool InBreathingGear(Item item) =>
+        item.ParentInventory?.Owner is Item parent && parent.HasTag(Tags.DivingGear)
+        || item.HasTag(Tags.OxygenSource) && item.ConditionPercentage < MinTankPercent;
 
     /// <summary>Põe o item com o médico: nas mãos se possível, senão num espaço livre.</summary>
     internal static bool TakeItem(Character medic, Item item) => medic.Inventory.TryPutItem(item, medic, Hands) || StoreItem(medic, item);

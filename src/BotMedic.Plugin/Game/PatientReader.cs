@@ -6,10 +6,6 @@ namespace BotMedic;
 /// <summary>Lê um personagem do jogo para um <see cref="PatientSnapshot"/> do Core.</summary>
 internal static class PatientReader
 {
-    /// <summary>Aproximação até a Task 17: compartimento alagado ou quase sem oxigênio.</summary>
-    private const float UnsafeWaterPercentage = 50;
-    private const float UnsafeOxygenPercentage = 30;
-
     internal static PatientSnapshot Read(Character character, double now)
     {
         var health = character.CharacterHealth;
@@ -24,8 +20,9 @@ internal static class PatientReader
         }
         var hull = character.CurrentHull;
         var vitals = new Vitals(!character.IsDead, !character.IsUnconscious, character.Oxygen, OutsideSub: hull is null,
-            InUnsafeHull: hull is not null && (hull.WaterPercentage > UnsafeWaterPercentage || hull.OxygenPercentage < UnsafeOxygenPercentage),
-            RecentlyIncapacitated: Runtime.Round?.RecentlyIncapacitated(character, now) ?? character.IsIncapacitated);
+            InUnsafeHull: SecureStep.UnsafeHere(character),
+            RecentlyIncapacitated: Runtime.Round?.RecentlyIncapacitated(character, now) ?? character.IsIncapacitated,
+            SuitWithoutAir: SecureStep.SuitWithoutOxygen(character) is not null);
         return new PatientSnapshot(character.ID, now, vitals, readings, bloodGroup);
     }
 }

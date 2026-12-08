@@ -40,7 +40,8 @@ internal static class DutyReader
         // SimplePhysics falso: o RCP liga a física completa do socorrista (FullPhysics), então não é mais um bloqueio.
         character.ID, character.GetSkillLevel(MedicalSkill), IsMedic(character), SimplePhysics: false,
         Runtime.Probe?.VanillaSkillCheck, Restricted: Runtime.Probe?.ProcessingKnown != true,
-        LifeSavingOnly: patient != character && Mandate(character, manager) == BotMedic.Core.Mandate.LifeSavingOnly);
+        // Paciente com a ordem Aguardar só é atendido na emergência (ADR-0020): só o que ameaça a vida.
+        LifeSavingOnly: patient != character && (Mandate(character, manager) == BotMedic.Core.Mandate.LifeSavingOnly || HasWaitOrder(patient)));
 
     /// <summary>Traje de mergulho com oxigênio e sem falta de ar.</summary>
     internal static bool HasDivingProtection(Character character) => HumanAIController.HasDivingSuit(character) && !character.IsLowInOxygen;

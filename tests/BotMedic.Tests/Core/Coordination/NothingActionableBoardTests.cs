@@ -30,4 +30,13 @@ public static class NothingActionableBoardTests
         b.Forget(10);
         Check.False(b.Excludes(10, 30, 1));
     }
+
+    // o médico A não achou torniquete porque o único está com o médico B; a marca não pode excluir B.
+    public static void MissingItem_OtherMedicCarriesIt_NotExcluded()
+    {
+        var b = new NothingActionableBoard();
+        b.Mark(10, 45, 0, ["tourniquet"]);
+        Check.False(b.Excludes(10, 45, 1, id => id == "tourniquet"));
+        Check.True(b.Excludes(10, 45, 1, _ => false));
+    }
 }

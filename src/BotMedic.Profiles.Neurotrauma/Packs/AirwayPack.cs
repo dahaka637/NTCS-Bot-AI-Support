@@ -19,11 +19,20 @@ public sealed class AirwayPack : IProtocolPack
 
     public string Id => "airway";
 
+    public const string UnsafeUnconsciousId = "unsafe_unconscious";
+
+    /// <summary>Afogando ou sem ar, desacordado: imediato.</summary>
+    private const float EndangeredThreat = 0.85f;
+
     public IReadOnlyList<ConditionDef> Conditions { get; } =
     [
         new(RespiratoryArrestId, Tier.A, [BodySite.Body], [NtIds.RespiratoryArrest], (ctx, _) => ctx.Patient.Max(NtIds.RespiratoryArrest) > 0.1f ? 0.95f : 0),
         new("pneumothorax", Tier.R, [BodySite.Body], [NtIds.Pneumothorax], (ctx, _) => Compression(ctx.Patient.Max(NtIds.Pneumothorax))),
         new("tamponade", Tier.C, [BodySite.Body], [NtIds.Tamponade], (ctx, _) => Compression(ctx.Patient.Max(NtIds.Tamponade))),
+        // Desacordado em compartimento perigoso ou de traje sem ar: sem este achado ele nunca entrava no despacho, e o passo de
+        // assegurar só roda dentro de um atendimento. Não há intervenção: quem resolve é o passo de assegurar.
+        new(UnsafeUnconsciousId, Tier.D, [BodySite.Body], [], (ctx, _) =>
+            ctx.Patient.Vitals is { Alive: true, RecentlyIncapacitated: true } v && (v.InUnsafeHull || v.SuitWithoutAir) ? EndangeredThreat : 0),
     ];
 
     public IReadOnlyList<InterventionDef> Interventions { get; } =

@@ -24,6 +24,9 @@ public static class TreatmentSelector
 
     /// <summary>Sangramento com curativo eficaz há menos que isto conta como coberto: os outros vêm antes.</summary>
     public const double CoverSeconds = 15;
+
+    /// <summary>Segundos para pôr o conteúdo exigido no item (ex.: o tanque no Ambu), além de buscá-lo.</summary>
+    public const float LoadSeconds = 2;
     private const double RecentFailureWindowSeconds = 60;
 
     /// <param name="allowWait">Falso depois de esperar demais seguidamente: segue com a melhor opção disponível.</param>
@@ -100,8 +103,12 @@ public static class TreatmentSelector
         var p = SkillMath.Success(def.Formula, m.MedicalSkill, def.RequiredSkill, m.VanillaSkillCheck);
         // Local em cirurgia: só o cirurgião mexe nele, pelas etapas do procedimento (desenho da cirurgia §7.3).
         var surgicalSite = stageIds.Any(id => patient.Get(id, site) > 0);
-        foreach (var item in options)
+        foreach (var listed in options)
         {
+            // Item sem o conteúdo exigido (o Ambu vazio do armário): opção com o conteúdo mais próximo, somando buscar e pôr.
+            var content = listed is null ? null : ContentFor(def, listed, items);
+            var item = content is null ? listed
+                : listed! with { Tags = [.. listed.Tags ?? [], content.ItemId], SecondsToHand = listed.SecondsToHand + content.SecondsToHand + LoadSeconds };
             var reason =
                 surgicalSite ? "cirurgia em andamento no local"
                 : def.Blocker(new BlockerContext(patient, site, item, m)) is { } blocker ? $"bloqueio: {blocker}"
@@ -143,9 +150,14 @@ public static class TreatmentSelector
             var toHand = item?.SecondsToHand ?? 0;
             var score = (etr is { } seconds ? finding.Threat / (1 + seconds) : finding.Threat * def.Benefit * p / (1 + toHand + def.ApplySeconds)) * TierWeight(finding.Tier);
             if (item is { Contaminated: true }) score /= 2;
-            (soon ? waiting : viable).Add(new Candidate(def, finding, site, item, score, etr ?? toHand + def.ApplySeconds));
+            (soon ? waiting : viable).Add(new Candidate(def, finding, site, item, score, etr ?? toHand + def.ApplySeconds, content));
         }
     }
+
+    private static ItemOption? ContentFor(InterventionDef def, ItemOption item, IReadOnlyList<ItemOption> items) =>
+        def.RequiredContent.TryGetValue(item.ItemId, out var content) && item.Tags?.Contains(content) != true
+            ? items.Where(i => i.ItemId == content).OrderBy(i => i.SecondsToHand).ThenBy(i => i.ItemEntityId ?? int.MaxValue).FirstOrDefault()
+            : null;
 
     // Um achado novo numa faixa mais alta preempta o atual sem margem.
     private static Candidate Hysteresis(IReadOnlyList<Candidate> ranked, Candidate? current, int band, Func<Candidate, int> effectiveBand)

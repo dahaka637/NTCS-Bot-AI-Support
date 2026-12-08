@@ -30,4 +30,20 @@ public static class AirwayTests
     public static void BvmWithOxygeniteTank_BeatsOxygenTank() =>
         Check.Equal("bvm_oxygenite", Sel(Snap.Patient().WithBody("respiratoryarrest", 100).Unconscious().At(), Fx.Medic(),
             Fx.InHand("bvm", 100, ["oxygentank"]), Fx.InHand("bvm", 101, ["oxygenitetank"])).Chosen!.Intervention.Id);
+
+    // O NT põe o Ambu vazio no armário médico: sem carregar um tanque, a parada respiratória ficava sem tratamento e o médico parado.
+    public static void EmptyBvm_LooseTank_ChosenWithPreparation()
+    {
+        var r = Sel(Snap.Patient().WithBody("respiratoryarrest", 100).Unconscious().At(), Fx.Medic(), Fx.InWorld("bvm", 4, 300), Fx.InWorld("oxygentank", 6, 301));
+        Check.Equal("bvm_oxygen", r.Chosen?.Intervention.Id);
+        Check.Equal(301, r.Chosen?.Content?.ItemEntityId);
+        Check.True(r.Chosen!.Item!.SecondsToHand > 6);
+    }
+
+    public static void EmptyBvm_NoTank_StillRejected() =>
+        Check.Null(Sel(Snap.Patient().WithBody("respiratoryarrest", 100).Unconscious().At(), Fx.Medic(), Fx.InHand("bvm")).Chosen);
+
+    public static void LoadedBvm_BeatsEmptyOne() =>
+        Check.Equal(101, Sel(Snap.Patient().WithBody("respiratoryarrest", 100).Unconscious().At(), Fx.Medic(),
+            Fx.InHand("bvm", 100), Fx.InWorld("bvm", 3, 101, ["oxygentank"]), Fx.InWorld("oxygentank", 3, 102)).Chosen?.Item?.ItemEntityId);
 }

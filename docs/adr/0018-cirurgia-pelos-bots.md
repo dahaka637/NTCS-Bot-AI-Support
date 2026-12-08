@@ -29,7 +29,7 @@
     - paciente jogador só é operado desacordado (se acordar no meio, fecha).
   - **Coordenação:**
     - **Intocáveis no despacho:**
-      - bot com a ordem Aguardar;
+      - bot com a ordem Aguardar (salvo na emergência que ele não resolve sozinho, [ADR-0020](0020-ressuscitacao-continua-e-emergencia.md));
       - cirurgia de jogador (etapa aberta sem cirurgia nossa) mexida há menos de 60 s;
       - paciente que um jogador selecionou há menos de 10 s, para quem ainda não começou a atendê-lo.
     - **Trava de cirurgia:**

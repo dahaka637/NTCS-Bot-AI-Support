@@ -23,6 +23,7 @@ Cada ADR registra **uma** decisão: contexto, decisão, alternativas e consequê
 | [0017](0017-assegurar-desacordado.md) | Assegurar o paciente desacordado: local seco, física completa e equipamento | Aceita |
 | [0018](0018-cirurgia-pelos-bots.md) | Cirurgia pelos bots | Aceita |
 | [0019](0019-itens-de-corpos.md) | Itens do corpo de um morto | Aceita |
+| [0020](0020-ressuscitacao-continua-e-emergencia.md) | Ressuscitação contínua e nenhum paciente esquecido | Aceita |
 
 ## Modelo
 ```

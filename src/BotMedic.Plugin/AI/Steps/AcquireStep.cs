@@ -36,7 +36,9 @@ internal sealed class AcquireStep : IStepHandler
         var chosen = session.Current!;
         if (chosen.Item?.ItemEntityId is not { } itemId) return StepResult.Advance(SessionStep.Position, $"{chosen.Intervention.Id} não usa item");
         if (ItemFinder.Resolve(itemId) is not { } item || item.Removed) return Reselect(ctx, "o item sumiu", null);
-        if (ItemFinder.IsWithMedic(ctx.Medic, item)) return StepResult.Advance(SessionStep.Position, $"com {item.Name}");
+        if (ItemFinder.IsWithMedic(ctx.Medic, item))
+            return chosen.Content is { ItemEntityId: { } contentId } && !Holds(item, chosen.Content.ItemId) ? Load(ctx, item, contentId)
+                : StepResult.Advance(SessionStep.Position, $"com {item.Name}");
 
         switch (ItemFetch.Fetch(ctx, item, out var shelf))
         {
@@ -46,7 +48,8 @@ internal sealed class AcquireStep : IStepHandler
             case FetchResult.Unsafe: return Reselect(ctx, "não deu para pegar o item com segurança", item);
         }
         TakeExtras(ctx, item, shelf);
-        return StepResult.Advance(SessionStep.Position, $"pegou {item.Name}");
+        // Com conteúdo a pôr (o Ambu vazio), o próximo ciclo prepara o item antes de ir ao paciente.
+        return chosen.Content is not null ? StepResult.Running() : StepResult.Advance(SessionStep.Position, $"pegou {item.Name}");
     }
 
     public void Exit(StepContext ctx) => ctx.CancelChildren();
@@ -89,6 +92,8 @@ internal sealed class AcquireStep : IStepHandler
             return firstAid.Chosen is { Finding.Threat: >= TreatmentSelector.ImmediateThreat } ? null
                 : StepResult.Advance(SessionStep.Surgery, $"retoma a cirurgia: {ongoing.ProcedureId}");
         var catalog = ctx.Round.ActiveCatalog;
+        // A exceção da ordem Aguardar é só para a emergência: cirurgia, não (ADR-0020).
+        if (DutyReader.HasWaitOrder(ctx.Patient)) return null;
         if (Runtime.Profile?.Surgery is not { } profile || ctx.Round.AssessmentOf(ctx.Patient.ID) is not { } assessment
             || !assessment.Findings.Any(f => catalog.Procedures.Any(p => p.Treats.Contains(f.ConditionId)))) return null;
         var items = SurgeryReader.Items(ctx);
@@ -153,7 +158,7 @@ internal sealed class AcquireStep : IStepHandler
             ctx.Round.Failures.Remember(FailureMemory.NothingActionable(ctx.Medic.ID, ctx.Patient.ID), ctx.Now, FailureMemory.NothingActionableTtlSeconds);
             // Vale para os outros também, salvo quando a seleção estava restrita ao que ameaça a vida (não-médico em outro).
             if (DutyReader.MedicProfileOf(ctx.Medic, ctx.Patient, ctx.Manager) is { LifeSavingOnly: false } profile)
-                ctx.Round.Unactionable.Mark(ctx.Patient.ID, profile.MedicalSkill, ctx.Now);
+                ctx.Round.Unactionable.Mark(ctx.Patient.ID, profile.MedicalSkill, ctx.Now, MissingItems(ctx, selection));
             // Só pede item para ameaça imediata ou urgente: para casos leves a fala viraria ruído.
             if (ctx.Round.AssessmentOf(ctx.Patient.ID)?.Category is TriageCategory.Immediate or TriageCategory.Urgent
                 && selection.Rejected.FirstOrDefault(r => r.Reason == "sem item").Id is { } missing
@@ -165,6 +170,29 @@ internal sealed class AcquireStep : IStepHandler
         ctx.Round.Trace.Add(ctx.Medic.ID, ctx.Patient.ID, $"escolha: {chosen.Intervention.Id} em {chosen.Site} com {chosen.Item?.ItemId ?? "nada"} ({chosen.Item?.Source})");
         return null;
     }
+
+    private static bool Holds(Item item, string contentId) => item.ContainedItems.Any(i => i.Prefab.Identifier == contentId);
+
+    /// <summary>Prepara o item vazio (o Ambu do armário): busca o conteúdo escolhido pela seleção e o põe dentro.</summary>
+    private static StepResult Load(StepContext ctx, Item item, int contentId)
+    {
+        if (ItemFinder.Resolve(contentId) is not { Removed: false } content) return Reselect(ctx, "o conteúdo sumiu", null);
+        if (!ItemFinder.IsWithMedic(ctx.Medic, content))
+            return ItemFetch.Fetch(ctx, content, out _) switch
+            {
+                FetchResult.Walking => StepResult.Running(),
+                FetchResult.Taken => StepResult.Running(),
+                FetchResult.Reserved => Reselect(ctx, "conteúdo reservado por outro ou inseguro", null),
+                _ => Reselect(ctx, "conteúdo inalcançável", content),
+            };
+        if (item.OwnInventory?.TryPutItem(content, ctx.Medic) != true) return Reselect(ctx, $"não coube {content.Name} em {item.Name}", content);
+        ctx.Round.Trace.Add(ctx.Medic.ID, ctx.Patient.ID, $"{content.Name} posto em {item.Name}");
+        return StepResult.Running();
+    }
+
+    /// <summary>Itens das intervenções recusadas por falta de item: quem carrega um deles não fica excluído pela marca.</summary>
+    private static List<string> MissingItems(StepContext ctx, Selection selection) =>
+        [.. selection.Rejected.Where(r => r.Reason == "sem item").SelectMany(r => ctx.Round.ActiveCatalog.Find(r.Id)?.ItemIds ?? []).Distinct()];
 
     /// <summary>
     /// Leva junto, do mesmo armário, o que o paciente ainda precisa (as outras opções viáveis, de qualquer faixa): buscar um
