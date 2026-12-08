@@ -60,8 +60,10 @@ internal static class ItemFinder
     /// carregado com ele não ventilaria.
     /// </summary>
     internal static bool InBreathingGear(Item item) =>
-        item.ParentInventory?.Owner is Item parent && parent.HasTag(Tags.DivingGear)
-        || item.HasTag(Tags.OxygenSource) && item.ConditionPercentage < MinTankPercent;
+        item.ParentInventory?.Owner is Item parent && parent.HasTag(Tags.DivingGear) || item.HasTag(Tags.OxygenSource) && Depleted(item);
+
+    /// <summary>Conteúdo que não serve mais: sem condição (bateria zerada, antisséptico no fim) ou tanque abaixo de 10%.</summary>
+    internal static bool Depleted(Item item) => item.Condition <= 0 || item.HasTag(Tags.OxygenSource) && item.ConditionPercentage < MinTankPercent;
 
     /// <summary>Põe o item com o médico: nas mãos se possível, senão num espaço livre.</summary>
     internal static bool TakeItem(Character medic, Item item) => medic.Inventory.TryPutItem(item, medic, Hands) || StoreItem(medic, item);

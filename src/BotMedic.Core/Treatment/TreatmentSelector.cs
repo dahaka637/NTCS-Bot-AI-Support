@@ -107,8 +107,9 @@ public static class TreatmentSelector
         {
             // Item sem o conteúdo exigido (o Ambu vazio do armário): opção com o conteúdo mais próximo, somando buscar e pôr.
             var content = listed is null ? null : ContentFor(def, listed, items);
+            // A carga do conteúdo novo é desconhecida (null = suficiente): a bateria gasta não conta mais.
             var item = content is null ? listed
-                : listed! with { Tags = [.. listed.Tags ?? [], content.ItemId], SecondsToHand = listed.SecondsToHand + content.SecondsToHand + LoadSeconds };
+                : listed! with { Tags = [.. listed.Tags ?? [], content.ItemId], SecondsToHand = listed.SecondsToHand + content.SecondsToHand + LoadSeconds, Charges = null };
             var reason =
                 surgicalSite ? "cirurgia em andamento no local"
                 : def.Blocker(new BlockerContext(patient, site, item, m)) is { } blocker ? $"bloqueio: {blocker}"
@@ -155,8 +156,8 @@ public static class TreatmentSelector
     }
 
     private static ItemOption? ContentFor(InterventionDef def, ItemOption item, IReadOnlyList<ItemOption> items) =>
-        def.RequiredContent.TryGetValue(item.ItemId, out var content) && item.Tags?.Contains(content) != true
-            ? items.Where(i => i.ItemId == content).OrderBy(i => i.SecondsToHand).ThenBy(i => i.ItemEntityId ?? int.MaxValue).FirstOrDefault()
+        def.RequiredContent.TryGetValue(item.ItemId, out var accepted) && !accepted.Any(c => item.Tags?.Contains(c) == true)
+            ? items.Where(i => accepted.Contains(i.ItemId)).OrderBy(i => i.SecondsToHand).ThenBy(i => i.ItemEntityId ?? int.MaxValue).FirstOrDefault()
             : null;
 
     // Um achado novo numa faixa mais alta preempta o atual sem margem.

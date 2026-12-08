@@ -12,6 +12,8 @@ namespace BotMedic.Smoke;
 /// <item><c>BOTMEDIC_SMOKE=massa</c>: quatro desacordados em compartimentos diferentes (parada; corte arterial; parada respiratória com o
 /// Ambu vazio do armário e tanques soltos; um só desacordado num compartimento alagado). Mede o primeiro atendimento de cada um, se
 /// o tanque foi posto no Ambu e quem sobrevive.</item>
+/// <item><c>BOTMEDIC_SMOKE=recarga</c>: fibrilação e parada respiratória; o médico tem um AED de bateria zerada e um Ambu de tanque
+/// vazio, com uma bateria e um tanque soltos perto. Espera-se a troca dos dois e o choque e a ventilação com o conteúdo novo.</item>
 /// </list>
 /// </summary>
 public sealed partial class SmokePlugin
@@ -19,7 +21,7 @@ public sealed partial class SmokePlugin
     private const double ArrestRunSeconds = 120;
     private const double MassRunSeconds = 180;
 
-    private static readonly string? ArrestMode = Environment.GetEnvironmentVariable("BOTMEDIC_SMOKE") is var mode && mode is "parada" or "massa" ? mode : null;
+    private static readonly string? ArrestMode = Environment.GetEnvironmentVariable("BOTMEDIC_SMOKE") is var mode && mode is "parada" or "massa" or "recarga" ? mode : null;
 
     private readonly List<(string Label, Character Patient)> arrestPatients = [];
     private readonly HashSet<string> seenArrestTrace = [];
@@ -30,13 +32,16 @@ public sealed partial class SmokePlugin
     private bool arrestInjured;
     private int cprInterruptions;
     private bool tankLoaded;
+    private bool batteryLoaded;
+    private bool shocked;
+    private bool ventilated;
 
     private void StartArrest(double now)
     {
         var medics = Bots().Where(IsMedic).ToList();
         arrestMedic = medics.MaxBy(m => m.GetSkillLevel("medical".ToIdentifier()));
         foreach (var medic in medics.Where(m => m != arrestMedic)) medic.Kill(CauseOfDeathType.Unknown, null);
-        var count = ArrestMode == "parada" ? 1 : 4;
+        var count = ArrestMode == "massa" ? 4 : 1;
         var crew = Crew().Take(count).ToList();
         if (arrestMedic is null || crew.Count < count)
         {
@@ -46,7 +51,17 @@ public sealed partial class SmokePlugin
         }
         var dry = Hull.HullList.Where(h => h.Submarine == Submarine.MainSub && !h.IsWetRoom && h.Rect.Width >= 200 && h.Rect.Height >= 150 && h.WaterPercentage < 10)
             .OrderByDescending(h => Vector2.Distance(h.WorldPosition, arrestMedic.WorldPosition)).ToList();
-        if (ArrestMode == "parada")
+        if (ArrestMode == "recarga")
+        {
+            arrestPatients.Add(("fibrilação e parada respiratória", crew[0]));
+            Entity.Spawner.AddItemToSpawnQueue(ItemPrefab.Prefabs["aed"], arrestMedic.Inventory, onSpawned: aed =>
+                Entity.Spawner.AddItemToSpawnQueue(ItemPrefab.Prefabs["batterycell"], aed.OwnInventory, onSpawned: battery => battery.Condition = 0));
+            Entity.Spawner.AddItemToSpawnQueue(ItemPrefab.Prefabs["bvm"], arrestMedic.Inventory, onSpawned: bvm =>
+                Entity.Spawner.AddItemToSpawnQueue(ItemPrefab.Prefabs["oxygentank"], bvm.OwnInventory, onSpawned: tank => tank.Condition = 0));
+            Entity.Spawner.AddItemToSpawnQueue(ItemPrefab.Prefabs["batterycell"], arrestMedic.WorldPosition + new Vector2(60, 0));
+            Entity.Spawner.AddItemToSpawnQueue(ItemPrefab.Prefabs["oxygentank"], arrestMedic.WorldPosition + new Vector2(100, 0));
+        }
+        else if (ArrestMode == "parada")
         {
             arrestPatients.Add(("parada com Aguardar", crew[0]));
             var order = OrderPrefab.Prefabs["wait"].CreateInstance(OrderPrefab.OrderTargetType.Entity, crew[0]).WithManualPriority(CharacterInfo.HighestManualOrderPriority);
@@ -86,7 +101,9 @@ public sealed partial class SmokePlugin
         if (!arrestInjured && t >= 1)
         {
             arrestInjured = true;
-            if (ArrestMode == "parada")
+            if (ArrestMode == "recarga")
+                Injure(arrestPatients[0].Patient, ("fibrillation", LimbType.Torso, 30), ("respiratoryarrest", LimbType.Torso, 100));
+            else if (ArrestMode == "parada")
                 Injure(arrestPatients[0].Patient, ("cardiacarrest", LimbType.Torso, 100), ("respiratoryarrest", LimbType.Torso, 100), ("bloodloss", LimbType.Torso, 50));
             else
             {
@@ -108,7 +125,7 @@ public sealed partial class SmokePlugin
             if (!seenArrestTrace.Add(line)) continue;
             foreach (var (label, patient) in arrestPatients.Where(p => line.Contains(p.Patient.Name)))
             {
-                if (line.Contains("atribuído") || line.Contains("aplicou") || line.Contains("escolha:") || line.Contains("posto em") || line.Contains("assegurar")
+                if (line.Contains("atribuído") || line.Contains("aplicou") || line.Contains("escolha:") || line.Contains("posto em") || line.Contains("tirado de") || line.Contains("assegurar")
                     || line.Contains("nada acionável") || line.Contains("RCP"))
                     Say($"{ArrestMode}: [{arrestMedic!.Name}] ({label}) {line}");
                 if ((line.Contains("aplicou") || line.Contains("escolha:") || line.Contains("assegurar")) && !firstCare.ContainsKey(label)) firstCare[label] = t - 1;
@@ -116,7 +133,10 @@ public sealed partial class SmokePlugin
                 if (patient == arrest && line.Contains("escolha:") && Affliction(arrest, "cardiacarrest") > 0.1f
                     && !(line.Contains("cpr") || line.Contains("aed") || line.Contains("defibrillator") || line.Contains("adrenaline") || line.Contains("tourniquet")))
                     cprInterruptions++;
-                if (line.Contains("posto em") && line.Contains("Ambu", StringComparison.OrdinalIgnoreCase) || line.Contains("posto em") && line.Contains("bvm")) tankLoaded = true;
+                if (line.Contains("posto em") && line.Contains("(bvm)")) tankLoaded = true;
+                if (line.Contains("posto em") && (line.Contains("(aed)") || line.Contains("(defibrillator)"))) batteryLoaded = true;
+                if (line.Contains("aplicou aed")) shocked = true;
+                if (line.Contains("aplicou bvm")) ventilated = true;
             }
         }
 
@@ -128,7 +148,7 @@ public sealed partial class SmokePlugin
                     new[] { "cardiacarrest", "respiratoryarrest", "neurotrauma", "bloodloss", "hypoxemia" }.Select(id => (id, s: Affliction(patient, id))).Where(v => v.s >= 0.5f)
                         .Select(v => $"{v.id} {v.s:0}")));
         }
-        var limit = ArrestMode == "parada" ? ArrestRunSeconds : MassRunSeconds;
+        var limit = ArrestMode == "massa" ? MassRunSeconds : ArrestRunSeconds;
         if (t - 1 < limit && !arrestPatients.All(p => p.Patient.IsDead)) return;
 
         Say($"{ArrestMode}: FIM em t={t - 1:0} s");
@@ -138,6 +158,9 @@ public sealed partial class SmokePlugin
         if (ArrestMode == "parada")
             Say($"parada: {(firstCare.ContainsKey(arrestPatients[0].Label) ? "atendida apesar da ordem Aguardar" : "FALHA: ignorada pela ordem Aguardar")}; "
                 + $"interrupções da RCP durante a parada: {cprInterruptions} {(cprInterruptions == 0 ? "(ok)" : "(FALHA)")}");
+        else if (ArrestMode == "recarga")
+            Say($"recarga: bateria trocada no AED: {(batteryLoaded ? "sim" : "NÃO")}; choque dado: {(shocked ? "sim" : "NÃO")}; "
+                + $"tanque trocado no Ambu: {(tankLoaded ? "sim" : "NÃO")}; ventilou: {(ventilated ? "sim" : "NÃO")}");
         else
             Say($"massa: tanque posto no Ambu: {(tankLoaded ? "sim" : "NÃO")}; atendidos: {firstCare.Count}/{arrestPatients.Count}");
         Finish();

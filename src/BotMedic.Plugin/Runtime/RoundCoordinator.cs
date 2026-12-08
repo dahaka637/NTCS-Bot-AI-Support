@@ -68,7 +68,7 @@ internal sealed class RoundCoordinator
         if (report.DisabledConditions.Count + report.DisabledInterventions.Count > 0)
             Log.Warn("catálogo", $"desativadas por conteúdo ausente: {string.Join(", ", report.DisabledConditions.Concat(report.DisabledInterventions))}");
         // Com os conteúdos (o tanque do Ambu): o item vazio pode ser preparado (03 §4).
-        ItemIds = ActiveCatalog.Interventions.SelectMany(i => i.ItemIds.Concat(i.RequiredContent.Values)).ToHashSet();
+        ItemIds = ActiveCatalog.Interventions.SelectMany(i => i.ItemIds.Concat(i.RequiredContent.Values.SelectMany(v => v))).ToHashSet();
         SurgeryItemIds = Runtime.Profile?.Surgery is { } surgery
             ? ActiveCatalog.Procedures.SelectMany(p => p.Steps).Where(s => s.Action == StepAction.Item).SelectMany(s => s.Tools)
                 .Append(surgery.KitItemId).Append(surgery.AnestheticItemId).Append(surgery.AnalgesicItemId).ToHashSet()

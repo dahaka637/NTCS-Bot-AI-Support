@@ -41,7 +41,7 @@ public static class CatalogTests
             .SelectMany(f => Regex.Matches(File.ReadAllText(f), "identifier=\"([^\"]+)\"", RegexOptions.IgnoreCase).Select(m => m.Groups[1].Value.ToLowerInvariant()))
             .ToHashSet();
         var needed = Fx.Nt.Conditions.SelectMany(c => c.RequiredAfflictionIds)
-            .Concat(Fx.Nt.Interventions.SelectMany(i => i.RequiredAfflictionIds.Concat(i.ItemIds).Concat(i.RequiredContent.Values)))
+            .Concat(Fx.Nt.Interventions.SelectMany(i => i.RequiredAfflictionIds.Concat(i.ItemIds).Concat(i.RequiredContent.Values.SelectMany(v => v))))
             .Concat(Fx.Nt.Procedures.SelectMany(p => p.RequiredAfflictionIds.Concat(p.Steps.SelectMany(s => s.Tools))))
             .Concat(Fx.Nt.SurgicalStageIds);
         foreach (var id in needed) Check.True(ids.Contains(id), $"ID ausente no conteúdo instalado: {id}");

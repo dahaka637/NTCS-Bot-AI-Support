@@ -52,7 +52,7 @@ public sealed class MaintenancePack : IProtocolPack
             Id = "ointment_infection", Treats = ["infected_wound"], ItemIds = [NtIds.Ointment, NtIds.AntisepticSpray],
             Formula = SkillFormula.Linear, RequiredSkill = 10, Benefit = 0.7f, FailureHarm = 0, ApplySeconds = 2, RedoseSeconds = 10,
             RequiredAfflictionIds = [NtIds.Ointmented],
-            RequiredContent = new Dictionary<string, string> { [NtIds.AntisepticSpray] = NtIds.Antiseptic },
+            RequiredContent = new Dictionary<string, string[]> { [NtIds.AntisepticSpray] = [NtIds.Antiseptic] },
             UsesProfileHandler = true,
             Blocker = ctx => ctx.Item?.ItemId == NtIds.AntisepticSpray && ctx.Item.Tags?.Contains(NtIds.Antiseptic) != true ? "spray sem antisséptico" : null,
             Evidence = e => e.After.Get(NtIds.Ointmented, e.Site) > e.Before.Get(NtIds.Ointmented, e.Site) ? ExecutionSignal.Triggered : ExecutionSignal.None,

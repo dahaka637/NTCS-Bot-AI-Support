@@ -36,8 +36,11 @@ public sealed record InterventionDef
     public required string[] RequiredAfflictionIds { get; init; }
     public Func<Finding, BodySite> TargetSite { get; init; } = finding => finding.Site;
 
-    /// <summary>Item → conteúdo que precisa estar dentro dele (tanque no ambu); vazio quando não há.</summary>
-    public IReadOnlyDictionary<string, string> RequiredContent { get; init; } = new Dictionary<string, string>();
+    /// <summary>
+    /// Item → conteúdos aceitos dentro dele, qualquer um serve (tanque no Ambu, bateria no AED); vazio quando não há. Conteúdo gasto
+    /// conta como ausente, e o item vazio pode ser preparado com um conteúdo à mão (03 §4).
+    /// </summary>
+    public IReadOnlyDictionary<string, string[]> RequiredContent { get; init; } = new Dictionary<string, string[]>();
 
     /// <summary>A execução depende do handler do mod médico: desativada quando o mod está "sem resposta".</summary>
     public bool UsesProfileHandler { get; init; }

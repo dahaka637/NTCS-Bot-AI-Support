@@ -74,7 +74,7 @@ public sealed class Catalog
                 continue;
             }
             var kept = intervention.ItemIds.Where(item => itemExists(item)
-                && (!intervention.RequiredContent.TryGetValue(item, out var content) || itemExists(content))).ToArray();
+                && (!intervention.RequiredContent.TryGetValue(item, out var contents) || contents.Any(itemExists))).ToArray();
             foreach (var removed in intervention.ItemIds.Except(kept)) messages.Add($"intervenção {intervention.Id}: item {removed} (ou o conteúdo dele) ausente");
             if (intervention.ItemIds.Length > 0 && kept.Length == 0)
             {

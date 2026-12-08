@@ -39,7 +39,7 @@ internal sealed class AcquireStep : IStepHandler
         if (chosen.Item?.ItemEntityId is not { } itemId) return StepResult.Advance(SessionStep.Position, $"{chosen.Intervention.Id} não usa item");
         if (ItemFinder.Resolve(itemId) is not { } item || item.Removed) return Reselect(ctx, "o item sumiu", null);
         if (ItemFinder.IsWithMedic(ctx.Medic, item))
-            return chosen.Content is { ItemEntityId: { } contentId } && !Holds(item, chosen.Content.ItemId) ? Recheck(ctx, chosen) ?? Load(ctx, item, contentId)
+            return chosen.Content is { ItemEntityId: { } contentId } && !HasUsableContent(item, chosen) ? Recheck(ctx, chosen) ?? Load(ctx, item, chosen, contentId)
                 : StepResult.Advance(SessionStep.Position, $"com {item.Name}");
         if (Recheck(ctx, chosen) is { } switched) return switched;
 
@@ -203,10 +203,16 @@ internal sealed class AcquireStep : IStepHandler
         return Reselect(ctx, reason, null);
     }
 
-    private static bool Holds(Item item, string contentId) => item.ContainedItems.Any(i => i.Prefab.Identifier == contentId);
+    /// <summary>O item já tem um conteúdo aceito pela intervenção e ainda utilizável.</summary>
+    private static bool HasUsableContent(Item item, Candidate chosen) =>
+        chosen.Intervention.RequiredContent.TryGetValue(item.Prefab.Identifier.Value, out var accepted)
+        && item.ContainedItems.Any(i => accepted.Contains(i.Prefab.Identifier.Value) && !ItemFinder.Depleted(i));
 
-    /// <summary>Prepara o item vazio (o Ambu do armário): busca o conteúdo escolhido pela seleção e o põe dentro.</summary>
-    private static StepResult Load(StepContext ctx, Item item, int contentId)
+    /// <summary>
+    /// Prepara o item vazio ou gasto (o Ambu do armário, o tanque vazio, a bateria zerada do AED): busca o conteúdo escolhido pela
+    /// seleção, tira o que estiver gasto (ou não servir) e põe o novo.
+    /// </summary>
+    private static StepResult Load(StepContext ctx, Item item, Candidate chosen, int contentId)
     {
         if (ItemFinder.Resolve(contentId) is not { Removed: false } content) return Reselect(ctx, "o conteúdo sumiu", null);
         // Conferido de novo antes de pôr: o tanque pode ter ido para um traje (até o do próprio médico) depois da escolha.
@@ -219,8 +225,15 @@ internal sealed class AcquireStep : IStepHandler
                 FetchResult.Reserved => Reselect(ctx, "conteúdo reservado por outro ou inseguro", null),
                 _ => Reselect(ctx, "conteúdo inalcançável", content),
             };
+        // O compartimento costuma ter lugar para um só: o gasto (ou o que não serve a esta intervenção) sai para o médico ou para o chão.
+        var accepted = chosen.Intervention.RequiredContent.TryGetValue(item.Prefab.Identifier.Value, out var ids) ? ids : [];
+        foreach (var old in item.ContainedItems.Where(i => ItemFinder.Depleted(i) || !accepted.Contains(i.Prefab.Identifier.Value)).ToList())
+        {
+            if (!ItemFinder.StoreItem(ctx.Medic, old)) old.Drop(ctx.Medic);
+            ctx.Round.Trace.Add(ctx.Medic.ID, ctx.Patient.ID, $"{old.Name} tirado de {item.Name}");
+        }
         if (item.OwnInventory?.TryPutItem(content, ctx.Medic) != true) return Reselect(ctx, $"não coube {content.Name} em {item.Name}", content);
-        ctx.Round.Trace.Add(ctx.Medic.ID, ctx.Patient.ID, $"{content.Name} posto em {item.Name}");
+        ctx.Round.Trace.Add(ctx.Medic.ID, ctx.Patient.ID, $"{content.Name} posto em {item.Name} ({item.Prefab.Identifier})");
         return StepResult.Running();
     }
 

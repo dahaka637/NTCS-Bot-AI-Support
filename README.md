@@ -21,6 +21,7 @@ v1 completa no código (20 tarefas do [plano](docs/plano/2026-12-05-plano-v1.md)
 | Manutenção | trocar bandagem suja, tirar torniquete depois do reparo, tratar infecção |
 | Cirurgia | reparo arterial, carótida, aorta, sangramento interno, AVC, dreno do tórax, fixação de fraturas (crânio, pescoço, costelas, membro), implante na coluna, amputação do membro necrosado |
 | Toxicologia | infecção husk (calyxanida), venenos (antídotos), radiação (antirad), sepse (antibiótico sistêmico) |
+| Equipamento | recarregar o Ambu (tanque de oxigênio ou oxigenita), o AED e o desfibrilador (bateria) e o spray (antisséptico) quando estão vazios ou gastos |
 | Segurança | tirar o paciente desmaiado de compartimento sem ar, alagado, em chamas ou com pressão letal; traje sem oxigênio: trocar o tanque, tirar o traje onde há ar, ou buscar um tanque no submarino |
 
 - Um coordenador por rodada distribui pacientes por gravidade e distância; um único bot atende cada paciente, e os itens são reservados para ninguém buscar o mesmo.

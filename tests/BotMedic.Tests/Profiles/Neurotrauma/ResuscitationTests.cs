@@ -96,4 +96,24 @@ public static class ResuscitationTests
     public static void Fibrillation_NoArrest_BvmStillCompetes() =>
         Check.Equal("bvm_oxygen", Sel(Snap.Patient().WithBody("fibrillation", 30).WithBody("respiratoryarrest", 100).Unconscious().At(), Fx.Medic(),
             Fx.InHand("bvm", 100, ["oxygentank"])).Chosen?.Intervention.Id);
+
+    // Pedido do usuário: o AED ou o desfibrilador com a bateria gasta ganha uma bateria nova do submarino antes do choque.
+    public static void DepletedAedBattery_SwappedWithLooseBattery()
+    {
+        var r = Sel(Arrest(), Fx.Medic(), Fx.InHand("aed", charges: 0), Fx.InWorld("batterycell", 5, 301));
+        Check.Equal("aed", r.Chosen?.Intervention.Id);
+        Check.Equal(301, r.Chosen?.Content?.ItemEntityId);
+        Check.Null(r.Chosen?.Item?.Charges);
+    }
+
+    public static void DepletedAedBattery_FulguriumAccepted() =>
+        Check.Equal("fulguriumbatterycell", Sel(Arrest(), Fx.Medic(), Fx.InHand("aed", charges: 0), Fx.InWorld("fulguriumbatterycell", 5, 301))
+            .Chosen?.Content?.ItemId);
+
+    public static void DepletedAedBattery_NoSpare_NotChosen() =>
+        Check.False(Sel(Arrest(), Fx.Medic(), Fx.InHand("aed", charges: 0)).Ranked.Any(c => c.Intervention.Id == "aed"));
+
+    public static void DepletedDefibrillator_GetsBattery() =>
+        Check.Equal(301, Sel(Snap.Patient().WithBody("fibrillation", 30).Unconscious().At(), Fx.Medic(skill: 90),
+            Fx.InHand("defibrillator", charges: 0), Fx.InWorld("batterycell", 4, 301)).Ranked.FirstOrDefault(c => c.Intervention.Id == "defibrillator")?.Content?.ItemEntityId);
 }

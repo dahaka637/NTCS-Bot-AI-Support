@@ -85,6 +85,7 @@ Cada linha tem pelo menos um teste nomeado no plano:
 | CEN-19 | Cirurgia ([ADR-0018](adr/0018-cirurgia-pelos-bots.md)) | `BOTMEDIC_SMOKE=cirurgia`, `gangrena`, `aguardar` e `cirurgiao-caiu` | Cada procedimento conclui com a indicação curada e nada aberto; ninguém atende o bot com Aguardar; com o cirurgião morto, outro retoma ou fecha | plano da cirurgia |
 | CEN-20 | Parada contínua e ordem Aguardar na emergência ([ADR-0020](adr/0020-ressuscitacao-continua-e-emergencia.md)) | `BOTMEDIC_SMOKE=parada` | A paciente com Aguardar, em parada cardíaca e respiratória com perda de sangue, é atendida; nenhuma escolha de ventilação ou transfusão interrompe a RCP enquanto durar a parada | relato do usuário |
 | CEN-21 | Vítimas em massa com um médico ([ADR-0020](adr/0020-ressuscitacao-continua-e-emergencia.md)) | `BOTMEDIC_SMOKE=massa` | Os quatro desacordados (parada, corte arterial, parada respiratória com o Ambu vazio do armário, afogando) recebem atendimento; o tanque é posto no Ambu; o afogando é tirado da água | revisão |
+| CEN-22 | Recarga de equipamento | `BOTMEDIC_SMOKE=recarga` | O AED de bateria zerada ganha a bateria solta e dá o choque; o Ambu de tanque vazio ganha o tanque solto e ventila | pedido do usuário |
 
 ## 5. Registro de resultados
 - Cada execução de cenário é registrada em `docs/testes/registro.md` (criado na Task 1), com data, versão do BotMedic, versão do NT, cenário, resultado (ok/falhou) e observações.

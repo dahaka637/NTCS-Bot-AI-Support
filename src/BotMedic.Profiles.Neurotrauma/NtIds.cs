@@ -120,6 +120,9 @@ public static class NtIds
 
     // Toxicologia (auditoria de aflições): a IA do jogo base não age sob o NT, então sem isto ninguém tratava
     public const string Stasis = "stasis";
+
+    /// <summary>Baterias que o AED e o desfibrilador aceitam (tag mobilebattery do jogo base).</summary>
+    public static readonly string[] Batteries = ["batterycell", "fulguriumbatterycell"];
     public const string HuskInfection = "huskinfection";
     public const string CyanidePoisoning = "cyanidepoisoning";
     public const string SufforinPoisoning = "sufforinpoisoning";

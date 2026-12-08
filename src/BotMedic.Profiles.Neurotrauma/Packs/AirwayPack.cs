@@ -71,7 +71,7 @@ public sealed class AirwayPack : IProtocolPack
         Id = id, Treats = [RespiratoryArrestId], ItemIds = [NtIds.Bvm], ReusableItem = true,
         Formula = SkillFormula.None, RequiredSkill = 0, Benefit = benefit, FailureHarm = 0, ApplySeconds = 1, RedoseSeconds = 2,
         RequiredAfflictionIds = [NtIds.OxygenLow, NtIds.RespiratoryArrest],
-        RequiredContent = new Dictionary<string, string> { [NtIds.Bvm] = tank },
+        RequiredContent = new Dictionary<string, string[]> { [NtIds.Bvm] = [tank] },
         Blocker = ctx => ctx.Item?.Tags?.Contains(tank) == true ? null : missingTank,
         Evidence = e => e.Before.Max(NtIds.OxygenLow) - e.After.Max(NtIds.OxygenLow) >= OxygenLowDrop
             || e.After.Max(NtIds.RespiratoryArrest) < e.Before.Max(NtIds.RespiratoryArrest) ? ExecutionSignal.Triggered : ExecutionSignal.None,
