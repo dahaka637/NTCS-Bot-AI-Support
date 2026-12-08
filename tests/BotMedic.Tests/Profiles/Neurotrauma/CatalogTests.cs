@@ -21,7 +21,7 @@ public static class CatalogTests
     {
         var reduced = Fx.Nt.WithoutInterventions(i => i.UsesProfileHandler);
         Check.Equal(Fx.Nt.Conditions.Count, reduced.Conditions.Count);
-        Check.Equal("antibiotic_glue,cpr", string.Join(",", reduced.Interventions.Select(i => i.Id)));
+        Check.Equal("antibiotic_glue,cpr,naloxone,bvm_oxygen,bvm_oxygenite", string.Join(",", reduced.Interventions.Select(i => i.Id)));
     }
 
     public static void AllDefaultIdsAreNonEmptyAndUnique()

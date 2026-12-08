@@ -17,7 +17,7 @@ public sealed class NeurotraumaProfile : IMedicalProfile
     public string ContentPackageName => "Neurotrauma CS";
     public string WorkshopId => "3744761298";
     public IReadOnlyList<string> SupportedVersions { get; } = ["2.0.15"];
-    public IReadOnlyList<IProtocolPack> Packs { get; } = [new HemorrhagePack(), new CirculationPack()];
+    public IReadOnlyList<IProtocolPack> Packs { get; } = [new HemorrhagePack(), new CirculationPack(), new AirwayPack()];
     public string ArrestConditionId => NtIds.ArrestCondition;
 
     /// <summary>O tipo sanguíneo é uma affliction oculta com o nome do grupo (ex.: <c>o_negative</c>).</summary>

@@ -27,6 +27,14 @@ public static class NtIds
     public const string AfSaline = "afsaline";
     public const string AfRingers = "afringerssolution";
 
+    public const string RespiratoryArrest = "respiratoryarrest";
+    public const string Pneumothorax = "pneumothorax";
+    public const string Tamponade = "tamponade";
+    public const string NeedleCatheter = "needlec";
+    public const string OrganDamage = "organdamage";
+    public const string OpiateOverdose = "opiateoverdose";
+    public const string OxygenLow = "oxygenlow";
+
     // Itens
     public const string Tourniquet = "tourniquet";
     public const string AntiBleeding1 = "antibleeding1";
@@ -39,6 +47,11 @@ public static class NtIds
     public const string Adrenaline = "adrenaline";
     public const string Aed = "aed";
     public const string Defibrillator = "defibrillator";
+    public const string Naloxone = "antinarc";
+    public const string Bvm = "bvm";
+    public const string OxygenTank = "oxygentank";
+    public const string OxygeniteTank = "oxygenitetank";
+    public const string Needle = "needle";
 
     /// <summary>As oito bolsas de sangue: O− (antibloodloss2) e as tipadas.</summary>
     public static readonly string[] BloodPacks =
