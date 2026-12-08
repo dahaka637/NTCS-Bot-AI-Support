@@ -7,10 +7,11 @@ namespace BotMedic.Core;
 /// cuidado de jogador). <c>OwnerOperating</c>: o dono está com o paciente aberto em cirurgia.
 /// </summary>
 public sealed record PatientSlot(int PatientId, float MaxThreat, TriageCategory Category, float X, float Y, int? Owner, bool OwnerApplying,
-    bool OwnerWorking = false, bool Expectant = false, float SecondsToDeath = float.PositiveInfinity, bool HandsOff = false, bool OwnerOperating = false);
+    bool OwnerWorking = false, bool Expectant = false, float SecondsToDeath = float.PositiveInfinity, bool HandsOff = false, bool OwnerOperating = false,
+    int Team = 0);
 
 /// <summary>Um bot que pode atender, como o despacho o vê.</summary>
-public sealed record HelperSlot(int MedicId, float X, float Y, float MedicalSkill, Mandate Mandate, bool Available);
+public sealed record HelperSlot(int MedicId, float X, float Y, float MedicalSkill, Mandate Mandate, bool Available, int Team = 0);
 
 /// <summary>
 /// Despacho guloso (02 §6.5): pacientes por ameaça decrescente; cada um recebe o ajudante elegível de menor custo,
@@ -44,7 +45,8 @@ public static class Dispatcher
         var busyWithOthers = new HashSet<int>();
         // Quem tem ameaça imediata à própria vida cuida de si antes de socorrer outro (e não conta como médico livre).
         var inOwnDanger = patients.Where(p => p.Category == TriageCategory.Immediate).Select(p => p.PatientId).ToHashSet();
-        bool Usable(HelperSlot h, PatientSlot patient) => h.Available && !excluded(h.MedicId, patient.PatientId)
+        // Só a mesma equipe: o objetivo do bot só enumera os da equipe dele, e uma atribuição cruzada nunca vira atendimento.
+        bool Usable(HelperSlot h, PatientSlot patient) => h.Available && h.Team == patient.Team && !excluded(h.MedicId, patient.PatientId)
             && (h.MedicId == patient.PatientId || !patient.HandsOff && !busyWithOthers.Contains(h.MedicId) && !inOwnDanger.Contains(h.MedicId));
         void Take(PatientSlot patient, int helperId)
         {

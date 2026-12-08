@@ -264,7 +264,7 @@ internal sealed class RoundCoordinator
                 && !WaitOrderPolicy.Yields(RecentlyIncapacitated(patient, now), entry.Assessment.MaxThreat, touched <= PlayerTouchSeconds);
             var handsOff = waitHolds || !operating && (playerSurgery || touched <= PlayerTouchSeconds && !working);
             patients.Add(new PatientSlot(id, entry.Assessment.MaxThreat, entry.Assessment.Category, patient.WorldPosition.X, patient.WorldPosition.Y,
-                owner, applying, working, prognosis.Expectant, prognosis.SecondsToDeath, handsOff, operating));
+                owner, applying, working, prognosis.Expectant, prognosis.SecondsToDeath, handsOff, operating, (int)patient.TeamID));
         }
 
         var helpers = new List<HelperSlot>();
@@ -276,7 +276,7 @@ internal sealed class RoundCoordinator
             var busy = ai.ObjectiveManager.CurrentObjective is AIObjectiveFindSafety or AIObjectiveCombat;
             if (mandate != Mandate.None)
                 helpers.Add(new HelperSlot(character.ID, character.WorldPosition.X, character.WorldPosition.Y, DutyReader.MedicalSkillOf(character), mandate,
-                    CanAct(character.ID) && !busy));
+                    CanAct(character.ID) && !busy, (int)character.TeamID));
         }
 
         var skills = helpers.ToDictionary(h => h.MedicId, h => h.MedicalSkill);

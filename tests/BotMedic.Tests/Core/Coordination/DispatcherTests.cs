@@ -192,4 +192,13 @@ public static class DispatcherTests
         Check.Equal(10, Dispatcher.Assign([p], [H(1, 50, Mandate.LifeSavingOnly), H(10, 0, Mandate.LifeSavingOnly)], (m, _) => m == 1)[10]);
         Check.Equal(10, Dispatcher.Assign([p], [H(1, 50, Mandate.LifeSavingOnly) with { Available = false }, H(10, 0, Mandate.LifeSavingOnly)], (_, _) => false)[10]);
     }
+
+    // o objetivo só enumera a própria equipe; o despacho não pode prender o médico num paciente de outra.
+    public static void NeverCrossesTeams()
+    {
+        var patients = new[] { P(1, 0.9f, 10) with { Team = 2 }, P(2, 0.6f, 500) with { Team = 1 } };
+        var a = Dispatcher.Assign(patients, [H(100, 0) with { Team = 1 }], (_, _) => false);
+        Check.False(a.ContainsKey(1));
+        Check.Equal(100, a[2]);
+    }
 }
