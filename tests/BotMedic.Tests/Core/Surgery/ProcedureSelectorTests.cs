@@ -88,6 +88,27 @@ public static class ProcedureSelectorTests
         Check.False(ProcedureSelector.ShouldOperateNow(Hurt(true), higher, mild));
     }
 
+    public static void LifeSaving_TieGoesToFirstAid()
+    {
+        // Torniquete e reparo com a mesma ameaça: o torniquete leva segundos e vem antes de abrir.
+        var choice = Pick(Proc("p"), Ctx(unconscious: true), Hurt(true)).Chosen!;
+        var aorta = choice with { Finding = choice.Finding with { Threat = 0.95f } };
+        var arterial = Assessor.Assess(Snap.Patient().With("arterialcut", BodySite.RightLeg, 50).At(), Fx.Nt.Conditions, null);
+        var tourniquet = TreatmentSelector.Select(arterial, Fx.Medic(), [Fx.InHand("tourniquet")], new DoseHistory(), 0, null, Fx.Nt);
+        Check.False(ProcedureSelector.ShouldOperateNow(Hurt(true), tourniquet, aorta));
+        // Perda de sangue (0,9) abaixo da aorta (0,95): a cirurgia trata a causa primeiro.
+        var loss = Assessor.Assess(Snap.Patient().WithBody("bloodloss", 50).At(), Fx.Nt.Conditions, null);
+        var transfusion = TreatmentSelector.Select(loss, Fx.Medic(), [Fx.InHand("antibloodloss2")], new DoseHistory(), 0, null, Fx.Nt);
+        Check.NotNull(transfusion.Chosen);
+        Check.True(ProcedureSelector.ShouldOperateNow(Hurt(true), transfusion, aorta));
+    }
+
+    public static void FirstAidAboutToAct_SurgeryWaits()
+    {
+        var choice = Pick(Proc("p"), Ctx(unconscious: true), Hurt(true)).Chosen!;
+        Check.False(ProcedureSelector.ShouldOperateNow(Hurt(true), new Selection(null, [], [], Waiting: true), choice));
+    }
+
     public static void Restorative_WaitsForStability()
     {
         var choice = Pick(Proc("p", lifeSaving: false), Ctx(unconscious: true), Hurt(true)).Chosen! with { Finding = new Finding("cut", Tier.O, Arm, 0.4f) };

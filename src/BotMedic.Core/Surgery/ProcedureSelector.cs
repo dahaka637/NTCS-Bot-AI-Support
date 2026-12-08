@@ -50,16 +50,16 @@ public static class ProcedureSelector
     }
 
     /// <summary>
-    /// Opera agora? O que salva a vida, se os primeiros socorros não têm nada numa faixa acima da do achado cirúrgico; o
+    /// Opera agora? Nunca com primeiros socorros prestes a agir (espera curta). O que salva a vida, se os primeiros socorros
+    /// não têm achado de ameaça igual ou maior (no empate vão antes: o torniquete leva segundos, a cirurgia não); o
     /// restaurador, só com o paciente estável (sem achado imediato) e sem primeiros socorros na mesma faixa ou acima.
     /// </summary>
     public static bool ShouldOperateNow(Assessment a, Selection firstAid, ProcedureChoice choice)
     {
-        var band = TreatmentSelector.Band(choice.Finding.Threat);
+        if (firstAid.Waiting) return false;
+        if (choice.Procedure.LifeSaving) return firstAid.Chosen is not { } urgent || urgent.Finding.Threat < choice.Finding.Threat;
         var firstAidBand = firstAid.Chosen is { } chosen ? TreatmentSelector.Band(chosen.Finding.Threat) : -1;
-        return choice.Procedure.LifeSaving
-            ? firstAidBand <= band
-            : a.Category != TriageCategory.Immediate && firstAidBand < band;
+        return a.Category != TriageCategory.Immediate && firstAidBand < TreatmentSelector.Band(choice.Finding.Threat);
     }
 
     private static string? MissingItem(ProcedureDef procedure, Func<string, bool> hasItem) =>
