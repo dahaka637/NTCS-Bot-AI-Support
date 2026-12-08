@@ -1,91 +1,82 @@
 # Changelog
 
-Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versionamento: [SemVer](https://semver.org/lang/pt-BR/).
+All notable changes to this project are documented in this file.
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Não lançado]
+## [1.0.0] - 2026-12-08
 
-### Adicionado
-- Documentação inicial do projeto:
-  - visão e requisitos;
-  - arquitetura (módulos, contratos, invariantes, pontos de extensão);
-  - modelo clínico;
-  - guia de extensão;
-  - padrões de engenharia;
-  - estratégia de testes;
-  - roadmap;
-  - 13 ADRs;
-  - plano de implementação da v1;
-  - pesquisa de base.
-- Carcaça do plugin (v0.1.0):
-  - builds Client e Server do mesmo código (`src/NtcsBotAi.Client`, `src/NtcsBotAi.Server`);
-  - pacote só-servidor no multiplayer (`content/filelist.xml`, `content/plugin.xml`), carregado só com o Neurotrauma CS presente;
-  - comando `ntcsbotai status`;
-  - `tools/deploy.sh`, que recusa substituir uma pasta `LocalMods/NtcsBotAi` que não seja do NtcsBotAi.
-- Fundação segura (Fase 0):
-  - Core com runner de testes próprio, `CircuitBreaker` e `Throttle` puros e testados;
-  - `Guard` em todo ponto de entrada, com disjuntor (mais de 20 exceções em 60 s degradam o mod) e `Log` limitado por área;
-  - sonda só-leitura do Neurotrauma, que tenta de novo até o C# do NT carregar;
-  - entrada pela ordem `rescue` com objetivo pass-through (ainda sem comportamento próprio);
-  - descarregamento que tira da IA os objetivos do NtcsBotAi;
-  - configuração `ntcsbotai.debug` e o comando `ntcsbotai debug throw`;
-  - `tools/smoke-server.sh`: rodada com bots no servidor dedicado, sem interface.
-- Núcleo clínico e de coordenação (Fases 1–3), puro e testado fora do jogo:
-  - modelo do paciente, tipos sanguíneos e compatibilidade;
-  - posse com precedência de expiração, reservas de item e memória de falhas;
-  - mandato por dever e política única de prioridade;
-  - catálogo tipado com validação de IDs contra o conteúdo real do NT;
-  - avaliação clínica (tier, ameaça, categoria de triagem) e histórico de doses com três eixos (execução, efeito, segurança);
-  - seletor de tratamento com filtros rígidos, risco e histerese;
-  - despacho guloso com permanência do dono e autocuidado.
-- Atendimento no jogo (Fases 2–6):
-  - coordenador por rodada, sessões reanexáveis e objetivo de resgate com aproximação;
-  - fatia de hemorragia de ponta a ponta: busca segura de item (nunca do inventário de jogador) e evidência por marcador;
-  - ressuscitação por ETR: adrenalina, desfibrilador e AED, RCP, transfusão de sangue compatível e soro;
-  - via aérea e respiração: parada respiratória, naloxona, agulha;
-  - protocolos operacionais: fratura, luxação, dor, queimadura, corpo estranho;
-  - manutenção (bandagem suja, torniquete depois do reparo, infecção) e aviso de cirurgia necessária;
-  - assegurar o paciente: arrasto para fora de compartimento perigoso (sem ar, alagado, em chamas, pressão letal) e oxigênio do traje;
-  - ajuda de não-médicos só em ameaça imediata, sem médico por perto.
-- Configurações no menu do jogo, com autoridade do servidor: `ntcsbotai.enabled`, `ntcsbotai.nonmedic`, `ntcsbotai.selfcare`, `ntcsbotai.speech`, `ntcsbotai.debug`.
-- Comandos `ntcsbotai why "<bot>"`, `ntcsbotai patient "<nome>"` e `ntcsbotai debug nt-silent`; o `status` mostra configurações, pacote do perfil, catálogo e tick médio.
-- Endurecimento: o disjuntor encerra todas as sessões ao degradar; vivacidade desativa as intervenções que dependem do NT quando ele para de responder; a evidência é conferida pelo coordenador mesmo se a sessão terminar antes.
-- Falas de continuidade, em português ou inglês conforme o idioma do jogo, com intervalo mínimo por fala: intervenção imediata, item em falta, cirurgia necessária, paciente inalcançável.
-- README com instalação, configurações, comandos, limitações e matriz de multiplayer.
-- Médico substituto ([ADR-0014](docs/adr/0014-medico-substituto.md)): sem médico bot disponível na equipe, o bot com mais medicina atende como médico.
-- Itens do corpo de um morto ([ADR-0019](docs/adr/0019-itens-de-corpos.md)): o médico pode usar o material de quem morreu (o kit do cirurgião caído, por exemplo); personagem vivo continua intocável.
-- Toxicologia: calyxanida para a infecção husk, antídotos para cianeto, sufforina, morbusina e deliriumina, antirad para a radiação e o antibiótico sistêmico do NT para a sepse (auditoria das aflições: sob o NT a IA do jogo base não trata nada, e estas não tinham protocolo).
-- O Ambu vazio do armário (o NT o põe sem tanque) é preparado: o médico busca um tanque solto e o põe antes de ventilar; nunca o tanque de um traje.
-- Recarga de equipamento: tanque de oxigênio ou oxigenita vazio no Ambu, bateria zerada no AED e no desfibrilador e antisséptico no fim do spray são trocados por um do submarino antes do uso; o gasto vai para o inventário do médico.
-- Desacordado afogando, sem ar ou em fogo, sem outro ferimento, entra no despacho (`unsafe_unconscious`) e é assegurado.
-- Cirurgia pelos bots ([ADR-0018](docs/adr/0018-cirurgia-pelos-bots.md)): sem jogador médico em condições, o médico bot opera com o kit cirúrgico do NT, pela mesma rotina dos botões da interface de saúde:
-  - reparo arterial sob torniquete, carótida, aorta, sangramento interno, AVC e dreno do tórax;
-  - fixação de fraturas de crânio, pescoço, costelas e membro sem gesso, e implante na coluna;
-  - amputação do membro necrosado (gangrena ≥ 50);
-  - anestesia pelo procedimento: morfina no curto, propofol no longo com o paciente acordado;
-  - nenhum bot mexe numa cirurgia em andamento; paciente com a ordem Aguardar é intocável;
-  - não-médico só opera sem médico e com medicina ≥ 60, ou acima do médico;
-  - nenhum paciente fica aberto: falha, choque alto ou falta de material fecham, e quem chega e não pode seguir fecha a incisão.
+First public release.
 
-  O `ntcsbotai patient` mostra a cirurgia em andamento e as recusas; o `ntcsbotai status`, se a cirurgia está disponível.
-- Assegurar o paciente desacordado ([ADR-0017](docs/adr/0017-assegurar-desacordado.md)): água no chão, cabeça na água ou tanque de lastro, porão e eclusa contam como perigo, e o destino precisa ser seco; médico sem traje busca equipamento; o local é conferido a cada 15 s; o socorrista recebe física completa para arrastar e fazer RCP longe dos jogadores; a inconsciência vem da fisiologia do NT (o paciente em parada não tenta se tratar sozinho), com tolerância de 5 s à oscilação do jogo base.
-- Triagem por chance de sobrevivência ([ADR-0016](docs/adr/0016-triagem-por-chance-de-sobrevivencia.md)): com vários feridos, o médico atende primeiro o grave recuperável; quem morre antes de dar tempo de reverter a causa (expectante) vem depois, sem ser abandonado. O `ntcsbotai patient` mostra o prognóstico.
-- Médico primeiro ([ADR-0015](docs/adr/0015-medico-primeiro.md)): com médico livre, ele atende o ferido grave mesmo longe; o não-médico só socorre outro sem médico livre, e só no que ameaça a vida. Quem já está trabalhando no paciente não o perde por distância. Uma viagem ao armário traz todos os itens necessários de lá. O socorro não é mais recusado a quem feriu o socorrista por acidente.
-- Ferido grave com vários problemas: na parada respiratória, o médico espera a nova dose ou a recarga do Ambu (no máximo 5 s seguidos) em vez de ir ao armário; sem sangue compatível, o soro segura a pressão; cada sangramento recebe o primeiro curativo antes de um segundo curativo no mesmo lugar; ao trocar o socorrista, as reservas do anterior são liberadas na hora (o único desfibrilador ficava preso por 60 s); veto por "paciente fugindo" dura 5 s, não 30; bot fugindo ou em combate não recebe paciente.
+### Added
 
-- Luxação: sem skill para a redução a frio, o médico dá o analgésico antes e então usa a chave.
-- "Nada acionável" vale para toda a equipe por 30 s (salvo quem tem bem mais medicina): os médicos não se revezam mais indo até um paciente sem nada a fazer.
-- Smoke com granada (`NTCSBOTAI_SMOKE=granada tools/smoke-server.sh`): tripulante sozinho numa sala longe de todos, linha do tempo completa do atendimento.
-- Traje sem oxigênio no paciente desmaiado: além de trocar o tanque que estiver à mão, o bot tira o traje onde há ar para respirar ou busca um tanque no submarino (nunca o de outro traje).
-- Smoke no servidor dedicado com os cenários de hemorragia, paciente morto, parada cardíaca, arrasto, não-médicos, configurações, NT sem resposta e degradação.
-
-### Corrigido
-- Perna arrancada abaixo do joelho (granada): o bot passava membro nulo ao NT, que descartava o torniquete, a sutura e o resto sem aplicar nada, e repetia a cada 30 s. O membro tratado agora é o mesmo que a interface de saúde do jogo usa (o primeiro da região, decepado ou não: a coxa, na perna). Smoke `NTCSBOTAI_SMOKE=perna`.
-- RCP contínua na parada ([ADR-0020](docs/adr/0020-ressuscitacao-continua-e-emergencia.md)): só a reversão da parada e a hemorragia maciça imediata interrompem a massagem; a histerese passa a valer na reavaliação; a consciência que oscila não tira mais a RCP.
-- Paciente esquecido: a ordem Aguardar cede na emergência que o bot não resolve sozinho (só o que salva a vida, nunca cirurgia); a marca "nada acionável" não exclui quem carrega o item que faltou; o despacho só junta a mesma equipe.
-- Escolha revalidada com leitura nova imediatamente antes de aplicar e reavaliada a cada 1 s durante a busca do item.
-- Cirurgia: a pausa do jogador olhando a ficha cede à parada; perigo no compartimento leva a assegurar e retomar; a analgesia passa pelas travas da morfina e entra no mesmo histórico.
-- Paciente na bolsa de estase fica sem achados; a pinça espera o choque traumático cair abaixo de 20; queimadura acima de 50 vira aviso de cirurgia.
-- **Autocuidado nunca funcionava:** o atendimento de si mesmo ficava parado na aproximação (o "ir até" do jogo com o próprio bot como alvo não termina). Nenhum bot se tratava sozinho; agora o autocuidado pula a aproximação.
-- Arrasto: do lado de fora da porta, "ir até o compartimento seguro" terminava na hora sem mover o paciente; agora o médico entra no compartimento do paciente antes.
-- Sob o NT, o paciente em parada "acorda" e "desmaia" a cada atualização: o passo de assegurar (traje, arrasto) tolera 3 s de oscilação.
-- Guardar item no inventário sem a lista de espaços permitidos sempre falhava (o jogo recusa): a coleta em lote nunca levava nada, e pegar um item com as mãos ocupadas também falhava.
+- First aid and surgery by Barotrauma's bots under Neurotrauma CS 2.0.15, as an official C# plugin for Barotrauma
+  1.15.34.1: no LuaCs, no Harmony, separate from Neurotrauma and coupled to it only through content IDs and the public
+  treatment API.
+- Hemorrhage: tourniquet on arterial cuts, also on a leg blown off below the knee; bandage, plastiseal, suture and
+  antibiotic glue on bleeding wounds.
+- Circulation: CPR, adrenaline, manual defibrillator and AED, chosen by the expected time to return of circulation (ETR);
+  transfusion of compatible blood (O− when the patient's type is unknown); saline or Ringer's solution to hold blood
+  pressure, also when no compatible blood is at hand. During cardiac arrest, CPR is interrupted only to reverse the arrest
+  or for an immediate massive hemorrhage.
+- Airway and breathing: BVM ventilation in respiratory arrest, naloxone for opioid overdose, decompression needle for
+  pneumothorax and cardiac tamponade. The empty BVM from the cabinet is prepared with a loose tank before use, never with
+  the tank of a diving suit.
+- Operational care: bandage and plaster cast on limb fractures, head and torso bandages for neck and rib fractures,
+  dislocation reduction (with a painkiller first when the medic lacks the skill for a cold reduction), morphine for severe
+  pain, ointment for burns up to 50 and tweezers for foreign bodies once traumatic shock is below 20.
+- Maintenance: replacing dirty bandages, removing the tourniquet after the artery is repaired and treating infected wounds;
+  a notice when a patient needs surgery that no bot can perform.
+- Toxicology: calyxanide for husk infection; antidotes for cyanide, sufforin, morbusine and deliriumine; antirad for
+  radiation sickness; Neurotrauma's systemic antibiotics for sepsis.
+- Equipment refill: an empty oxygen or oxygenite tank in the BVM, a dead battery in the AED or defibrillator and a spent
+  antiseptic in the spray are swapped for one from the submarine before use.
+- Surgery when no player medic is fit to operate (ADR-0018), with Neurotrauma's surgical kit and the same routine as the
+  health interface buttons:
+  - artery repair under tourniquet, carotid, aorta, internal bleeding, stroke and chest drain;
+  - fixation of skull, neck, rib and uncast limb fractures, and spinal implant;
+  - amputation of a necrotic limb (gangrene 50 or more);
+  - anesthesia per procedure: morphine for short ones, propofol for long ones on an awake patient;
+  - non-medics operate only with no bot medic and medical skill 60 or more, or with more skill than the best medic;
+  - no bot interferes with a surgery in progress, and a patient is never left open: failure, high shock or missing
+    supplies close the incision, and a surgeon who takes over but cannot carry on closes it.
+- Securing the patient (ADR-0017): an incapacitated crewmate who is drowning, without air, in fire or at lethal pressure
+  is carried to a dry, safe hull, even with no other injury. Water on the floor, the head under water, ballast tanks,
+  bilges and airlocks count as unsafe; a medic without a diving suit fetches one; the spot is rechecked every 15 seconds.
+  For a diving suit without oxygen, the bot swaps the tank, takes the suit off where there is air, or fetches a tank from
+  the submarine.
+- Full physics for the rescuer while dragging or doing CPR far from the players, where the game uses simplified physics.
+- Coordination:
+  - one coordinator per round assigns patients by severity and distance, one bot per patient, with item reservations;
+  - medic first (ADR-0015): a free medic goes to a seriously injured patient even far away and keeps them, and a trip to a
+    cabinet brings back every item the patient needs from it;
+  - triage by survival chance (ADR-0016): the severe but recoverable patient comes before the expectant one, who is not
+    abandoned;
+  - acting medic (ADR-0014): with no bot medic alive and conscious on the team, the bot with the highest medical skill
+    takes over;
+  - help from non-medics for immediate life threats when no medic is free, and self-care for injured bots;
+  - "nothing actionable" applies to the whole team for 30 seconds (except a bot with much more medical skill), so medics
+    do not take turns walking up to a patient they cannot help.
+- Players stay in charge: a fit player medic gets the surgery; a patient a player is tending, or a surgery a player
+  started, is left to them; a delayed-effect drug waits after a player tends the patient, so the two never dose at once;
+  a bot on a Wait order is left alone except in a life-threatening emergency it cannot handle
+  itself (ADR-0020), and then only for life-saving care.
+- Supplies on the body of a dead character count as submarine supplies (ADR-0019); living characters, players or bots,
+  are never looted.
+- Treatment checked against Neurotrauma's markers: an application without evidence counts as uncertain, never as a
+  success, and every choice is revalidated with a fresh reading right before it is applied.
+- Fail-safe operation: every entry point is guarded; more than 20 internal errors in 60 seconds put the mod in degraded
+  mode for the round; if Neurotrauma stops responding, the interventions that depend on it are disabled until the end of
+  the round; the item and affliction IDs are validated against the installed content.
+- Settings in the game menu, server-authoritative: `ntcsbotai.enabled`, `ntcsbotai.nonmedic`, `ntcsbotai.selfcare`,
+  `ntcsbotai.speech` and `ntcsbotai.debug`.
+- Console commands: `ntcsbotai status`, `ntcsbotai why "<bot>"`, `ntcsbotai patient "<name>"`, and with debugging on,
+  `ntcsbotai debug throw` and `ntcsbotai debug nt-silent`.
+- Bot speech in Portuguese or English, following the game's language, with a cooldown per line: immediate interventions,
+  missing items, surgery needed, starting and finished, missing surgical supplies, unreachable patients and the acting
+  medic.
+- Server-only package in multiplayer (ADR-0010): only the host or dedicated server installs the mod; clients join without
+  downloading anything.
+- For contributors: documentation (vision and requirements, architecture, clinical model, extension guide, engineering
+  standards, testing strategy, roadmap and 20 ADRs), a unit test suite with its own runner, `tools/deploy.sh` and the
+  dedicated-server smoke tests in `tools/smoke-server.sh`.

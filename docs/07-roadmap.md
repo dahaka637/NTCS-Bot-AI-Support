@@ -41,4 +41,4 @@
 2. Does the server-only package behave as expected in practice? (CEN-14, Task 1.)
 3. Do the tier weights and threat thresholds produce natural behavior? Calibrate after the hemorrhage slice.
 4. Is a global item index worth it? Only if performance measurement shows the need (NFR-06).
-5. Final mod name, license and author (`Company` in the assembly): the author's decision before the first release.
+5. ~~Final mod name, license and author~~ Decided for 1.0.0: "NTCS Bot AI Support", MIT license, `Company` = "NTCS Bot AI Support".

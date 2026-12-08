@@ -1,145 +1,143 @@
-# 01 — Visão e requisitos
+# 01 — Vision and requirements
 
-> **Normativo.** Este documento define **o que** o NtcsBotAi deve fazer e **por quê**. O **como** está em [02-arquitetura.md](02-arquitetura.md) e [03-modelo-clinico.md](03-modelo-clinico.md). Os identificadores `FR-xx` e `NFR-xx` são estáveis: arquitetura, testes e plano os referenciam.
+> **Normative.** This document defines **what** NTCS Bot AI Support must do and **why**. The **how** is in [02-architecture.md](02-architecture.md) and [03-clinical-model.md](03-clinical-model.md). The `FR-xx` and `NFR-xx` identifiers are stable: the architecture, the tests and the plan reference them.
 
-## 1. Visão
+## 1. Vision
 
-### 1.1 O problema
-No Neurotrauma CS (NT CS), o modelo médico do jogo é substituído por fisiologia detalhada: hemorragia arterial, perda de sangue, parada cardíaca, fibrilação, pneumotórax, fraturas, doses de drogas. A IA médica do jogo base não enxerga nada disso. Ela decide pela *vitalidade*, que as afflictions do NT quase não afetam, e ainda é **bloqueada** pelo próprio NT (`NT_disableBotAlgorithms`). Resultado: **bots não tratam ninguém**. Numa tripulação de bots, cada ferimento sério vira morte certa.
+### 1.1 The problem
+In Neurotrauma CS (NT CS), the game's medical model is replaced by detailed physiology: arterial hemorrhage, blood loss, cardiac arrest, fibrillation, pneumothorax, fractures, drug doses. The base game's medical AI sees none of this. It decides by *vitality*, which NT's afflictions barely affect, and it is also **blocked** by NT itself (`NT_disableBotAlgorithms`). Result: **bots treat no one**. In a crew of bots, every serious wound becomes certain death.
 
-A solução anterior do autor, o *NT Bot AI Support* (Lua), provou que dá para resolver, mas a arquitetura dele era frágil:
-- três camadas soltas que se comunicavam pelo personagem selecionado;
-- regras duplicadas que divergiam entre si;
-- erros silenciados;
-- patches que desfaziam patches do NT.
+The author's previous solution, *NT Bot AI Support* (Lua), proved that the problem can be solved, but its architecture was fragile:
+- three loose layers that communicated through the selected character;
+- duplicated rules that diverged from each other;
+- silenced errors;
+- patches that undid NT's patches.
 
-Ver [pesquisa/03](pesquisa/03-addon-antigo-licoes.md).
+### 1.2 The proposal
+**NTCS Bot AI Support** is an addon **separate** from NT CS, written as an **official Barotrauma plugin in C#**. It makes the bots give **competent first aid**: keep the patient **alive** and, then, **operational**. No LuaCs, no Harmony, no changes to anything in NT or in the game. The coupling with NT is limited to content identifiers and the public treatment API (`Item.ApplyTreatment`).
 
-### 1.2 A proposta
-O **NtcsBotAi** é um addon **separado** do NT CS, escrito como **plugin oficial do Barotrauma em C#**. Ele faz os bots prestarem **primeiros socorros competentes**: manter o paciente **vivo** e, depois, **operacional**. Sem LuaCs, sem Harmony, sem alterar nada do NT ou do jogo. O acoplamento com o NT se limita a identificadores de conteúdo e à API pública de tratamento (`Item.ApplyTreatment`).
+### 1.3 Who it is for
+- **Singleplayer players** with a bot crew and NT CS.
+- **Multiplayer hosts** with bots. The other players do **not** need to install NTCS Bot AI Support.
+- **Whoever evolves the project:** the author or other contributors. Hence the requirement for a modular, documented and testable architecture.
 
-### 1.3 Para quem
-- **Quem joga singleplayer** com tripulação de bots e o NT CS.
-- **Quem hospeda multiplayer** com bots. Os demais jogadores **não** precisam instalar o NtcsBotAi.
-- **Quem for evoluir o projeto:** o próprio autor, colaboradores ou agentes. Daí a exigência de arquitetura modular, documentada e testável.
+### 1.4 What makes NTCS Bot AI Support different
+1. **Visible intelligence as continuity.** The medic fetches the right item, treats first what kills first, does not oscillate, gives up on the impossible, warns once about what is missing and returns to their post.
+2. **Robustness as a requirement.** Nothing crashes the game. Failures degrade with a warning, and NT updates disable only what changed.
+3. **Extensible by construction.** Surgery, diagnosis and other medical mods (including the author's own overhaul) come in as new modules, without rewriting the core.
 
-### 1.4 O que torna o NtcsBotAi diferente
-1. **Inteligência visível como continuidade.** O médico busca o item certo, trata primeiro o que mata primeiro, não oscila, desiste do impossível, avisa uma vez o que falta e volta ao posto.
-2. **Robustez como requisito.** Nada derruba o jogo. Falhas degradam com aviso, e atualizações do NT desativam só o que mudou.
-3. **Extensível por construção.** Cirurgia, diagnóstico e outros mods médicos (inclusive um overhaul próprio do autor) entram como módulos novos, sem reescrever o núcleo.
+## 2. Goals and success criteria
 
-## 2. Objetivos e critérios de sucesso
-
-| ID | Objetivo | Critério observável |
+| ID | Goal | Observable criterion |
 |---|---|---|
-| O1 | **Sobrevivência** | Diante de ameaça à vida (hemorragia arterial, parada cardíaca, parada respiratória, perda de sangue crítica), um médico disponível inicia a intervenção correta assim que há item acessível; nenhuma tarefa menor passa na frente. |
-| O2 | **Competência sem dano** | O bot nunca aplica intervenções contraindicadas (torniquete na cabeça, agulha sem pneumotórax, sangue incompatível, dose dupla) e recusa procedimentos cujo risco de falha seja alto demais para a sua habilidade. |
-| O3 | **Continuidade** | Nenhum bot fica preso a um paciente, nem alterna entre alvos sem motivo, nem repete a mesma tentativa impossível; faltas de suprimento são avisadas uma vez por ocorrência, com intervalo mínimo entre repetições. |
-| O4 | **Robustez** | Nenhuma exceção do NtcsBotAi chega ao jogo; com o NT ausente, mudado ou desligado, o addon se desativa ou se restringe com aviso, sem comportamento indefinido. |
-| O5 | **Extensibilidade** | Um novo pacote de protocolos, um novo passo de execução ou um novo perfil de mod médico entram sem modificar o núcleo (ver [04-guia-de-extensao.md](04-guia-de-extensao.md)). |
+| O1 | **Survival** | Faced with a threat to life (arterial hemorrhage, cardiac arrest, respiratory arrest, critical blood loss), an available medic starts the correct intervention as soon as an item is accessible; no lesser task jumps ahead. |
+| O2 | **Competence without harm** | The bot never applies contraindicated interventions (tourniquet on the head, needle without pneumothorax, incompatible blood, double dose) and refuses procedures whose risk of failure is too high for its skill. |
+| O3 | **Continuity** | No bot gets stuck on a patient, switches between targets for no reason, or repeats the same impossible attempt; supply shortages are announced once per occurrence, with a minimum interval between repeats. |
+| O4 | **Robustness** | No exception from NTCS Bot AI Support reaches the game; with NT absent, changed or disabled, the addon disables or restricts itself with a warning, without undefined behavior. |
+| O5 | **Extensibility** | A new protocol pack, a new execution step or a new medical mod profile comes in without modifying the core (see [04-extension-guide.md](04-extension-guide.md)). |
 
-## 3. Escopo
+## 3. Scope
 
-### 3.1 Dentro do escopo (v1)
-- **Primeiros socorros**:
-  - controle de hemorragia;
-  - ressuscitação (RCP, adrenalina, desfibrilação);
-  - transfusão compatível e fluidos;
-  - via aérea e respiração (naloxona, ambu, agulha de descompressão);
-  - imobilização (bandagem → gesso), luxações, dor, queimaduras leves, corpo estranho com o paciente estável;
-  - manutenção (rebandagem, retirada de torniquete após reparo, infecção leve);
-  - toxicologia: infecção husk (calyxanida), venenos (antídotos), radiação (antirad) e sepse (antibiótico sistêmico);
-  - assegurar o desacordado em perigo (água, sem ar, fogo, pressão), mesmo sem outro ferimento;
-  - **escalonamento** de quem precisa de cirurgia que ninguém pode fazer.
-- **Cirurgia** ([ADR-0018](adr/0018-cirurgia-pelos-bots.md)): reparos vasculares e de sangramento, AVC, dreno do tórax, osteossíntese, implante espinhal e amputação do membro necrosado, sem jogador médico em condições.
-- **Assegurar o paciente:** arrastar o inconsciente para fora de perigo e garantir oxigênio no traje.
-- **Coordenação entre bots**, **autocuidado** e ajuda de **não-médicos** em ameaças à vida.
-- **Observabilidade:** comandos de console e trace de decisões.
-- Singleplayer e multiplayer (só-servidor).
+### 3.1 In scope (v1)
+- **First aid**:
+  - hemorrhage control;
+  - resuscitation (CPR, adrenaline, defibrillation);
+  - compatible transfusion and fluids;
+  - airway and breathing (naloxone, BVM, decompression needle);
+  - immobilization (bandage → cast), dislocations, pain, minor burns, foreign body with the patient stable;
+  - maintenance (rebandaging, tourniquet removal after repair, minor infection);
+  - toxicology: husk infection (calyxanide), poisons (antidotes), radiation (antirad) and sepsis (systemic antibiotic);
+  - securing an incapacitated patient in danger (water, no air, fire, pressure), even with no other injury;
+  - **escalation** of a patient who needs surgery that nobody can perform.
+- **Surgery** ([ADR-0018](adr/0018-surgery-by-bots.md)): vascular and bleeding repairs, stroke, chest drain, osteosynthesis, spinal implant and amputation of the necrotic limb, when no player medic is fit to operate.
+- **Securing the patient:** drag the unconscious patient out of danger and ensure oxygen in the suit.
+- **Coordination between bots**, **self-care** and help from **non-medics** with threats to life.
+- **Observability:** console commands and a decision trace.
+- Singleplayer and multiplayer (server-only).
 
-### 3.2 Fora do escopo da v1 (planejado no [roadmap](07-roadmap.md))
-- Cirurgia: transplante de órgão e prótese (fase C da [ADR-0018](adr/0018-cirurgia-pelos-bots.md)), balão e stent da aorta, mesa de operação, talentos do SurgeryPlus.
-- Diagnóstico com scanner: os bots leem o estado real.
-- Ordens novas no menu, como "trate fulano": exigiriam conteúdo sincronizado (ver NFR-03).
-- AutoPulse, bolsa de estase, estreptoquinase, oxigenita líquida, manitol, doação de sangue.
-- Funcionar sem o NT CS (perfil do jogo base).
-- Overlay visual.
+### 3.2 Out of scope for v1 (planned in the [roadmap](07-roadmap.md))
+- Surgery: organ transplant and prosthesis (phase C of [ADR-0018](adr/0018-surgery-by-bots.md)), aortic balloon and stent, operating table, SurgeryPlus talents.
+- Diagnosis with a scanner: the bots read the real state.
+- New orders in the menu, such as "treat so-and-so": they would require synchronized content (see NFR-03).
+- AutoPulse, stasis bag, streptokinase, liquid oxygenite, mannitol, blood donation.
+- Working without NT CS (base-game profile).
+- Visual overlay.
 
-### 3.3 Antiobjetivos
-Seria um fracasso, mesmo que "funcionasse":
-- usar Harmony ou LuaCs no código do NtcsBotAi;
-- alterar prefabs, adequações de tratamento ou a configuração do NT;
-- pegar item do inventário de jogadores ou de outros personagens vivos (do corpo de um morto, sim: [ADR-0019](adr/0019-itens-de-corpos.md));
-- errar em silêncio;
-- prometer comportamento que o jogo não garante (por exemplo, "fallback do jogo base" enquanto o NT bloqueia o resgate padrão).
+### 3.3 Anti-goals
+It would be a failure, even if it "worked":
+- using Harmony or LuaCs in the NTCS Bot AI Support code;
+- changing prefabs, treatment suitabilities or NT's configuration;
+- taking items from players' inventories or from other living characters (from a dead body, yes: [ADR-0019](adr/0019-items-from-corpses.md));
+- failing silently;
+- promising behavior that the game does not guarantee (for example, a "base-game fallback" while NT blocks the standard rescue).
 
-## 4. Requisitos funcionais
+## 4. Functional requirements
 
-| ID | Requisito | Verificação |
+| ID | Requirement | Verification |
 |---|---|---|
-| FR-01 | **Percepção própria.** O NtcsBotAi identifica pacientes pelo estado real das afflictions, sem depender de reportes nem da vitalidade do jogo base. | Cenários CEN-01, CEN-05 |
-| FR-02 | **Triagem por ameaça.** Cada achado clínico recebe uma ameaça de 0 a 1 e um tier MARCH; as faixas de ameaça definem o que é tratado primeiro. | Testes do `Assessor`; `SelectorTests` |
-| FR-03 | **Filtros rígidos.** Contraindicações, regras "nunca faça", lockouts de dose, gate de risco por habilidade e backoff de falhas excluem intervenções antes de qualquer pontuação. | `SelectorTests`, testes dos pacotes |
-| FR-04 | **Obtenção segura de itens.** Itens vêm da mão, do inventário (inclusive mochilas) ou do submarino, inclusive do corpo de um morto; nunca de outro personagem vivo ([ADR-0019](adr/0019-itens-de-corpos.md)); um item disputado é reservado para um único médico. | `ReservationsTests`; CEN-02, CEN-04 |
-| FR-05 | **Aplicação com evidência.** Toda aplicação passa por `ApplyTreatment` com membro real e é confirmada por marcadores específicos; tentativas sem sinal viram incertas, nunca "sucesso". | `DoseHistoryTests`; CEN-01 |
-| FR-06 | **Ressuscitação por tempo até a reversão.** Na parada cardíaca e na fibrilação, a escolha entre AED, adrenalina→AED, desfibrilador e RCP minimiza o tempo esperado até o retorno da circulação, considerando a carga do AED e a simple physics do socorrista. | `ResuscitationTests`; CEN-08 |
-| FR-07 | **Coordenação.** Um único médico atende cada paciente por vez; o despacho considera ameaça, distância e habilidade, mantém atribuições em andamento e reatribui com critério. | `DispatcherTests`, `OwnershipTests`; CEN-07 |
-| FR-08 | **Mandato.** Médicos tratam tudo; outras profissões só ameaças imediatas dentro do sub e quando nenhum médico chega a tempo; o autocuidado é configurável. | `MandateTests`; CEN-12 |
-| FR-09 | **Ordens e segurança.** Ordens do jogador são respeitadas; o bot não sai do sub sem proteção; perigo real sempre tem precedência. | `PriorityTests`; CEN-10, CEN-11 |
-| FR-10 | **Escalonamento.** Pacientes que precisam de cirurgia são sinalizados uma vez, e o bot continua estabilizando. | `MaintenanceTests` |
-| FR-11 | **Assegurar o paciente.** Paciente incapacitado em hull perigoso é arrastado para local seguro; traje sem oxigênio recebe tanque. | CEN-09 |
-| FR-12 | **Observabilidade.** Comandos `ntcsbotai status`, `why` e `patient` explicam estado, decisões, rejeições e doses; toda decisão fica no trace. | CEN-01 a CEN-12 |
-| FR-13 | **Falas de continuidade.** O bot anuncia intervenções críticas, faltas de suprimento, escalonamentos e pacientes inalcançáveis, com limite de repetição. | CEN-13 |
-| FR-14 | **Configuração.** Ligado/desligado, ajuda de não-médicos, autocuidado, falas e depuração. | CEN-12 |
-| FR-15 | **Cirurgia.** Sem jogador médico capaz, o médico bot (ou o não-médico pela regra da ADR-0018) faz o procedimento inteiro pelo estado do paciente, com anestesia adequada, sem interferir na cirurgia de outro, respeitando a ordem Aguardar e sem nunca deixar o paciente aberto. | `ProcedurePlannerTests`, `ProcedureSelectorTests`, `SurgeonPolicyTests`, `SurgeryHoldTests`, `AnesthesiaPlanTests`, `SurgeryTests`; smoke `cirurgia`, `gangrena`, `aguardar`, `cirurgiao-caiu` |
+| FR-01 | **Own perception.** NTCS Bot AI Support identifies patients by the real state of their afflictions, without depending on reports or on the base game's vitality. | Scenarios CEN-01, CEN-05 |
+| FR-02 | **Triage by threat.** Each clinical finding gets a threat from 0 to 1 and a MARCH tier; the threat bands define what is treated first. | `Assessor` tests; `SelectorTests` |
+| FR-03 | **Hard filters.** Contraindications, "never do" rules, dose lockouts, a skill-based risk gate and failure backoff exclude interventions before any scoring. | `SelectorTests`, pack tests |
+| FR-04 | **Safe item fetching.** Items come from the hand, the inventory (including backpacks) or the submarine, including the body of a dead character; never from another living character ([ADR-0019](adr/0019-items-from-corpses.md)); a contested item is reserved for a single medic. | `ReservationsTests`; CEN-02, CEN-04 |
+| FR-05 | **Application with evidence.** Every application goes through `ApplyTreatment` with a real limb and is confirmed by specific markers; attempts with no signal become uncertain, never "success". | `DoseHistoryTests`; CEN-01 |
+| FR-06 | **Resuscitation by time to reversal.** In cardiac arrest and fibrillation, the choice between AED, adrenaline→AED, defibrillator and CPR minimizes the expected time to return of circulation, taking into account the AED charge and the rescuer's simple physics. | `ResuscitationTests`; CEN-08 |
+| FR-07 | **Coordination.** A single medic treats each patient at a time; dispatch weighs threat, distance and skill, keeps ongoing assignments and reassigns with judgment. | `DispatcherTests`, `OwnershipTests`; CEN-07 |
+| FR-08 | **Mandate.** Medics treat everything; other professions only immediate threats inside the sub and when no medic arrives in time; self-care is configurable. | `MandateTests`; CEN-12 |
+| FR-09 | **Orders and safety.** Player orders are respected; the bot does not leave the sub without protection; real danger always takes precedence. | `PriorityTests`; CEN-10, CEN-11 |
+| FR-10 | **Escalation.** Patients who need surgery are flagged once, and the bot keeps stabilizing. | `MaintenanceTests` |
+| FR-11 | **Securing the patient.** An incapacitated patient in a dangerous hull is dragged to a safe place; a suit without oxygen gets a tank. | CEN-09 |
+| FR-12 | **Observability.** The `ntcsbotai status`, `why` and `patient` commands explain state, decisions, rejections and doses; every decision goes into the trace. | CEN-01 to CEN-12 |
+| FR-13 | **Continuity speech.** The bot announces critical interventions, supply shortages, escalations and unreachable patients, with a repetition limit. | CEN-13 |
+| FR-14 | **Configuration.** On/off, help from non-medics, self-care, speech and debugging. | CEN-12 |
+| FR-15 | **Surgery.** With no capable player medic, the bot medic (or the non-medic under the ADR-0018 rule) performs the whole procedure according to the patient's state, with adequate anesthesia, without interfering with someone else's surgery, respecting the Wait order and never leaving the patient open. | `ProcedurePlannerTests`, `ProcedureSelectorTests`, `SurgeonPolicyTests`, `SurgeryHoldTests`, `AnesthesiaPlanTests`, `SurgeryTests`; smoke `surgery`, `gangrene`, `wait-order`, `surgeon-down` |
 
-## 5. Requisitos não-funcionais
+## 5. Non-functional requirements
 
-| ID | Requisito | Medida |
+| ID | Requirement | Measure |
 |---|---|---|
-| NFR-01 | **Zero dependências de runtime.** Nenhum pacote NuGet, LuaCs ou Harmony no NtcsBotAi. | Teste de arquitetura; checagem do deploy |
-| NFR-02 | **Integração sem patch.** Só API pública ou protegida via herança; a reflexão fica restrita à sonda só-leitura do NT (ADR-0011) e ao porto cirúrgico, que chama a rotina pública dos botões do kit do NT (ADR-0018). | Revisão; checagem do deploy |
-| NFR-03 | **Multiplayer só-servidor.** Clientes não precisam do NtcsBotAi para entrar. | Matriz MP (CEN-14) |
-| NFR-04 | **Tolerância a falhas.** Nenhuma exceção escapa; circuit breaker leva ao modo degradado com aviso; falhas do NT levam ao modo restrito. | CEN-15 |
-| NFR-05 | **Compatibilidade de versões.** IDs validados no início da rodada; só o que mudou é desativado; versão do NT não suportada gera aviso. | `CatalogTests`; `ntcsbotai status` |
-| NFR-06 | **Desempenho.** Tick médio do coordenador < 0,3 ms com 16 bots; a única alocação por frame é a da percepção em fatias (≤ 4 snapshots). | `ntcsbotai status` (tick médio) |
-| NFR-07 | **Testabilidade.** Toda regra clínica e de coordenação é testável fora do jogo. | Suíte do Core e dos perfis |
-| NFR-08 | **Manutenibilidade.** Módulos com fronteiras verificadas pelo compilador e por testes de arquitetura; decisões registradas em ADR. | Testes de arquitetura; `docs/adr/` |
-| NFR-09 | **Descarregamento limpo.** Desativar o mod não deixa objetivos, seleções nem referências vivas. | Sem aviso do `PluginUnloadVerifier` |
-| NFR-10 | **Determinismo.** O núcleo não usa relógio nem aleatoriedade próprios; o tempo entra por parâmetro. | Revisão; testes reproduzíveis |
+| NFR-01 | **Zero runtime dependencies.** No NuGet package, LuaCs or Harmony in NTCS Bot AI Support. | Architecture test; deploy check |
+| NFR-02 | **Integration without patching.** Only public API, or protected API through inheritance; reflection is restricted to the read-only NT probe (ADR-0011) and to the surgery port, which calls the public routine of the NT kit's buttons (ADR-0018). | Review; deploy check |
+| NFR-03 | **Server-only multiplayer.** Clients do not need NTCS Bot AI Support to join. | MP matrix (CEN-14) |
+| NFR-04 | **Fault tolerance.** No exception escapes; the circuit breaker leads to degraded mode with a warning; NT failures lead to restricted mode. | CEN-15 |
+| NFR-05 | **Version compatibility.** IDs validated at the start of the round; only what changed is disabled; an unsupported NT version produces a warning. | `CatalogTests`; `ntcsbotai status` |
+| NFR-06 | **Performance.** Average coordinator tick < 0.3 ms with 16 bots; the only per-frame allocation is the sliced perception (≤ 4 snapshots). | `ntcsbotai status` (average tick) |
+| NFR-07 | **Testability.** Every clinical and coordination rule is testable outside the game. | Core and profile suites |
+| NFR-08 | **Maintainability.** Modules with boundaries verified by the compiler and by architecture tests; decisions recorded in ADRs. | Architecture tests; `docs/adr/` |
+| NFR-09 | **Clean unload.** Disabling the mod leaves no live objectives, selections or references. | No `PluginUnloadVerifier` warning |
+| NFR-10 | **Determinism.** The core uses no clock or randomness of its own; time comes in as a parameter. | Review; reproducible tests |
 
-## 6. Restrições e premissas
+## 6. Constraints and assumptions
 
-- **Versões-alvo:** Barotrauma **v1.15.34.1**; Neurotrauma CS **2.0.15** (Workshop `3744761298`, que depende do LuaCs plugin `2559634234`).
-- **Plataforma:** .NET 8 (`net8.0`), C# 12; build Client (`Barotrauma.dll`) e Server (`DedicatedServer.dll`).
-- **Onde a IA roda:** no **servidor** em multiplayer, inclusive no host pelo menu, que sobe `./DedicatedServer` como processo filho; e no **cliente** em singleplayer.
-- **Execução:** lógica de jogo single-thread; tempo de jogo como única fonte de tempo.
-- **Premissa:** o NT aplica a lógica dos itens num prefix de `Item.ApplyTreatment` e guarda o estado clínico em afflictions. Se isso mudar, o perfil do NT precisa de revisão (ver [04-guia-de-extensao.md](04-guia-de-extensao.md), receita R3).
+- **Target versions:** Barotrauma **v1.15.34.1**; Neurotrauma CS **2.0.15** (Workshop `3744761298`, which depends on the LuaCs plugin `2559634234`).
+- **Platform:** .NET 8 (`net8.0`), C# 12; Client build (`Barotrauma.dll`) and Server build (`DedicatedServer.dll`).
+- **Where the AI runs:** on the **server** in multiplayer, including a host started from the menu, which launches `./DedicatedServer` as a child process; and on the **client** in singleplayer.
+- **Execution:** single-threaded game logic; game time as the only source of time.
+- **Assumption:** NT applies the items' logic in a prefix on `Item.ApplyTreatment` and keeps the clinical state in afflictions. If that changes, the NT profile needs a review (see [04-extension-guide.md](04-extension-guide.md), recipe R3).
 
-## 7. Glossário
+## 7. Glossary
 
-| Termo | Significado |
+| Term | Meaning |
 |---|---|
-| **Affliction** | Condição registrada no personagem pelo jogo (força de 0 a um máximo). O NT guarda quase todo o estado clínico assim. |
-| **Achado (finding)** | Condição clínica detectada num local do corpo, com tier e ameaça. |
-| **Ameaça** | Número de 0 a 1 que mede o quão perto da morte ou da incapacitação o achado está; 0 = ausente. |
-| **Faixa de ameaça** | Agrupamento das ameaças: ≥ 0,8 (imediata), ≥ 0,5 (urgente), demais. Só a faixa mais alta com opção viável disputa. |
-| **Tier MARCH** | Ordem clínica: **M** hemorragia maciça, **A** via aérea, **R** respiração, **C** circulação, **D** disfunção neurológica e segurança; estendida com **O** operacional, **K** manutenção e **X** precisa de cirurgia. |
-| **Intervenção** | Ação de tratamento: item + local + regras + evidência. |
-| **Pacote de protocolos** | Conjunto de condições e intervenções de um domínio (por exemplo, hemorragia). |
-| **Perfil médico** | Tudo o que é específico de um mod médico: IDs, pacotes de protocolos, sonda de runtime. Hoje só existe o perfil do Neurotrauma. |
-| **Atribuição** | Dupla (médico, paciente). Identidade estável de um atendimento. |
-| **Posse** | Direito exclusivo de uma atribuição de atender um paciente. |
-| **Mandato de posse** | Período contínuo de uma posse; marcos de progresso contam uma vez por mandato. |
-| **Marco** | Evento de progresso único (pegar item X, entrar numa faixa de distância menor, tentativa disparada). |
-| **Geração** | Contador da sessão que identifica a instância de objetivo com autoridade sobre ela. |
-| **Sessão** | Estado de um atendimento (passo atual, intervenção escolhida, tentativa, item reservado), que sobrevive à recriação de objetivos. |
-| **Passo** | Etapa da sessão (aproximar, assegurar, obter, posicionar, aplicar, verificar, RCP, liberar), executada por um handler. |
-| **Tentativa** | Registro de uma aplicação, com três eixos: execução, entrega e desfecho. |
-| **Exposição pendente** | Dose ainda entrando no paciente (por exemplo, soro em 10 s). |
-| **Lockout** | Período em que uma intervenção não pode ser repetida. |
-| **ETR** | Tempo esperado até o retorno da circulação (sem parada e sem fibrilação). |
-| **Mandato (de ajuda)** | O que um bot pode fazer: nada, só autocuidado, só salvar vidas, ou tudo. |
-| **Modo restrito** | Quando não dá para verificar se a fisiologia do NT está rodando: só intervenções de efeito direto. |
-| **Modo degradado** | Quando o NtcsBotAi detectou falhas demais: para de iniciar tratamentos e avisa. |
-| **Simple physics** | Otimização do jogo para personagens longe da câmera ou dos jogadores; desliga RCP e arrasto. |
+| **Affliction** | A condition recorded on the character by the game (strength from 0 to a maximum). NT keeps almost all of the clinical state this way. |
+| **Finding** | A clinical condition detected at a body site, with a tier and a threat. |
+| **Threat** | A number from 0 to 1 that measures how close to death or incapacitation the finding is; 0 = absent. |
+| **Threat band** | Grouping of threats: ≥ 0.8 (immediate), ≥ 0.5 (urgent), the rest. Only the highest band with a viable option competes. |
+| **MARCH tier** | Clinical order: **M** massive hemorrhage, **A** airway, **R** respiration, **C** circulation, **D** neurological dysfunction and safety; extended with **O** operational, **K** maintenance and **X** needs surgery. |
+| **Intervention** | A treatment action: item + site + rules + evidence. |
+| **Protocol pack** | A set of conditions and interventions for one domain (for example, hemorrhage). |
+| **Medical profile** | Everything specific to a medical mod: IDs, protocol packs, runtime probe. Today only the Neurotrauma profile exists. |
+| **Assignment** | A (medic, patient) pair. The stable identity of a treatment. |
+| **Ownership** | An assignment's exclusive right to treat a patient. |
+| **Ownership mandate** | A continuous period of ownership; progress milestones count once per mandate. |
+| **Milestone** | A unique progress event (picking up item X, entering a closer distance band, an attempt triggered). |
+| **Generation** | A session counter that identifies the objective instance with authority over the session. |
+| **Session** | The state of a treatment (current step, chosen intervention, attempt, reserved item), which survives the recreation of objectives. |
+| **Step** | A stage of the session (approach, secure, acquire, position, apply, verify, CPR, release), executed by a handler. |
+| **Attempt** | The record of an application, with three axes: execution, delivery and outcome. |
+| **Pending exposure** | A dose still entering the patient (for example, saline over 10 s). |
+| **Lockout** | A period during which an intervention cannot be repeated. |
+| **ETR** | Expected time to return of circulation (no arrest and no fibrillation). |
+| **Mandate (of help)** | What a bot may do: nothing, only self-care, only life-saving, or everything. |
+| **Restricted mode** | When it cannot be verified whether NT's physiology is running: only direct-effect interventions. |
+| **Degraded mode** | When NTCS Bot AI Support has detected too many failures: it stops starting treatments and warns. |
+| **Simple physics** | A game optimization for characters far from the camera or from the players; it disables CPR and dragging. |

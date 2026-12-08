@@ -1,93 +1,95 @@
-# 06 — Estratégia de testes
+# 06 — Testing strategy
 
-> **Normativo.** Define os níveis de teste, a organização da suíte, os cenários no jogo (`CEN-xx`, referenciados pelos requisitos e pelo plano) e como registrar resultados.
+> **Normative.** Defines the test levels, the organization of the suite, the in-game scenarios (`CEN-xx`, referenced by the requirements and the plan) and how to record results.
 
-## 1. Níveis
+## 1. Levels
 
-| Nível | O que cobre | Onde | Quando roda |
+| Level | What it covers | Where | When it runs |
 |---|---|---|---|
-| T1 — Unidade/propriedade (Core) | Modelo, doses, posse, reservas, memória de falhas, política, despacho, fórmulas | `tests/NtcsBotAi.Tests/Core/` | a cada mudança |
-| T2 — Protocolos (perfil) | Avaliação e seleção com os pacotes do NT: escolhas corretas, bloqueios, riscos, ETR, sangue | `tests/NtcsBotAi.Tests/Profiles/Neurotrauma/` | a cada mudança |
-| T3 — Arquitetura | Regras de dependência (Core só BCL; perfis só Core + BCL) | `tests/NtcsBotAi.Tests/Architecture/` | a cada mudança |
-| T4 — Conteúdo instalado | Todos os IDs do perfil existem no NT e no jogo instalados | `CatalogTests.InstalledNt_ContainsAllIds` (com `NTCS_CONTENT_DIR` e `BAROTRAUMA_CONTENT_DIR`; sem elas, `IGNORADO`) | ao trocar versão do NT ou do jogo |
-| T5 — Cenários no jogo | Integração real: injeção, ciclo de vida, itens, aplicação, coordenação, segurança | catálogo §4 | por tarefa do plano e antes de release |
-| T6 — Matriz de multiplayer | Singleplayer, servidor dedicado, host pelo menu, cliente sem o mod | CEN-14 | antes de release |
+| T1 — Unit/property (Core) | Model, doses, ownership, reservations, failure memory, policy, dispatch, formulas | `tests/NtcsBotAi.Tests/Core/` | on every change |
+| T2 — Protocols (profile) | Assessment and selection with the NT packs: correct choices, blockers, risks, ETR, blood | `tests/NtcsBotAi.Tests/Profiles/Neurotrauma/` | on every change |
+| T3 — Architecture | Dependency rules (Core only BCL; profiles only Core + BCL) | `tests/NtcsBotAi.Tests/Architecture/` | on every change |
+| T4 — Installed content | Every profile ID exists in the installed NT and game | `CatalogTests.InstalledNt_ContainsAllIds` (with `NTCS_CONTENT_DIR` and `BAROTRAUMA_CONTENT_DIR`; without them, `SKIPPED`) | when the NT or game version changes |
+| T5 — In-game scenarios | Real integration: injection, lifecycle, items, application, coordination, safety | catalog in §4 | per plan task and before a release |
+| T6 — Multiplayer matrix | Singleplayer, dedicated server, host from the menu, client without the mod | CEN-14 | before a release |
 
-**Comando da suíte:** `dotnet run --project tests/NtcsBotAi.Tests -c Release -- [filtro]`. Passou se a última linha for `N testes, 0 falhas, I ignorados` e o código de saída for 0.
+**Suite command:** `dotnet run --project tests/NtcsBotAi.Tests -c Release -- [filter]`. It passed if the last line is `N tests, 0 failures, I skipped` and the exit code is 0.
 
-## 2. Organização da suíte
+## 2. Suite organization
 
 ```
 tests/NtcsBotAi.Tests/
-  Program.cs                 entrada (chama TestRunner.Run)
+  Program.cs                 entry point (calls TestRunner.Run)
   Runner/   TestRunner.cs, Check.cs
-  Fixtures/ Snap.cs (pacientes), Fx.cs (médicos, itens, catálogo NT, Sel)
+  Fixtures/ Snap.cs (patients), Fx.cs (medics, items, NT catalog, Sel)
   Architecture/ ArchitectureTests.cs
-  Core/       Model/, Clinical/, Treatment/, Doses/, Policy/, Coordination/, Resilience/
+  Core/       Model/, Treatment/, Doses/, Policy/, Coordination/, Resilience/, Surgery/
   Profiles/Neurotrauma/  NeurotraumaProfileTests, CatalogTests, AssessorTests, SelectorTests, ResuscitationTests,
-                         BloodSelectionTests, FluidTests, AirwayTests, OperationalTests, MaintenanceTests
+                         BloodSelectionTests, FluidTests, AirwayTests, OperationalTests, MaintenanceTests,
+                         PrognosisTests, ToxicologyTests, SurgeryTests, SurgeryDrugTests
 ```
 
-- **Runner próprio, sem pacotes** ([ADR-0012](adr/0012-runner-de-testes-proprio.md)). Ele descobre classes estáticas públicas terminadas em `Tests` e executa seus métodos estáticos públicos sem parâmetros.
-- **`Check`:** `True`, `False`, `Equal`, `Near` (tolerância 0,001), `Null`, `NotNull` e `Skip(motivo)` (teste dependente de ambiente; conta como `IGNORADO`).
-- **Fixtures obrigatórias:**
-  - `Snap.Patient(id).With(id, local, força).WithBody(id, força).Unconscious().Dead().Outside().UnsafeHull().WithBloodGroup(g).At(tempo)`;
+- **Own runner, no packages** ([ADR-0012](adr/0012-own-test-runner.md)). It discovers public static classes whose names end in `Tests` and runs their public static parameterless methods.
+- **`Check`:** `True`, `False`, `Equal`, `Near` (tolerance 0.001), `Null`, `NotNull` and `Skip(reason)` (environment-dependent test; counts as `SKIPPED`).
+- **Mandatory fixtures:**
+  - `Snap.Patient(id).With(id, site, strength).WithBody(id, strength).Unconscious().Dead().Outside().UnsafeHull().WithBloodGroup(g).At(time)`;
   - `Fx.Medic(...)`, `Fx.InHand(...)`, `Fx.InWorld(...)`;
-  - `Fx.Profile` (o perfil NT) e `Fx.Nt` (o catálogo dele);
+  - `Fx.Profile` (the NT profile) and `Fx.Nt` (its catalog);
   - `Fx.Sel(...)`.
 
-## 3. Propriedades que a suíte deve garantir
-Cada linha tem pelo menos um teste nomeado no plano:
-- nunca seleciona: sangue incompatível; O+ com tipo desconhecido; agulha sem pneumotórax/tamponamento; torniquete fora de extremidade; intervenção em paciente morto; intervenção em lockout; intervenção `NeedsModProcessing` em modo restrito; pinça com paciente pior que `Delayed`; ambu sem tanque;
-- ameaça de faixa mais alta sempre vence (ex.: torniquete antes de gesso);
-- ressuscitação por ETR: AED na mão vence buscar adrenalina; adrenalina + AED na mão → adrenalina primeiro; carga baixa do AED → caminho da adrenalina; **AED alcançável vence RCP indefinido**; RCP nunca com o socorrista em simple physics;
-- posse: expira na ordem de precedência (inclusive com várias causas ao mesmo tempo); marco repetido não renova; reaquisição pelo mesmo dono preserva o mandato; teto de 60 s;
-- reservas exclusivas; memória de falhas com escopo;
-- despacho: ameaça, distância, habilidade, permanência, cobertura antes de usar não-médicos, penalidade de dupla expirada, autocuidado como último recurso;
-- prioridades: 90 / 85 / 75 / 65 / 45 / 20 / 0 nas situações do [02 §6.4](02-arquitetura.md#64-arbitragem-e-prioridades), inclusive o autocuidado urgente (65).
+## 3. Properties the suite must guarantee
+Each line has at least one test named in the plan:
+- never selects: incompatible blood; O+ with an unknown type; needle without pneumothorax/tamponade; tourniquet outside an extremity; an intervention on a dead patient; an intervention under lockout; a `NeedsModProcessing` intervention in restricted mode; tweezers with a patient worse than `Delayed`; BVM without a tank;
+- a threat in a higher band always wins (e.g., tourniquet before cast);
+- resuscitation by ETR: AED in hand beats fetching adrenaline; adrenaline + AED in hand → adrenaline first; low AED charge → adrenaline path; **a reachable AED beats indefinite CPR**; never CPR with the rescuer in simple physics;
+- ownership: expires in order of precedence (including with several causes at once); a repeated milestone does not renew; reacquisition by the same owner preserves the mandate; 60 s ceiling;
+- exclusive reservations; scoped failure memory;
+- dispatch: threat, distance, skill, tenure, cover before using non-medics, penalty for an expired pair, self-care as a last resort;
+- priorities: 90 / 85 / 75 / 65 / 45 / 20 / 0 in the situations of [02 §6.4](02-architecture.md#64-arbitration-and-priorities), including urgent self-care (65).
 
-## 4. Catálogo de cenários no jogo
+## 4. In-game scenario catalog
 
-**Preparação comum:**
+**Common setup:**
 - Workshop: **Neurotrauma CS** + **LuaCs plugin**;
-- ordem dos mods: LuaCs, Neurotrauma CS, **NtcsBotAi acima do NT CS**;
-- singleplayer com tripulação de bots, incluindo um Medical Doctor;
-- console com F3.
+- mod order: LuaCs, Neurotrauma CS, **NTCS Bot AI Support above NT CS**;
+- singleplayer with a bot crew, including a Medical Doctor;
+- console with F3.
 
-**Comandos do jogo:**
-- `giveaffliction <id> <força> "<personagem>" [membro]`
+**Game commands:**
+- `giveaffliction <id> <strength> "<character>" [limb]`
 - `spawnitem <item> cursor`
-- `kill "<personagem>"`
-- `control "<personagem>"`
+- `kill "<character>"`
+- `control "<character>"`
 
-**Comandos do NtcsBotAi:** `ntcsbotai status`, `ntcsbotai why "<bot>"`, `ntcsbotai patient "<personagem>"`.
+**NTCS Bot AI Support commands:** `ntcsbotai status`, `ntcsbotai why "<bot>"`, `ntcsbotai patient "<character>"`.
 
-| ID | Cenário | Passos | Esperado | Tarefas |
+| ID | Scenario | Steps | Expected | Tasks |
 |---|---|---|---|---|
-| CEN-01 | Hemorragia arterial | `giveaffliction arterialcut 100 "<bot>" LeftArm`; torniquete no armário médico | O médico busca e aplica; `patient` mostra `tourniqueted 100` e a tentativa `Triggered`; o trace explica a escolha | 11 |
-| CEN-02 | Item só com o jogador | Único torniquete no inventário do jogador | O médico **não** pega; `why` mostra `sem item` com os itens que faltam; fala de falta uma vez (com cooldown) | 11, 20 |
-| CEN-03 | Paciente morre no meio | Durante a aproximação ou a busca: `kill "<paciente>"` | Cancelamento no mesmo segundo; reserva liberada; nada aplicado no cadáver | 6, 11 |
-| CEN-04 | Item disputado | Dois médicos, dois pacientes com corte arterial, um torniquete | Uma única reserva; o outro médico não busca o mesmo item | 11 |
-| CEN-05 | Sangramento de membro | `giveaffliction bleeding 40 "<bot>" RightLeg` | Bandagem aplicada; `bandaged` sobe | 6, 11 |
-| CEN-06 | Socorrista incapacitado | Durante o atendimento: `giveaffliction stun 15 "<médico>"` | Posse liberada em ≤ 0,25 s (motivo `incapaz`, sem penalidade); outro médico assume em cerca de 1 s (pelo refresh do próprio loop até a Task 12; depois, pelo despacho a 1 Hz) | 6, 12 |
-| CEN-07 | Vários médicos e pacientes | Dois médicos, três pacientes com ameaças diferentes | Atribuições coerentes no `status`; troca só se o dono ainda não estiver aplicando | 12 |
-| CEN-08 | Parada cardíaca | `giveaffliction cardiacarrest 100 "<bot>"` com AED e adrenalina no armário; repetir com o jogador longe (simple physics) | Escolha por ETR, adrenalina → AED, parada revertida; longe dos jogadores, nunca RCP | 13 |
-| CEN-09 | Assegurar o paciente | Médico **com traje de mergulho**; paciente inconsciente (`giveaffliction unconsciousness 100`) num hull alagado | Arrastado para um hull seco antes do tratamento; `why` mostra `Secure` | 17 |
-| CEN-10 | Ordens | Durante o atendimento, dar `operate weapons` ao médico; depois dispensar. Em outro teste, dar `rescue` com paciente pendente | `Suspended` → posse liberada em 10 s (`graça vencida`). Até a Task 12, a dupla fica excluída por 30 s; a partir dela, só penalizada: outro médico assume se houver, senão o mesmo volta ao dispensar a ordem. Com `rescue`, só a instância de ordem age | 7, 12 |
-| CEN-11 | Fora do sub | Paciente na água fora do sub; médico sem traje | `veto: fora do sub sem proteção`; o médico não sai | 7 |
-| CEN-12 | Não-médicos e configurações | Sem médico; engenheiro perto de paciente com corte arterial e torniquete na mochila; repetir em combate e com `ntcsbotai.nonmedic` desligado; médico ocioso × médico consertando com bandagem suja pendente; `ntcsbotai.selfcare` desligado | O engenheiro aplica só no primeiro caso; manutenção só com o médico ocioso; sem autocuidado quando desligado | 18 |
-| CEN-13 | Falas | CEN-01, CEN-02 e CEN-18 com `ntcsbotai.speech` ligado | Uma fala por evento, respeitando o cooldown | 20 |
-| CEN-14 | Matriz de multiplayer | Singleplayer; `./DedicatedServer` com o NtcsBotAi; host pelo menu; cliente **sem** o NtcsBotAi conectando; cliente **com** o NtcsBotAi conectando; SP → MP → SP | Client carrega no SP; Server no dedicado e no host; o cliente entra sem baixar o NtcsBotAi; o cliente com o NtcsBotAi não age localmente; CEN-01 funciona em todos | 1, 20 |
-| CEN-15 | Falhas e descarregamento | `ntcsbotai debug throw`; `NT_Calculations` desligado; `ntcsbotai debug nt-silent`; desativar o mod no menu | Modo degradado com motivo e sessões canceladas; modo restrito (intervenções `NeedsModProcessing` rejeitadas); `NT sem resposta` depois de 3 `Uncertain` em pacientes distintos; sem aviso do `PluginUnloadVerifier` | 2, 19 |
-| CEN-16 | Pneumotórax | `giveaffliction pneumothorax 40 "<bot>"` | Agulha no torso; `needlec` aparece; sem segunda agulha enquanto ativa | 14 |
-| CEN-17 | Fratura de perna | `giveaffliction fracturedextremity 80 "<bot>" LeftLeg` | Bandagem → gesso; `plastercast 100` | 15 |
-| CEN-18 | Escalonamento | Ferido com achado cirúrgico e nenhum bot que possa operar (ex.: só não-médicos de medicina baixa) | `escalonar: precisa de cirurgia` uma vez no trace (e fala, se ligada) | 16 |
-| CEN-19 | Cirurgia ([ADR-0018](adr/0018-cirurgia-pelos-bots.md)) | `NTCSBOTAI_SMOKE=cirurgia`, `gangrena`, `aguardar` e `cirurgiao-caiu` | Cada procedimento conclui com a indicação curada e nada aberto; ninguém atende o bot com Aguardar; com o cirurgião morto, outro retoma ou fecha | plano da cirurgia |
-| CEN-20 | Parada contínua e ordem Aguardar na emergência ([ADR-0020](adr/0020-ressuscitacao-continua-e-emergencia.md)) | `NTCSBOTAI_SMOKE=parada` | A paciente com Aguardar, em parada cardíaca e respiratória com perda de sangue, é atendida; nenhuma escolha de ventilação ou transfusão interrompe a RCP enquanto durar a parada | relato do usuário |
-| CEN-21 | Vítimas em massa com um médico ([ADR-0020](adr/0020-ressuscitacao-continua-e-emergencia.md)) | `NTCSBOTAI_SMOKE=massa` | Os quatro desacordados (parada, corte arterial, parada respiratória com o Ambu vazio do armário, afogando) recebem atendimento; o tanque é posto no Ambu; o afogando é tirado da água | revisão |
-| CEN-22 | Recarga de equipamento | `NTCSBOTAI_SMOKE=recarga` | O AED de bateria zerada ganha a bateria solta e dá o choque; o Ambu de tanque vazio ganha o tanque solto e ventila | pedido do usuário |
+| CEN-01 | Arterial hemorrhage | `giveaffliction arterialcut 100 "<bot>" LeftArm`; tourniquet in the medical cabinet | The medic fetches and applies it; `patient` shows `tourniqueted 100` and the `Triggered` attempt; the trace explains the choice | 11 |
+| CEN-02 | Item only with the player | The only tourniquet is in the player's inventory | The medic does **not** take it; `why` shows `no item` with the missing items; the shortage line is spoken once (with cooldown) | 11, 20 |
+| CEN-03 | Patient dies midway | During the approach or the fetch: `kill "<patient>"` | Cancellation within the same second; reservation released; nothing applied to the corpse | 6, 11 |
+| CEN-04 | Contested item | Two medics, two patients with an arterial cut, one tourniquet | A single reservation; the other medic does not fetch the same item | 11 |
+| CEN-05 | Limb bleeding | `giveaffliction bleeding 40 "<bot>" RightLeg` | Bandage applied; `bandaged` rises | 6, 11 |
+| CEN-06 | Rescuer incapacitated | During the treatment: `giveaffliction stun 15 "<medic>"` | Ownership released in ≤ 0.25 s (reason `incapable`, no penalty); another medic takes over in about 1 s (through the loop's own refresh until Task 12; after that, through the 1 Hz dispatch) | 6, 12 |
+| CEN-07 | Several medics and patients | Two medics, three patients with different threats | Coherent assignments in `status`; a switch only if the owner is not yet applying | 12 |
+| CEN-08 | Cardiac arrest | `giveaffliction cardiacarrest 100 "<bot>"` with an AED and adrenaline in the cabinet; repeat with the player far away (simple physics) | Choice by ETR, adrenaline → AED, arrest reversed; far from the players, never CPR | 13 |
+| CEN-09 | Securing the patient | Medic **wearing a diving suit**; unconscious patient (`giveaffliction unconsciousness 100`) in a flooded hull | Dragged to a dry hull before the treatment; `why` shows `Secure` | 17 |
+| CEN-10 | Orders | During the treatment, give the medic `operate weapons`; then dismiss it. In another test, give `rescue` with a pending patient | `Suspended` → ownership released in 10 s (`grace expired`). Until Task 12, the pair is excluded for 30 s; from then on, only penalized: another medic takes over if there is one, otherwise the same one returns when the order is dismissed. With `rescue`, only the order instance acts | 7, 12 |
+| CEN-11 | Outside the sub | Patient in the water outside the sub; medic without a suit | `veto: outside the sub without protection`; the medic does not leave | 7 |
+| CEN-12 | Non-medics and settings | No medic; an engineer near a patient with an arterial cut, with a tourniquet in the backpack; repeat in combat and with `ntcsbotai.nonmedic` off; idle medic × medic repairing, with a dirty bandage pending; `ntcsbotai.selfcare` off | The engineer applies it only in the first case; maintenance only with the idle medic; no self-care when it is off | 18 |
+| CEN-13 | Speech | CEN-01, CEN-02 and CEN-18 with `ntcsbotai.speech` on | One line per event, respecting the cooldown | 20 |
+| CEN-14 | Multiplayer matrix | Singleplayer; `./DedicatedServer` with NTCS Bot AI Support; host from the menu; client **without** NTCS Bot AI Support connecting; client **with** NTCS Bot AI Support connecting; SP → MP → SP | Client loads in SP; Server on the dedicated server and on the host; the client joins without downloading NTCS Bot AI Support; the client with NTCS Bot AI Support does not act locally; CEN-01 works in all of them | 1, 20 |
+| CEN-15 | Failures and unload | `ntcsbotai debug throw`; `NT_Calculations` off; `ntcsbotai debug nt-silent`; disable the mod in the menu | Degraded mode with the reason and sessions cancelled; restricted mode (`NeedsModProcessing` interventions rejected); `NT unresponsive` after 3 `Uncertain` on distinct patients; no `PluginUnloadVerifier` warning | 2, 19 |
+| CEN-16 | Pneumothorax | `giveaffliction pneumothorax 40 "<bot>"` | Needle in the torso; `needlec` appears; no second needle while it is active | 14 |
+| CEN-17 | Leg fracture | `giveaffliction fracturedextremity 80 "<bot>" LeftLeg` | Bandage → cast; `plastercast 100` | 15 |
+| CEN-18 | Escalation | Casualty with a surgical finding and no bot that can operate (e.g., only non-medics with low medical skill) | `escalate: needs surgery` once in the trace (and speech, if on) | 16 |
+| CEN-19 | Surgery ([ADR-0018](adr/0018-surgery-by-bots.md)) | `NTCSBOTAI_SMOKE=surgery`, `surgery-fetch`, `gangrene`, `wait-order`, `surgeon-down` and `loot` | Each procedure finishes with the indication cured and nothing open; supplies far from the patient are fetched and brought back; nobody treats the bot on Wait; with the surgeon dead, another one resumes or closes, with supplies from the body if needed | surgery plan |
+| CEN-20 | Continuous arrest and the Wait order in an emergency ([ADR-0020](adr/0020-continuous-resuscitation-and-emergency.md)) | `NTCSBOTAI_SMOKE=arrest` | The patient on Wait, in cardiac and respiratory arrest with blood loss, is treated; no ventilation or transfusion choice interrupts CPR while the arrest lasts | player report |
+| CEN-21 | Mass casualties with one medic ([ADR-0020](adr/0020-continuous-resuscitation-and-emergency.md)) | `NTCSBOTAI_SMOKE=mass-casualty` | The four unconscious patients (arrest, arterial cut, respiratory arrest with the cabinet's empty BVM, drowning) receive care; the tank is put into the BVM; the drowning one is pulled out of the water | ADR-0020 |
+| CEN-22 | Equipment refill | `NTCSBOTAI_SMOKE=refill` | The AED with a dead battery gets the loose battery and delivers the shock; the BVM with an empty tank gets the loose tank and ventilates | player request |
+| CEN-23 | Leg blown off below the knee | `NTCSBOTAI_SMOKE=leg` | The tourniquet is confirmed on the severed leg (treated through the thigh, as the health interface does) and on the intact one | release |
 
-## 5. Registro de resultados
-- Cada execução de cenário é registrada em `docs/testes/registro.md` (criado na Task 1), com data, versão do NtcsBotAi, versão do NT, cenário, resultado (ok/falhou) e observações.
-- Um cenário que falhou abre um bug com o cenário como reprodução ([05 §8](05-padroes-de-engenharia.md#8-processo-de-mudança)).
-- Antes de cada release, a matriz CEN-14 e todos os cenários das tarefas entregues são reexecutados.
+## 5. Recording results
+- Each scenario run is recorded with the date, the NTCS Bot AI Support version, the NT version, the scenario, the result (ok/failed) and notes.
+- A failed scenario opens a bug with the scenario as its reproduction ([05 §8](05-engineering-standards.md#8-change-process)).
+- Before each release, the CEN-14 matrix and all the scenarios of the delivered tasks are run again.

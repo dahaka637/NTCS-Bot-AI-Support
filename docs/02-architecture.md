@@ -154,7 +154,7 @@ src/NtcsBotAi.Plugin/                       namespace NtcsBotAi
 | `ItemFinder` | Item options for the selector (times to hand, memory of unreachable items, details via `IItemInspector`); safety checks before obtaining, picking up and applying | stateless |
 | `RescueFactory` | Answers the `rescue` order with `MedicRescueAllObjective` (or `null`) | plugin |
 | `MedicRescueAllObjective` | Entry point of each bot: targets = dispatch assignments + self-care; priority; canonical instance; suspension | bot objective |
-| `TreatPatientObjective` | Runs one session: authority (generation), cancellation, children; delegates each step to its handler | bot objective |
+| `TreatPatientObjective` | Runs one session: authority (generation), cancellation, children; delegates each step to its handler, which keeps ticking while a walk runs (`ConcurrentObjectives`); a walk dropped half-way stops the bot's steering | bot objective |
 | `TreatmentSession` | State of one treatment per assignment | round |
 | `IStepHandler` + `Steps/*` | One handler per step; contract in §6.6 | stateless |
 | `Log` / `Trace` / `Commands` / `Speech` | Rate-limited logs; decision trace; console; speech with cooldown | plugin / round |
@@ -201,9 +201,9 @@ Dispatcher assigns P to medic M
 
 ### 5.5 Application and verification
 1. **`AcquireStep`:** `TreatmentSelector.Select` → reservation → checks → `AIObjectiveGetItem(exact Item)` → new check **immediately before picking up**.
-2. **`PositionStep`:** reach of 100 units from the patient.
-3. **`ApplyStep`:** revalidates (patient alive, ownership, item, readiness of both) → `SelectCharacter` → application time → **revalidates again** → `DoseHistory.Record` → `ApplyTreatment(medic, patient, real limb)` → releases the selection → requests a priority refresh of the patient.
-4. **`VerifyStep`:** reads the board snapshot (without reading the game every frame) and looks for the evidence marker → `Triggered`, `ExecutionFailed` or, at the limit (counted from the record), `Uncertain` ([03 §6](03-clinical-model.md#6-evidence-of-execution)).
+2. **`PositionStep`:** within 100 units of the patient and allowed to treat by the game's own rule (`Character.CanBeHealedBy`: the medic can act, has a hand and is not climbing); self-care is exempt. Application, CPR and surgery use the same rule, and CPR walks back when the patient is dragged away.
+3. **`ApplyStep`:** revalidates (patient alive, ownership, item, readiness of both) → `SelectCharacter` → application time → a delayed-effect drug (`DeliverySeconds > 0`) waits while a player has tended the patient within `max(10 s, delivery)` → **revalidates again** → `DoseHistory.Record` → `ApplyTreatment(medic, patient, real limb)` → releases the selection → requests a priority refresh of the patient.
+4. **`VerifyStep`:** reads the board snapshot (without reading the game every frame) and looks for the evidence marker → `Triggered`, `ExecutionFailed` or, at the limit (counted from the record), `Uncertain` ([03 §6](03-clinical-model.md#6-execution-evidence)).
 
 ### 5.6 Unloading
 `Dispose`:
@@ -222,7 +222,7 @@ It does not rebuild other mods' objectives (ADR-0006).
 | **Identity** | The key of a treatment is `AssignmentKey(MedicId, PatientId)`. Ownership, session, reservations and attempts use this key, **never** the objective instance (the game recreates children after `Reset`). |
 | **Canonical instance** | If the bot has the `rescue` **order** instance (`objectiveManager.GetOrder<MedicRescueAllObjective>()`), the autonomous instance returns priority 0 and accepts no targets. |
 | **Acquisition** | `Ownership.TryAcquire(key)` fails if another medic is the owner. If the key itself already owns (rebuild), it returns `true` and **preserves** the mandate and the marks. |
-| **Progress** | Only **new marks** renew progress, each once per mandate: `acquire:{itemId}`, `pickup:{itemId}`, `dist:{1 m band}` (smaller band only), `cpr:{compression}`. A `Triggered` attempt calls `ReportTriggered`. |
+| **Progress** | Only **new marks** renew progress, each once per mandate: `acquire:{itemId}`, `pickup:{itemId}`, `dist:{1 m band}` (smaller band only), `walk:{child}:{1 m band}` (getting closer to the target of any running walk: fetch, position, drag), `cpr:{compression}`. A `Triggered` attempt calls `ReportTriggered`. |
 | **Expiry** (decided by the coordinator every 0.25 s, in this order) | 1) medic dead, removed, unconscious, incapacitated or stunned → `"incapable"`; 2) active with no progress for > 20 s → `"no progress"`; 3) suspended for > 10 s (absolute deadline; late evidence does **not** renew) → `"grace expired"`; 4) > 60 s without `Triggered` → `"ceiling"`; 5) no actionable finding for this medic → `"completed"`. |
 | **Post-expiry penalty** | Expiry by 2, 3 or 4 writes `FailureMemory.Expired(medic, patient)` for 30 s. Dispatch **penalizes** the pair (+5000 cost): another eligible helper takes over; if there is none, the same medic may come back. This breaks the "expires and resumes" cycle without leaving a patient unattended. |
 | **Reassignment** | When dispatch swaps a patient's medic, the coordinator explicitly releases the old ownership and zeroes the `targetUpdateTimer` of both medics. |
