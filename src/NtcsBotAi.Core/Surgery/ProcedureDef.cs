@@ -1,46 +1,46 @@
 namespace NtcsBotAi.Core;
 
-/// <summary>Como a etapa age: ferramenta do kit cirúrgico (a rotina dos botões do mod) ou consumível aplicado como item.</summary>
+/// <summary>How the step acts: a surgical kit tool (the routine behind the mod's buttons) or a consumable applied as an item.</summary>
 public enum StepAction { KitTool, Item }
 
 /// <summary>
-/// Uma etapa de um procedimento (pesquisa/04 §3). <c>Done</c> e <c>Ready</c> leem o paciente: o andamento não fica guardado
-/// fora dele, e qualquer cirurgião retoma de onde o outro parou.
+/// A step of a procedure. <c>Done</c> and <c>Ready</c> read the patient: progress is not stored
+/// outside the patient, and any surgeon resumes where the other left off.
 /// </summary>
 public sealed record ProcedureStep
 {
     public required string Id { get; init; }
     public required StepAction Action { get; init; }
 
-    /// <summary>KitTool: o id da ferramenta do kit; Item: ids em ordem de preferência.</summary>
+    /// <summary>KitTool: the id of the kit tool; Item: ids in order of preference.</summary>
     public required string[] Tools { get; init; }
 
     public required float RequiredSkill { get; init; }
     public required float FailureHarm { get; init; }
 
-    /// <summary>A etapa já fez efeito no local.</summary>
+    /// <summary>The step has already taken effect at the site.</summary>
     public required Func<PatientSnapshot, BodySite, bool> Done { get; init; }
 
-    /// <summary>Pode ser feita agora (inclusive a maturação da etapa anterior).</summary>
+    /// <summary>Can be done now (including the maturation of the previous step).</summary>
     public Func<PatientSnapshot, BodySite, bool> Ready { get; init; } = (_, _) => true;
 
-    /// <summary>Repete até <c>Done</c> (a serra soma um pouco por uso).</summary>
+    /// <summary>Repeats until <c>Done</c> (the saw adds a little per use).</summary>
     public bool Repeat { get; init; }
 
-    /// <summary>O mod só deixa a etapa agir com o paciente operável (analgesia ou inconsciência): pede o preparo de anestesia.</summary>
+    /// <summary>The mod only lets the step act on an operable patient (analgesia or unconsciousness): requests the anesthesia preparation.</summary>
     public bool NeedsAnesthesia { get; init; } = true;
 
-    /// <summary>Etapa repetida: a medida que cada ação aumenta (ex.: o osso serrado), para conferir o efeito.</summary>
+    /// <summary>Repeated step: the measure that each action increases (e.g. the sawed bone), to check the effect.</summary>
     public Func<PatientSnapshot, BodySite, float>? Progress { get; init; }
 
-    /// <summary>Segundos em que esta etapa gera choque traumático num paciente acordado sem anestesia profunda.</summary>
+    /// <summary>Seconds during which this step generates traumatic shock in a conscious patient without deep anesthesia.</summary>
     public float ShockSeconds { get; init; }
 }
 
-/// <summary>Uma cirurgia de um perfil: os achados que ela resolve, o local e as etapas (a última fecha).</summary>
+/// <summary>A surgery of a profile: the findings it resolves, the site and the steps (the last one closes).</summary>
 public sealed record ProcedureDef
 {
-    /// <summary>Choque traumático por segundo das etapas abertas, com o paciente acordado (pesquisa/04 §4).</summary>
+    /// <summary>Traumatic shock per second of the open steps, with the patient conscious.</summary>
     public const float ShockPerSecond = 2;
 
     public required string Id { get; init; }
@@ -48,20 +48,20 @@ public sealed record ProcedureDef
     public required Func<Finding, BodySite> Site { get; init; }
     public required IReadOnlyList<ProcedureStep> Steps { get; init; }
 
-    /// <summary>A condição que o procedimento resolve ainda está no local.</summary>
+    /// <summary>The condition the procedure resolves is still at the site.</summary>
     public required Func<PatientSnapshot, BodySite, bool> Indicated { get; init; }
 
-    /// <summary>Alguma etapa está aberta no local.</summary>
+    /// <summary>Some step is open at the site.</summary>
     public required Func<PatientSnapshot, BodySite, bool> Open { get; init; }
 
-    /// <summary>Salva a vida: entra na hora e aceita paciente acordado só com analgesia se for curto.</summary>
+    /// <summary>Life-saving: goes in immediately and accepts a conscious patient with analgesia only if it is short.</summary>
     public bool LifeSaving { get; init; }
 
-    /// <summary>Amputação, transplante.</summary>
+    /// <summary>Amputation, transplant.</summary>
     public bool Irreversible { get; init; }
 
     public required string[] RequiredAfflictionIds { get; init; }
 
-    /// <summary>Choque previsto num paciente acordado sem anestesia profunda.</summary>
+    /// <summary>Expected shock in a conscious patient without deep anesthesia.</summary>
     public float ShockLoad => Steps.Sum(s => s.ShockSeconds) * ShockPerSecond;
 }

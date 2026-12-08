@@ -3,7 +3,7 @@ using static NtcsBotAi.Tests.Fx;
 
 namespace NtcsBotAi.Tests;
 
-/// <summary>Auditoria de aflições: husk, venenos, radiação e sepse não tinham nenhum tratamento (a IA do jogo base não age sob o NT).</summary>
+/// <summary>Affliction audit: husk, poisons, radiation and sepsis had no treatment at all (the base-game AI does not act under NT).</summary>
 public static class ToxicologyTests
 {
     private static TriageCategory Category(PatientSnapshot s) => Assessor.Assess(s, Fx.Nt.Conditions, null).Category;
@@ -38,7 +38,7 @@ public static class ToxicologyTests
         Check.Null(Sel(Snap.Patient().WithBody("sepsis", 30).WithBody("afantibiotics", 20).At(), Fx.Medic(), Fx.InHand("antibiotics")).Chosen);
     }
 
-    // Acima de 50 a pomada não age e o NT pede cirurgia: a queimadura grave vira aviso, nunca some da avaliação.
+    // Above 50 the ointment does not work and NT calls for surgery: the severe burn becomes a notice, never vanishing from the assessment.
     public static void SevereBurn_Escalates() =>
         Check.NotNull(Sel(Snap.Patient().With("burn", BodySite.LeftArm, 60).At(), Fx.Medic(), Fx.InHand("ointment")).Escalation);
 }

@@ -3,9 +3,9 @@ namespace NtcsBotAi.Core;
 public enum HoldAction { Proceed, Pause, HandOver, Stop }
 
 /// <summary>
-/// O que o cirurgião bot faz quando o paciente fica intocável no meio da cirurgia (desenho da cirurgia §7.3): a ordem Aguardar
-/// para na hora e entrega ao jogador; o jogador que avançou as etapas assumiu; o jogador só selecionando, pausa ao lado, salvo
-/// com o choque crítico (aí segue, e o passo fecha).
+/// What the bot surgeon does when the patient becomes untouchable in the middle of surgery (surgery design §7.3): the Wait order
+/// stops immediately and hands over to the player; a player who advanced the stages took over; a player merely selecting makes it pause alongside, except
+/// with critical shock (then it continues, and the step closes).
 /// </summary>
 public static class SurgeryHold
 {

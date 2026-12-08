@@ -5,13 +5,13 @@ using System.Reflection;
 namespace NtcsBotAi;
 
 /// <summary>
-/// Sonda só-leitura do Neurotrauma CS (ADR-0011). Lê por reflexão a configuração do NT
-/// (<c>Neurotrauma.NTConfig.Entries</c>) e confere a forma do registro de humanos (<c>Neurotrauma.NTHuman.NTHumans</c>).
-/// Qualquer falha deixa a sonda em modo heurístico, com o motivo; nunca lança para fora.
+/// Read-only probe of Neurotrauma CS (ADR-0011). Reads NT's configuration by reflection
+/// (<c>Neurotrauma.NTConfig.Entries</c>) and checks the shape of the human registry (<c>Neurotrauma.NTHuman.NTHumans</c>).
+/// Any failure leaves the probe in heuristic mode, with the reason; it never throws.
 /// </summary>
 internal sealed class NtProbe : IMedicalRuntimeProbe
 {
-    /// <summary>Padrão do NT: <c>NT_UpdateInterval_High</c> = 120 ticks.</summary>
+    /// <summary>NT default: <c>NT_UpdateInterval_High</c> = 120 ticks.</summary>
     private const float DefaultIntervalSeconds = 2f;
 
     private const double TicksPerSecond = 60;
@@ -20,7 +20,7 @@ internal sealed class NtProbe : IMedicalRuntimeProbe
 
     private FieldInfo? entriesField;
     private FieldInfo? entryValueField;
-    private string heuristicReason = "ainda não procurou o Neurotrauma";
+    private string heuristicReason = "has not looked for Neurotrauma yet";
 
     internal static NtProbe Create()
     {
@@ -31,7 +31,7 @@ internal sealed class NtProbe : IMedicalRuntimeProbe
 
     public string Mode => entriesField is null ? ProbeModes.Heuristic : ProbeModes.Reflection;
 
-    /// <summary><c>NT_Calculations</c>: o processamento fisiológico do NT está ligado.</summary>
+    /// <summary><c>NT_Calculations</c>: NT's physiological processing is on.</summary>
     public bool? CalculationsEnabled => Read("NT_Calculations") as bool?;
 
     public bool ProcessingKnown => Mode == ProbeModes.Reflection && CalculationsEnabled == true;
@@ -54,20 +54,20 @@ internal sealed class NtProbe : IMedicalRuntimeProbe
     }
 
     public IReadOnlyList<string> DiagnosticLines() => Mode == ProbeModes.Heuristic
-        ? [$"sonda: {ProbeModes.Heuristic} ({heuristicReason})"]
+        ? [$"probe: {ProbeModes.Heuristic} ({heuristicReason})"]
         :
         [
-            $"sonda: {ProbeModes.Reflection}",
+            $"probe: {ProbeModes.Reflection}",
             $"NT_Calculations: {Show(CalculationsEnabled)}",
             $"NT_vanillaSkillCheck: {Show(VanillaSkillCheck)}",
-            $"intervalo do NT: {UpdateIntervalSeconds:0.##} s",
+            $"NT interval: {UpdateIntervalSeconds:0.##} s",
         ];
 
     public void RetryIfHeuristic()
     {
         if (Mode == ProbeModes.Reflection) return;
         Discover();
-        if (Mode == ProbeModes.Reflection) Log.Info("sonda", "Neurotrauma encontrado: sonda em reflexão");
+        if (Mode == ProbeModes.Reflection) Log.Info("probe", "Neurotrauma found: probe in reflection mode");
     }
 
     private void Discover()
@@ -76,22 +76,22 @@ internal sealed class NtProbe : IMedicalRuntimeProbe
         entryValueField = null;
         try
         {
-            // O mais recente vence: o LuaCs pode recarregar o NT num assembly novo.
+            // The most recent wins: LuaCs may reload NT into a new assembly.
             Assembly? nt = null;
             foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
                 if (assembly.GetType("Neurotrauma.NTConfig") is not null && assembly.GetType("Neurotrauma.NTHuman") is not null)
                     nt = assembly;
             if (nt is null)
             {
-                heuristicReason = "o C# do Neurotrauma ainda não carregou";
+                heuristicReason = "Neurotrauma C# has not loaded yet";
                 return;
             }
 
-            // NTHumans indexado pelo nosso Character prova que o NT usa os mesmos tipos do jogo.
+            // NTHumans keyed by our Character proves NT uses the same game types.
             var humans = nt.GetType("Neurotrauma.NTHuman")!.GetField("NTHumans", PublicStatic)?.FieldType;
             if (humans is not { IsGenericType: true } || humans.GetGenericArguments()[0] != typeof(Character))
             {
-                heuristicReason = "NTHuman.NTHumans com forma inesperada";
+                heuristicReason = "NTHuman.NTHumans has an unexpected shape";
                 return;
             }
 
@@ -99,7 +99,7 @@ internal sealed class NtProbe : IMedicalRuntimeProbe
             var value = nt.GetType("Neurotrauma.ConfigEntry")?.GetField("Value", BindingFlags.Public | BindingFlags.Instance);
             if (entries?.GetValue(null) is not IDictionary || value is null)
             {
-                heuristicReason = "NTConfig.Entries com forma inesperada";
+                heuristicReason = "NTConfig.Entries has an unexpected shape";
                 return;
             }
 
@@ -108,18 +108,18 @@ internal sealed class NtProbe : IMedicalRuntimeProbe
         }
         catch (Exception ex)
         {
-            // Esperado se o NT mudar: a sonda cai para heurística com o motivo visível no status (ADR-0011).
+            // Expected if NT changes: the probe falls back to heuristic with the reason visible in the status (ADR-0011).
             heuristicReason = $"{ex.GetType().Name}: {ex.Message}";
             entriesField = null;
             entryValueField = null;
         }
     }
 
-    /// <summary>Valor da entrada <paramref name="key"/> da configuração do NT; <c>null</c> se ausente ou ilegível.</summary>
+    /// <summary>Value of entry <paramref name="key"/> of NT's configuration; <c>null</c> if absent or unreadable.</summary>
     private object? Read(string key) =>
         entriesField?.GetValue(null) is IDictionary entries && entries.Contains(key) && entries[key] is { } entry
             ? entryValueField?.GetValue(entry)
             : null;
 
-    private static string Show(bool? value) => value?.ToString() ?? "desconhecido";
+    private static string Show(bool? value) => value?.ToString() ?? "unknown";
 }

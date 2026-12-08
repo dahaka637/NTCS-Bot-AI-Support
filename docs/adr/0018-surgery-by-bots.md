@@ -1,60 +1,60 @@
-# ADR-0018 — Cirurgia pelos bots
-- **Status:** Aceita (2026-12-08)
-- **Contexto (pedido do usuário):** o NtcsBotAi só anunciava "precisa de cirurgia". O usuário quer os bots "altamente capacitados": sem jogador médico em condições, o médico bot faz as cirurgias do Neurotrauma (crânio, coluna, aorta, artérias, drenos e, quando a situação exige, amputação), com estas regras dele:
-  - preferência do jogador médico;
-  - nenhum bot atrapalha uma cirurgia em andamento;
-  - paciente com a ordem Aguardar fica intocável para os bots;
-  - não-médico só opera sem médico e com medicina alta, ou com mais medicina que o médico.
+# ADR-0018 — Surgery by bots
+- **Status:** Accepted (2026-12-08)
+- **Context (user request):** NTCS Bot AI Support only announced "needs surgery". The user wants the bots "highly capable": with no player medic in condition, the bot medic performs Neurotrauma's surgeries (skull, spine, aorta, arteries, drains and, when the situation demands it, amputation), under these rules of theirs:
+  - the player medic takes preference;
+  - no bot gets in the way of a surgery in progress;
+  - a patient with the Wait order is untouchable for the bots;
+  - a non-medic only operates with no medic and with high medicine, or with more medicine than the medic.
 
-  No NT, a cirurgia é feita pelos botões do kit na interface de saúde: cada ferramenta é uma rotina registrada no mod, chamada pelo servidor com as checagens dele ([pesquisa/04](../pesquisa/04-neurotrauma-cirurgia.md)).
-- **Decisão:**
-  - **Procedimento inteiro, receita no perfil.** Cada cirurgia é um `ProcedureDef` com etapas (`ProcedureStep`: ferramenta do kit ou consumível, requisito, dano da falha, feito, pronto, repetição, choque previsto). O andamento vem do paciente: `ProcedurePlanner.Next` devolve a primeira etapa não feita e se ela está pronta ou amadurecendo, então qualquer cirurgião retoma de onde o outro parou.
-  - **Integração sem patch.** As ferramentas do kit são acionadas como o servidor do NT aciona um botão, pelo `NtSurgeryPort`: `Initialization.NTItemsLoader.Get(id)` com `ItemUpdateFunctionInfos(null, cirurgião, paciente, membro)`, por reflexão sobre tipos públicos. Antes, as mesmas checagens do NT: cirurgião vivo e capaz, kit no inventário, alcance de 200 e 0,4 s entre ações. Os consumíveis (sutura, implantes, implante espinhal, dreno) vão pelo `ApplyTreatment`. Sem o porto, a cirurgia fica desligada, com o motivo no `ntcsbotai status`.
-  - **Quem opera** (`SurgeonPolicy`):
-    - ninguém, com jogador médico capaz na equipe (vivo, consciente e sem achado imediato ou urgente);
-    - o médico bot;
-    - não-médico (inclusive o substituto da ADR-0014 e quem tem a ordem de resgate) só se nenhum médico bot estiver vivo e consciente e ele tiver medicina ≥ 60, ou se tiver mais medicina que o melhor deles;
-    - ninguém opera a si mesmo;
-    - além disso, o filtro de risco por etapa (medicina contra o requisito do NT).
-  - **Quando operar** (`ProcedureSelector.ShouldOperateNow`):
-    - o que salva a vida entra se os primeiros socorros não tiverem achado de ameaça igual ou maior (no empate, os primeiros socorros vão antes: o torniquete leva segundos);
-    - o restaurador, só com o paciente estável;
-    - nunca com os primeiros socorros prestes a agir.
-  - **Anestesia** (`AnesthesiaPlan`):
-    - inconsciente, opera;
-    - procedimento curto (choque previsto < 25), com analgesia;
-    - longo com o paciente acordado, só com anestesia segura (propofol, anestesia ≥ 15);
-    - o curto vai com morfina, porque o propofol é raro;
-    - choque traumático > 35 durante a cirurgia → fecha e encerra;
-    - paciente jogador só é operado desacordado (se acordar no meio, fecha).
-  - **Coordenação:**
-    - **Intocáveis no despacho:**
-      - bot com a ordem Aguardar (salvo na emergência que ele não resolve sozinho, [ADR-0020](0020-ressuscitacao-continua-e-emergencia.md));
-      - cirurgia de jogador (etapa aberta sem cirurgia nossa) mexida há menos de 60 s;
-      - paciente que um jogador selecionou há menos de 10 s, para quem ainda não começou a atendê-lo.
-    - **Trava de cirurgia:**
-      - o dono com o paciente aberto não muda de mão e tem prioridade 80;
-      - o seletor recusa primeiros socorros no local aberto, para todos.
-    - **Paciente que fica intocável no meio** (`SurgeryHold`): jogador selecionando, pausa ao lado sem perder a posse (com o choque crítico, fecha); jogador avançou as etapas, entrega; ordem Aguardar, para na hora.
-  - **Sempre terminar ou fechar:**
-    - **Quando fecha:** duas falhas na mesma etapa, choque alto ou falta de material ou de anestesia → fecha com a sutura.
-    - **Cirurgião caiu:** o próximo elegível retoma pelo estado do paciente. Quem não pode seguir, se for médico com mandato completo e tiver sutura, fecha (emergência).
-    - **Local aberto sem nada indicado:** vira o achado `open_incision`, que o procedimento `close_incision` fecha.
-    - **Fechou sem curar** (ex.: aorta no modo difícil do NT): o procedimento não recomeça naquele paciente nesta rodada.
-    - **Nunca espera aberto:** o restaurador aberto com o paciente instável fecha; o paciente que acorda com o local aberto num procedimento longo fecha na hora (esperar o propofol deixaria o choque subir); sutura e dreno não pedem anestesia.
-  - **Cobertura:**
-    - **Fase A:** reparo arterial sob torniquete, carótida, aorta pela via aberta, sangramento interno, AVC, drenagem do tórax com a agulha já posta, osteossíntese (crânio, pescoço, costelas e membro sem gesso), implante espinhal.
-    - **Fase B:** amputação do membro necrosado (gangrena ≥ 50), irreversível e só com essa indicação.
-    - **Fase C:** transplante e prótese ficam para depois da pesquisa.
-- **Alternativas consideradas:**
-  - Cada ferramenta como uma intervenção solta: o bot poderia largar o paciente aberto para atender outra coisa, e seria difícil garantir anestesia, ordem e exclusividade.
-  - Deixar com a IA do jogo ou do NT: nenhuma das duas faz bots operarem.
-  - Copiar a lógica das ferramentas do NT: divergiria do mod a cada versão.
-- **Consequências:**
-  - (+) Os bots operam como o jogador opera, com o mesmo kit e a mesma rotina, e qualquer cirurgião retoma pelo estado do paciente.
-  - (+) Nenhum paciente fica aberto sem alguém continuando ou fechando.
-  - (−) O propofol é raro: procedimentos longos num paciente acordado esperam ele desmaiar ou o propofol aparecer.
-  - (−) Balão e stent da aorta e o dreno quase não aparecem nos submarinos; a aorta vai pela via aberta, e sem dreno o pneumotórax fica com a agulha.
-  - (−) Depende da forma da rotina dos botões do NT (conferida pelo porto a cada rodada e pelo smoke).
-  - (−) Com a ordem Aguardar, os outros bots não intervêm, e o próprio bot só se trata quando há ameaça à vida: a ordem pesa mais que o autocuidado urgente (smoke `aguardar`).
-- **Referências:** [pesquisa/04](../pesquisa/04-neurotrauma-cirurgia.md); [desenho](../plano/2026-12-08-cirurgia-design.md); [02 §6.5](../02-arquitetura.md#65-coordenação); [03 §13](../03-modelo-clinico.md#13-cirurgia); `src/NtcsBotAi.Core/Surgery/`; `src/NtcsBotAi.Profiles.Neurotrauma/Packs/SurgeryPack.cs`; `src/NtcsBotAi.Plugin/AI/Steps/SurgeryStep.cs`; `src/NtcsBotAi.Plugin/Integration/Neurotrauma/NtSurgeryPort.cs`.
+  In NT, surgery is done through the kit's buttons in the health interface: each tool is a routine registered in the mod, called by the server with its own checks.
+- **Decision:**
+  - **Whole procedure, recipe in the profile.** Each surgery is a `ProcedureDef` with steps (`ProcedureStep`: kit tool or consumable, requirement, failure damage, done, ready, repeat, expected shock). Progress comes from the patient: `ProcedurePlanner.Next` returns the first step not done and whether it is ready or maturing, so any surgeon resumes where the other left off.
+  - **Integration without patches.** The kit tools are triggered the way the NT server triggers a button, through `NtSurgeryPort`: `Initialization.NTItemsLoader.Get(id)` with `ItemUpdateFunctionInfos(null, surgeon, patient, limb)`, by reflection over public types. Beforehand, the same checks as NT: surgeon alive and capable, kit in the inventory, reach of 200 and 0.4 s between actions. Consumables (suture, implants, spinal implant, drain) go through `ApplyTreatment`. Without the port, surgery is off, with the reason in `ntcsbotai status`.
+  - **Who operates** (`SurgeonPolicy`):
+    - nobody, with a capable player medic on the team (alive, conscious and with no immediate or urgent finding);
+    - the bot medic;
+    - a non-medic (including the acting medic of ADR-0014 and whoever has the rescue order) only if no bot medic is alive and conscious and they have medicine ≥ 60, or if they have more medicine than the best of them;
+    - nobody operates on themselves;
+    - in addition, the per-step risk filter (medicine against NT's requirement).
+  - **When to operate** (`ProcedureSelector.ShouldOperateNow`):
+    - what saves a life goes ahead if first aid has no finding of equal or higher threat (on a tie, first aid goes first: the tourniquet takes seconds);
+    - the restorative kind, only with the patient stable;
+    - never with first aid about to act.
+  - **Anesthesia** (`AnesthesiaPlan`):
+    - unconscious, operates;
+    - short procedure (expected shock < 25), with analgesia;
+    - long with the patient awake, only with safe anesthesia (propofol, anesthesia ≥ 15);
+    - the short one goes with morphine, because propofol is rare;
+    - traumatic shock > 35 during surgery → close and end;
+    - a player patient is only operated on while incapacitated (if they wake up midway, close).
+  - **Coordination:**
+    - **Untouchable in dispatch:**
+      - a bot with the Wait order (except in an emergency it cannot resolve on its own, [ADR-0020](0020-continuous-resuscitation-and-emergency.md));
+      - a player's surgery (open step with no surgery of ours) touched less than 60 s ago;
+      - a patient that a player selected less than 10 s ago, for whoever has not yet started attending them.
+    - **Surgery lock:**
+      - the owner with the patient open does not change hands and has priority 80;
+      - the selector refuses first aid on the open site, for everyone.
+    - **A patient who becomes untouchable midway** (`SurgeryHold`): a player selecting, pause alongside without losing ownership (with critical shock, close); a player advanced the steps, hand over; Wait order, stop immediately.
+  - **Always finish or close:**
+    - **When to close:** two failures on the same step, high shock or lack of material or anesthesia → close with the suture.
+    - **Surgeon went down:** the next eligible one resumes from the patient's state. Whoever cannot continue, if a medic with a full mandate and holding a suture, closes (emergency).
+    - **Open site with nothing indicated:** becomes the `open_incision` finding, which the `close_incision` procedure closes.
+    - **Closed without curing** (e.g. aorta in NT's hard mode): the procedure does not restart on that patient this round.
+    - **Never waits open:** the restorative one open with the patient unstable closes; a patient who wakes up with the site open in a long procedure is closed at once (waiting for propofol would let the shock rise); suture and drain do not require anesthesia.
+  - **Coverage:**
+    - **Phase A:** arterial repair under tourniquet, carotid, aorta via the open route, internal bleeding, stroke, chest drainage with the needle already placed, osteosynthesis (skull, neck, ribs and limb without cast), spinal implant.
+    - **Phase B:** amputation of the necrotic limb (gangrene ≥ 50), irreversible and only with that indication.
+    - **Phase C:** transplant and prosthesis are left for after further research.
+- **Alternatives considered:**
+  - Each tool as a standalone intervention: the bot could abandon the open patient to attend to something else, and it would be hard to guarantee anesthesia, order and exclusivity.
+  - Leaving it to the game's or NT's AI: neither makes bots operate.
+  - Copying the logic of NT's tools: it would diverge from the mod at every version.
+- **Consequences:**
+  - (+) The bots operate the way the player operates, with the same kit and the same routine, and any surgeon resumes from the patient's state.
+  - (+) No patient is left open without someone continuing or closing.
+  - (−) Propofol is rare: long procedures on an awake patient wait for them to pass out or for propofol to appear.
+  - (−) The aortic balloon and stent and the drain barely appear in submarines; the aorta goes via the open route, and without a drain the pneumothorax is left with the needle.
+  - (−) Depends on the shape of NT's button routine (checked by the port every round and by the smoke).
+  - (−) With the Wait order, the other bots do not intervene, and the bot itself only treats itself when there is a threat to life: the order weighs more than urgent self-care (smoke `wait-order`).
+- **References:** [02 §6.5](../02-architecture.md#65-coordination); [03 §13](../03-clinical-model.md#13-surgery); `src/NtcsBotAi.Core/Surgery/`; `src/NtcsBotAi.Profiles.Neurotrauma/Packs/SurgeryPack.cs`; `src/NtcsBotAi.Plugin/AI/Steps/SurgeryStep.cs`; `src/NtcsBotAi.Plugin/Integration/Neurotrauma/NtSurgeryPort.cs`.

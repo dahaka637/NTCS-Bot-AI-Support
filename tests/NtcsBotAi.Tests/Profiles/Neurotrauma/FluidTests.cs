@@ -19,7 +19,7 @@ public static class FluidTests
 
     public static void HighBloodLoss_SalineWhenNoCompatibleBlood()
     {
-        // Sem sangue compatível, o soro segura a pressão (no NT, pressão < 70 alimenta a hipoxemia); com sangue, o sangue vem antes.
+        // With no compatible blood, saline holds the pressure (in NT, pressure < 70 feeds hypoxemia); with blood, blood comes first.
         var s = Snap.Patient().WithBody("bloodpressure", 40).WithBody("bloodloss", 60).At();
         Check.Equal("saline", Sel(s, Fx.Medic(), Fx.InHand("antibloodloss1")).Chosen?.Intervention.Id);
         Check.Equal("transfusion", Sel(s, Fx.Medic(), Fx.InHand("antibloodloss1"), Fx.InHand("antibloodloss2", 101)).Chosen?.Intervention.Id);

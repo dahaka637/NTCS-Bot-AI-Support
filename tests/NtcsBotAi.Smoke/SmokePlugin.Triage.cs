@@ -4,17 +4,17 @@ using Microsoft.Xna.Framework;
 namespace NtcsBotAi.Smoke;
 
 /// <summary>
-/// Modo triagem (NTCSBOTAI_SMOKE=triagem ou triagem-sem-medico): três feridos no mesmo compartimento, longe de todos (a
-/// distância não decide). Leve: sangramento pequeno. Grave recuperável: corte arterial e sangramento. À beira da morte:
-/// parada cardíaca com dano neurológico 170 (morre antes de dar tempo de reverter a parada). Com um médico só, ou sem
-/// nenhum (entra o substituto). O harness registra quem atendeu quem, em que ordem, e o desfecho.
+/// Triage mode (NTCSBOTAI_SMOKE=triage or triage-no-medic): three wounded in the same hull, far from everyone (distance
+/// does not decide). Minor: small bleeding. Severe but recoverable: arterial cut and bleeding. Near death:
+/// cardiac arrest with neurological damage 170 (dies before the arrest can be reversed). With a single medic, or with
+/// none (the acting medic steps in). The harness records who treated whom, in what order, and the outcome.
 /// </summary>
 public sealed partial class SmokePlugin
 {
     private const double TriageSeconds = 150;
     private const double TriageReportSeconds = 10;
 
-    private static readonly string? TriageMode = Environment.GetEnvironmentVariable("NTCSBOTAI_SMOKE") is var mode && mode is "triagem" or "triagem-sem-medico" ? mode : null;
+    private static readonly string? TriageMode = Environment.GetEnvironmentVariable("NTCSBOTAI_SMOKE") is var mode && mode is "triage" or "triage-no-medic" ? mode : null;
 
     private readonly List<(string Label, Character Patient)> triagePatients = [];
     private readonly HashSet<string> seenTriageTrace = [];
@@ -25,30 +25,30 @@ public sealed partial class SmokePlugin
     private void StartTriage(double now)
     {
         var medics = Bots().Where(IsMedic).ToList();
-        var keep = TriageMode == "triagem" ? medics.MaxBy(m => m.GetSkillLevel("medical".ToIdentifier())) : null;
+        var keep = TriageMode == "triage" ? medics.MaxBy(m => m.GetSkillLevel("medical".ToIdentifier())) : null;
         foreach (var medic in medics.Where(m => m != keep)) medic.Kill(CauseOfDeathType.Unknown, null);
         var crew = Crew().Take(3).ToList();
-        if (crew.Count < 3 || TriageMode == "triagem" && keep is null)
+        if (crew.Count < 3 || TriageMode == "triage" && keep is null)
         {
-            Say($"triagem: INCONCLUSIVO, {crew.Count} tripulantes e médico {(keep is null ? "nenhum" : keep.Name)}");
+            Say($"triage: INCONCLUSIVE, {crew.Count} crew members and medic {(keep is null ? "none" : keep.Name)}");
             Finish();
             return;
         }
-        // Os três no mesmo compartimento, o mais distante do médico (ou da tripulação), lado a lado.
+        // All three in the same hull, the one farthest from the medic (or from the crew), side by side.
         var anchor = keep ?? Bots().First(b => !crew.Contains(b));
         var hull = Hull.HullList
             .Where(h => h.Submarine == Submarine.MainSub && !h.IsWetRoom && h.Rect.Width >= 300 && h.Rect.Height >= 150 && h.WaterPercentage < 10)
             .MaxBy(h => Vector2.Distance(h.WorldPosition, anchor.WorldPosition));
-        string[] labels = ["leve", "grave", "beira da morte"];
+        string[] labels = ["minor", "severe", "near death"];
         for (var i = 0; i < 3; i++)
         {
             if (hull is not null) crew[i].TeleportTo(new Vector2(hull.WorldPosition.X + (i - 1) * 80, hull.WorldRect.Y - hull.Rect.Height + 60));
             triagePatients.Add((labels[i], crew[i]));
         }
         GiveTourniquets(Bots());
-        Say($"triagem: modo {TriageMode}; médico {(keep is null ? "nenhum (médicos mortos)" : $"{keep.Name}, medicina {keep.GetSkillLevel("medical".ToIdentifier()):0}")}; feridos em {hull?.DisplayName}");
+        Say($"triage: mode {TriageMode}; medic {(keep is null ? "none (medics dead)" : $"{keep.Name}, medical skill {keep.GetSkillLevel("medical".ToIdentifier()):0}")}; wounded in {hull?.DisplayName}");
         foreach (var (label, patient) in triagePatients)
-            Say($"triagem: {label}: {patient.Name} ({patient.Info?.Job?.Name}), a {Vector2.Distance(patient.WorldPosition, anchor.WorldPosition) / 100:0} m de {anchor.Name}");
+            Say($"triage: {label}: {patient.Name} ({patient.Info?.Job?.Name}), {Vector2.Distance(patient.WorldPosition, anchor.WorldPosition) / 100:0} m from {anchor.Name}");
         triageAt = now;
     }
 
@@ -56,7 +56,7 @@ public sealed partial class SmokePlugin
     {
         if (triageAt < 0) return;
         var t = now - triageAt;
-        // Fere um segundo depois do teleporte, já no compartimento novo.
+        // Injures one second after the teleport, already in the new hull.
         if (!triageInjured && t >= 1)
         {
             triageInjured = true;
@@ -64,7 +64,7 @@ public sealed partial class SmokePlugin
             Injure(triagePatients[1].Patient, ("arterialcut", LimbType.LeftArm, 60), ("bleeding", LimbType.RightLeg, 40));
             Injure(triagePatients[2].Patient, ("cardiacarrest", LimbType.Torso, 100), ("neurotrauma", LimbType.Head, 170), ("hypoxemia", LimbType.Torso, 100),
                 ("bloodloss", LimbType.Torso, 80));
-            Say("triagem: ferimentos aplicados (leve: sangramento 15; grave: corte arterial 60 e sangramento 40; beira da morte: parada cardíaca, dano neurológico 170, hipoxemia 100)");
+            Say("triage: injuries applied (minor: bleeding 15; severe: arterial cut 60 and bleeding 40; near death: cardiac arrest, neurological damage 170, hypoxemia 100)");
             nextTriageReport = now + 2;
             return;
         }
@@ -73,9 +73,9 @@ public sealed partial class SmokePlugin
         foreach (var bot in Character.CharacterList.Where(c => c.AIController is HumanAIController))
             foreach (var line in FullTrace(bot))
                 foreach (var (label, patient) in triagePatients.Where(p => line.Contains(p.Patient.Name)))
-                    if ((line.Contains("atribuído") || line.Contains("aplicou") || line.Contains("nada acionável") || line.Contains("autocuidado") || line.Contains("veto"))
+                    if ((line.Contains("assigned") || line.Contains("applied") || line.Contains("nothing actionable") || line.Contains("self-care") || line.Contains("veto"))
                         && seenTriageTrace.Add($"{bot.ID}|{line}"))
-                        Say($"triagem: [{bot.Name}] ({label}) {line}");
+                        Say($"triage: [{bot.Name}] ({label}) {line}");
 
         if (now >= nextTriageReport)
         {
@@ -84,10 +84,10 @@ public sealed partial class SmokePlugin
         }
         if (t - 1 >= TriageSeconds || triagePatients.All(p => p.Patient.IsDead))
         {
-            Say($"triagem: FIM em t={t - 1:0} s");
+            Say($"triage: END at t={t - 1:0} s");
             ReportTriage(t - 1);
             foreach (var (label, patient) in triagePatients)
-                Say($"triagem: desfecho {label}: {patient.Name} {(patient.IsDead ? $"MORTO ({patient.CauseOfDeath?.Type})" : "vivo")}, vitalidade {patient.Vitality:0}");
+                Say($"triage: outcome {label}: {patient.Name} {(patient.IsDead ? $"DEAD ({patient.CauseOfDeath?.Type})" : "alive")}, vitality {patient.Vitality:0}");
             Finish();
         }
     }
@@ -100,11 +100,11 @@ public sealed partial class SmokePlugin
             var vitals = new[] { "bloodloss", "neurotrauma", "cardiacarrest", "arterialcut" }
                 .Select(id => (id, s: patient.CharacterHealth.GetAllAfflictions(a => a.Identifier == id).Sum(a => a.Strength)))
                 .Where(v => v.s >= 0.5f).Select(v => $"{v.id} {v.s:0}");
-            Say($"triagem: t={t:0} s: {label}: {(patient.IsDead ? "MORTO" : "vivo")}; {lines.FirstOrDefault()}; {string.Join(", ", vitals)}");
-            if (lines.FirstOrDefault(l => l.StartsWith("prognóstico")) is { } prognosis) Say($"triagem: t={t:0} s: {label}: {prognosis}");
+            Say($"triage: t={t:0} s: {label}: {(patient.IsDead ? "DEAD" : "alive")}; {lines.FirstOrDefault()}; {string.Join(", ", vitals)}");
+            if (lines.FirstOrDefault(l => l.StartsWith("prognosis")) is { } prognosis) Say($"triage: t={t:0} s: {label}: {prognosis}");
         }
-        foreach (var line in NtcsBotAi("StatusLines").Where(l => l.StartsWith("atribuições") || l.StartsWith("médico substituto")))
-            Say($"triagem: t={t:0} s: {line}");
+        foreach (var line in NtcsBotAi("StatusLines").Where(l => l.StartsWith("assignments") || l.StartsWith("acting medic")))
+            Say($"triage: t={t:0} s: {line}");
     }
 
     private static void Injure(Character patient, params (string Id, LimbType Limb, float Strength)[] injuries)

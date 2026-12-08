@@ -2,7 +2,7 @@ using Barotrauma;
 
 namespace NtcsBotAi;
 
-/// <summary>Prontidão do perfil no jogo: o pacote de conteúdo do mod médico está ativo, e em qual versão.</summary>
+/// <summary>Profile readiness in the game: whether the medical mod's content package is enabled, and which version.</summary>
 internal static class Readiness
 {
     internal static bool PackageEnabled(string packageName, out string? version)

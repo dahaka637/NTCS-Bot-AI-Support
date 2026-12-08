@@ -3,34 +3,34 @@ using NtcsBotAi.Core;
 namespace NtcsBotAi.Profiles.Neurotrauma;
 
 /// <summary>
-/// Cirurgia, fases A e B (desenho da cirurgia §5; pesquisa/04): os achados que só a cirurgia resolve e as receitas que os resolvem.
-/// O andamento vem das etapas do NT no local operado, então qualquer cirurgião retoma de onde o outro parou.
+/// Surgery, phases A and B (surgery design §5): the findings that only surgery resolves and the recipes that resolve them.
+/// Progress comes from NT's steps at the operated site, so any surgeon resumes where the other left off.
 /// </summary>
 public sealed class SurgeryPack : IProtocolPack
 {
-    /// <summary>A etapa existe: a ferramenta agiu (o NT soma 1 + habilidade/2).</summary>
+    /// <summary>The step exists: the tool acted (NT adds 1 + skill/2).</summary>
     private const float Started = 1;
 
-    /// <summary>Pinça, afastadores, broca, implantes, dreno e a sutura que repara exigem a etapa anterior ≥ 99 (pesquisa/04 §3–§4).</summary>
+    /// <summary>Hemostat, retractors, drill, implants, drain and the repairing suture require the previous step ≥ 99.</summary>
     private const float Mature = 99;
 
-    /// <summary>A sutura e o dreno só curam afecção com força ≥ 1 (<c>HF.HasAffliction(…, 1)</c>).</summary>
+    /// <summary>The suture and the drain only cure an affliction with strength ≥ 1 (<c>HF.HasAffliction(…, 1)</c>).</summary>
     private const float Present = 1;
 
-    /// <summary>Sangramento interno que indica cirurgia (03 §10) e o que já ameaça a vida.</summary>
+    /// <summary>Internal bleeding that indicates surgery (03 §10) and the level that already threatens life.</summary>
     private const float InternalBleedingIndication = 20;
     private const float InternalBleedingSevere = 40;
 
-    /// <summary>Agulha de descompressão em uso (o limiar do pacote de via aérea).</summary>
+    /// <summary>Decompression needle in use (the airway pack's threshold).</summary>
     private const float NeedleActive = 20;
 
-    /// <summary>Gangrena que indica amputação: necrose, de 15 a 25 de vitalidade por membro (desenho §10).</summary>
+    /// <summary>Gangrene that indicates amputation: necrosis, 15 to 25 vitality per limb (design §10).</summary>
     private const float NecroticGangrene = 50;
 
-    /// <summary>Osso serrado em que a sutura amputa o membro (pesquisa/04 §4).</summary>
+    /// <summary>Sawed bone at which the suture amputates the limb.</summary>
     private const float Sawn = 100;
 
-    // Ameaças (03 §7): aorta e carótida sangram 8 por dentro e 4 de perda a cada 1 a 3 s; incisão largada sangra e dá choque.
+    // Threats (03 §7): aorta and carotid bleed 8 internally and 4 in loss every 1 to 3 s; an abandoned incision bleeds and causes shock.
     private const float LethalBleed = 0.95f;
     private const float SevereBleed = 0.85f;
     private const float AbandonedIncision = 0.85f;
@@ -42,8 +42,8 @@ public sealed class SurgeryPack : IProtocolPack
     private const float RibFracture = 0.25f;
     private const float Necrosis = 0.4f;
 
-    // Segundos de choque previsto com o paciente acordado (desenho §7.1): a pele afastada amadurecendo, a broca e cada consumível
-    // aplicado com a pele afastada.
+    // Seconds of expected shock with the patient conscious (design §7.1): the retracted skin maturing, the drill and each consumable
+    // applied with the skin retracted.
     private const float RetractShock = 10;
     private const float DrillShock = 7;
     private const float SawShock = 10;
@@ -67,7 +67,7 @@ public sealed class SurgeryPack : IProtocolPack
         new("internal_bleeding", Tier.C, [BodySite.Torso], [NtIds.InternalBleeding], (ctx, _) =>
             ctx.Patient.Max(NtIds.InternalBleeding) is var v && v >= InternalBleedingIndication ? v >= InternalBleedingSevere ? SevereBleed : UrgentRepair : 0),
         new("carotid_cut", Tier.M, [BodySite.Head], [NtIds.CarotidArterialCut], (ctx, _) => Carotid(ctx.Patient) ? LethalBleed : 0),
-        // Torniquete segurando o corte: sem reparo, o membro necrosa.
+        // Tourniquet holding the cut: without repair, the limb necroses.
         new("vascular_repair", Tier.M, Extremities, [NtIds.ArterialCut, NtIds.Tourniqueted], (ctx, site) =>
             ArteryUnderTourniquet(ctx.Patient, site) ? UrgentRepair : 0),
         new("skull_fracture", Tier.D, [BodySite.Head], [NtIds.FracturedSkull], (ctx, _) => ctx.Patient.Max(NtIds.FracturedSkull) >= Present ? SkullFracture : 0),
@@ -75,16 +75,16 @@ public sealed class SurgeryPack : IProtocolPack
         new("rib_fracture_surgical", Tier.O, [BodySite.Torso], [NtIds.FracturedRibs], (ctx, _) => ctx.Patient.Max(NtIds.FracturedRibs) >= Present ? RibFracture : 0),
         new("spinal_injury", Tier.D, [BodySite.Head], [NtIds.SpinalCordInjury], (ctx, _) => Spinal(ctx.Patient) ? SpinalInjury : 0),
         new("stroke_surgical", Tier.D, [BodySite.Head], [NtIds.Stroke], (ctx, _) => Stroke(ctx.Patient) ? UrgentRepair : 0),
-        // Membro necrosado: amputar evita perder mais vitalidade (fase B, irreversível; o desenho exige a indicação).
+        // Necrotic limb: amputating avoids losing more vitality (phase B, irreversible; the design requires the indication).
         new("necrosis", Tier.O, Extremities, [NtIds.Gangrene], (ctx, site) => Necrotic(ctx.Patient, site) ? Necrosis : 0),
         new("drainage_needed", Tier.R, [BodySite.Torso], [NtIds.NeedleCatheter, NtIds.Pneumothorax, NtIds.Tamponade], (ctx, _) => NeedsDrain(ctx.Patient) ? DrainNeeded : 0),
-        // Aberto sem nada a operar ali: o cirurgião caiu depois do reparo, ou um jogador largou a cirurgia. Só fechar.
+        // Open with nothing left to operate on there: the surgeon went down after the repair, or a player abandoned the surgery. Only close.
         new("open_incision", Tier.M, Limbs, Stages, (ctx, site) =>
             Opened(ctx.Patient, site) && !All.Any(p => p.Indicated(ctx.Patient, site)) ? AbandonedIncision : 0),
     ];
 
-    // Falhas (pesquisa/04 §3–§4): bisturi sangra +15 e lacera +10; afastadores, dano interno +10; broca, queimadura +12 e dano +10;
-    // implantes, sangramento e dano +5; sutura, dano interno +6. A pinça e o dreno não testam habilidade.
+    // Failures: scalpel bleeds +15 and lacerates +10; retractors, internal damage +10; drill, burn +12 and damage +10;
+    // implants, bleeding and damage +5; suture, internal damage +6. The hemostat and the drain do not test skill.
     private static readonly ProcedureStep Incise = new()
     {
         Id = "incise", Action = StepAction.KitTool, Tools = [NtIds.AdvScalpel], RequiredSkill = 30, FailureHarm = 0.3f,
@@ -110,7 +110,7 @@ public sealed class SurgeryPack : IProtocolPack
         Done = (p, s) => p.Get(NtIds.DrilledBones, s) >= Started, Ready = Retracted, ShockSeconds = DrillShock,
     };
 
-    // A serra não amadurece: cada uso soma 1 + habilidade/2 até 100, e a sutura então amputa. Nunca no tronco.
+    // The saw does not mature: each use adds 1 + skill/2 up to 100, and the suture then amputates. Never on the torso.
     private static readonly ProcedureStep Saw = new()
     {
         Id = "saw", Action = StepAction.KitTool, Tools = [NtIds.SurgerySaw], RequiredSkill = 50, FailureHarm = 0.3f,
@@ -118,7 +118,7 @@ public sealed class SurgeryPack : IProtocolPack
         ShockSeconds = SawShock,
     };
 
-    // Implantes, implante espinhal e dreno não têm "feito" próprio: curam a indicação, e então o planejador fecha.
+    // Implants, spinal implant and drain have no "done" of their own: they cure the indication, and then the planner closes.
     private static readonly ProcedureStep Implant = new()
     {
         Id = "implant", Action = StepAction.Item, Tools = [NtIds.OsteosynthesisImplants], RequiredSkill = 45, FailureHarm = 0.15f,
@@ -137,8 +137,8 @@ public sealed class SurgeryPack : IProtocolPack
         Done = Never, Ready = Retracted, ShockSeconds = ConsumableShock, NeedsAnesthesia = false,
     };
 
-    // Fecha tudo; com a pele afastada madura, também repara o que a sutura cura (pesquisa/04 §4). Sutura e dreno não pedem o
-    // paciente operável no NT: fechar nunca espera anestesia.
+    // Closes everything; with the retracted skin mature, it also repairs what the suture cures. Suture and drain do not require the
+    // patient to be operable in NT: closing never waits for anesthesia.
     private static readonly ProcedureStep Suture = new()
     {
         Id = "suture", Action = StepAction.Item, Tools = [NtIds.Suture], RequiredSkill = 30, FailureHarm = 0.2f,
@@ -182,14 +182,14 @@ public sealed class SurgeryPack : IProtocolPack
         },
     ];
 
-    /// <summary>Abrir → sutura com a pele afastada madura, que repara e fecha.</summary>
+    /// <summary>Open → suture with the retracted skin mature, which repairs and closes.</summary>
     private static ProcedureDef Repair(string id, string treats, Func<PatientSnapshot, BodySite, bool> indicated, string[] afflictions, bool lifeSaving) => new()
     {
         Id = id, Treats = [treats], Site = f => f.Site, LifeSaving = lifeSaving, Indicated = indicated, Open = Opened,
         Steps = [.. Opening, Suture], RequiredAfflictionIds = [.. afflictions, .. Stages],
     };
 
-    /// <summary>Afecção do corpo inteiro operada no membro indicador do NT.</summary>
+    /// <summary>A whole-body affliction operated on at the limb NT indicates.</summary>
     private static Func<PatientSnapshot, BodySite, bool> At(BodySite site, Func<PatientSnapshot, bool> present) => (p, s) => s == site && present(p);
 
     private static bool Never(PatientSnapshot p, BodySite s) => false;
@@ -199,7 +199,7 @@ public sealed class SurgeryPack : IProtocolPack
     private static bool Necrotic(PatientSnapshot p, BodySite s) => s.IsExtremity() && p.Get(NtIds.Gangrene, s) >= NecroticGangrene;
     private static bool ArteryCut(PatientSnapshot p, BodySite s) => p.Get(NtIds.ArterialCut, s) >= Present;
 
-    /// <summary>O reparo arterial é para o corte já seguro pelo torniquete; sem ele, primeiro o torniquete (e um local aberto fecha antes).</summary>
+    /// <summary>Arterial repair is for a cut already held by the tourniquet; without it, tourniquet first (and an open site is closed first).</summary>
     private static bool ArteryUnderTourniquet(PatientSnapshot p, BodySite s) => ArteryCut(p, s) && p.Get(NtIds.Tourniqueted, s) >= 1;
     private static bool Carotid(PatientSnapshot p) => p.Max(NtIds.CarotidArterialCut) >= Present;
     private static bool Aorta(PatientSnapshot p) => p.Max(NtIds.AorticRupture) >= Present;
@@ -209,7 +209,7 @@ public sealed class SurgeryPack : IProtocolPack
     private static bool NeedsDrain(PatientSnapshot p) =>
         p.Max(NtIds.NeedleCatheter) > NeedleActive && (p.Max(NtIds.Pneumothorax) >= Present || p.Max(NtIds.Tamponade) >= Present);
 
-    /// <summary>Os implantes curam a fratura do membro operado; as do corpo, só no membro indicador (crânio e pescoço na cabeça, costelas no tronco).</summary>
+    /// <summary>The implants cure the fracture of the operated limb; the body's, only at the indicated limb (skull and neck on the head, ribs on the torso).</summary>
     private static bool Fractured(PatientSnapshot p, BodySite s) => s switch
     {
         BodySite.Head => p.Max(NtIds.FracturedSkull) >= Present || p.Max(NtIds.FracturedNeck) >= Present,

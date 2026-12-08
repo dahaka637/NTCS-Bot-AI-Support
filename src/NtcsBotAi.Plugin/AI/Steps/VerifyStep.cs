@@ -3,9 +3,9 @@ using NtcsBotAi.Core;
 namespace NtcsBotAi;
 
 /// <summary>
-/// Espera a conferência da evidência, que o coordenador faz para toda tentativa, com ou sem sessão (um bot desviado
-/// ou reatribuído não perde a evidência), e volta a escolher. Sem evidência até o prazo, a tentativa fica incerta e o
-/// bloqueio de dose a protege.
+/// Waits for the evidence check, which the coordinator performs for every attempt, with or without a session (a diverted
+/// or reassigned bot does not lose the evidence), and goes back to choosing. Without evidence by the deadline, the attempt becomes
+/// uncertain and the dose lockout protects it.
 /// </summary>
 internal sealed class VerifyStep : IStepHandler
 {
@@ -16,10 +16,10 @@ internal sealed class VerifyStep : IStepHandler
     public StepResult Tick(StepContext ctx)
     {
         var session = ctx.Session;
-        if (session.AttemptId is not { } attemptId) return Next(ctx, "sem tentativa para conferir");
+        if (session.AttemptId is not { } attemptId) return Next(ctx, "no attempt to check");
         return ctx.Round.Doses.StateOf(attemptId) == ExecutionState.Recorded && ctx.Now - session.AppliedAt <= RoundCoordinator.ExecutionBoundSeconds
             ? StepResult.Running()
-            : Next(ctx, "evidência conferida");
+            : Next(ctx, "evidence checked");
     }
 
     public void Exit(StepContext ctx) { }

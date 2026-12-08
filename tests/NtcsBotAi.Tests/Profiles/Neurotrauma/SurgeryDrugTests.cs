@@ -2,7 +2,7 @@ using NtcsBotAi.Core;
 
 namespace NtcsBotAi.Tests;
 
-/// <summary>a analgesia da cirurgia não pode somar morfina à que os primeiros socorros acabaram de dar.</summary>
+/// <summary>The surgery's analgesia must not add morphine to what first aid has just given.</summary>
 public static class SurgeryDrugTests
 {
     private static string? Refusal(string item, PatientSnapshot s, DoseHistory h, double now) => DrugGuard.Refusal(Fx.Nt, item, s, Fx.Medic(), h, now);

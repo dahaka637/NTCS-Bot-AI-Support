@@ -1,21 +1,21 @@
-# ADR-0008 — Seleção por faixas de ameaça + pontuação; ressuscitação por ETR
-- **Status:** Aceita (2026-12-05)
-- **Contexto:**
-  - MARCH rígido atrasa socorro (por exemplo, buscar adrenalina com o AED na mão).
-  - Pontuação pura dividida pelo tempo deixa um curativo rápido para um sangramento menor passar na frente do torniquete de um corte arterial.
-  - Uma regra de RCP "só sem nada ao alcance" deixava o socorrista sozinho fazendo RCP para sempre com um AED a poucos metros.
-- **Decisão:**
-  - Filtros rígidos primeiro.
-  - Só disputa a **faixa de ameaça mais alta com candidato viável** (≥ 0,8 / ≥ 0,5 / resto).
-  - Dentro dela: ameaça × benefício × P ÷ tempo, com peso de tier MARCH.
-  - Na parada cardíaca e na fibrilação, **todas** as opções (AED, adrenalina → AED, desfibrilador, RCP) competem por **tempo esperado até o retorno da circulação** (ETR), com carga do AED e continuidade pós-parada. As funções de ETR ficam no pacote do perfil, porque a mecânica é do mod.
-  - Desempate determinístico e histerese de 1,25×; um achado de faixa mais alta preempta sem margem.
-- **Alternativas consideradas:**
-  - MARCH estrito: atrasa casos como o do AED na mão.
-  - Utilidade pura: opaca e sujeita a oscilação.
-  - Behavior trees: rígidas para triagem entre pacientes.
-  - GOAP/HTN: complexidade desnecessária quando a ordem clínica já é conhecida.
-- **Consequências:**
-  - (+) Prioridade clínica correta e explicável; comportamento estável.
-  - (−) Os pesos e limiares precisam de calibração em jogo (roadmap).
-- **Referências:** [03 §4–5](../03-modelo-clinico.md#4-algoritmo-de-seleção); debate rodadas 1–4 e autorrevisões.
+# ADR-0008 — Selection by threat bands + scoring; resuscitation by ETR
+- **Status:** Accepted (2026-12-05)
+- **Context:**
+  - A rigid MARCH delays rescue (for example, fetching adrenaline with the AED already in hand).
+  - Pure scoring divided by time lets a quick bandage for minor bleeding go ahead of the tourniquet for an arterial cut.
+  - A CPR rule of "only when nothing else is within reach" left the rescuer doing CPR alone forever with an AED a few meters away.
+- **Decision:**
+  - Hard filters first.
+  - Only the **highest threat band with a viable candidate** competes (≥ 0.8 / ≥ 0.5 / the rest).
+  - Within it: threat × benefit × P ÷ time, with a MARCH tier weight.
+  - In cardiac arrest and fibrillation, **all** options (AED, adrenaline → AED, defibrillator, CPR) compete on **expected time to return of circulation** (ETR), with AED charge and post-arrest continuity. The ETR functions live in the profile pack, because the mechanics belong to the mod.
+  - Deterministic tie-break and a 1.25× hysteresis; a finding in a higher band preempts with no margin.
+- **Alternatives considered:**
+  - Strict MARCH: delays cases like the AED in hand.
+  - Pure utility: opaque and prone to oscillation.
+  - Behavior trees: rigid for triage across patients.
+  - GOAP/HTN: needless complexity when the clinical order is already known.
+- **Consequences:**
+  - (+) Correct, explainable clinical priority; stable behavior.
+  - (−) The weights and thresholds need in-game calibration (roadmap).
+- **References:** [03 §4–5](../03-clinical-model.md#4-selection-algorithm).

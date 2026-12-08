@@ -3,59 +3,59 @@ using NtcsBotAi.Core;
 
 namespace NtcsBotAi;
 
-/// <summary>Estado do plugin. Escopo do plugin: zerado em <see cref="Reset"/> no Dispose (05 §1.6).</summary>
+/// <summary>Plugin state. Plugin scope: cleared in <see cref="Reset"/> on Dispose (05 §1.6).</summary>
 internal static class Runtime
 {
-    /// <summary>Liga só depois da composição completa; desliga ao degradar ou descarregar.</summary>
+    /// <summary>Turns on only after composition completes; turns off on degrade or unload.</summary>
     internal static bool Enabled;
 
     internal static string? DegradedReason;
 
     internal static bool Degraded => DegradedReason is not null;
 
-    /// <summary>Objetivos de resgate criados pela factory desde o carregamento.</summary>
+    /// <summary>Rescue objectives created by the factory since load.</summary>
     internal static int FactoryHits;
 
-    /// <summary>Nomes dos bots que receberam o objetivo do NtcsBotAi, para o <c>ntcsbotai status</c>.</summary>
+    /// <summary>Names of the bots that received the NtcsBotAi objective, for <c>ntcsbotai status</c>.</summary>
     internal static readonly HashSet<string> InjectedBots = [];
 
     internal static IMedicalRuntimeProbe? Probe;
 
-    /// <summary>Ferramentas do kit cirúrgico pela rotina dos botões do NT; indisponível desliga a cirurgia.</summary>
+    /// <summary>Surgical kit tools through NT's button routine; unavailable turns surgery off.</summary>
     internal static NtSurgeryPort? Surgery;
 
-    /// <summary>Perfil médico ativo, o inspetor de itens dele e o catálogo dos pacotes (montados na raiz de composição).</summary>
+    /// <summary>Active medical profile, its item inspector and the pack catalog (built in the composition root).</summary>
     internal static IMedicalProfile? Profile;
 
     internal static IItemInspector? Inspector;
 
     internal static Catalog? Catalog;
 
-    /// <summary>Opções da política, vindas das configurações.</summary>
+    /// <summary>Policy options, taken from the settings.</summary>
     internal static NtcsBotAiOptions Options => Settings.Options;
 
-    /// <summary>Composto, não degradado e ligado nas configurações: só assim os bots atendem.</summary>
+    /// <summary>Composed, not degraded and enabled in the settings: only then do the bots treat patients.</summary>
     internal static bool Active => Enabled && Settings.Enabled;
 
-    /// <summary>Fatos da rodada em andamento; <c>null</c> fora de rodada.</summary>
+    /// <summary>Facts of the round in progress; <c>null</c> outside a round.</summary>
     internal static RoundCoordinator? Round;
 
-    /// <summary><c>ntcsbotai debug nt-silent</c>: o Verify ignora as evidências, para exercitar a vivacidade.</summary>
+    /// <summary><c>ntcsbotai debug nt-silent</c>: Verify ignores the evidence, to exercise liveness.</summary>
     internal static bool DebugNtSilent;
 
-    /// <summary>Tempo real monotônico em segundos; não pausa com o jogo. Usado pelo Guard e pelo Log.</summary>
+    /// <summary>Monotonic real time in seconds; does not pause with the game. Used by Guard and Log.</summary>
     internal static double RealTime => Environment.TickCount64 / 1000.0;
 
-    /// <summary>Num cliente multiplayer o NtcsBotAi não age: o servidor é a autoridade (ADR-0010).</summary>
+    /// <summary>On a multiplayer client NtcsBotAi does not act: the server is the authority (ADR-0010).</summary>
     internal static bool IsMultiplayerClient => GameMain.NetworkMember is { IsClient: true };
 
-    /// <summary>Desliga o NtcsBotAi e registra o motivo; só a primeira chamada vale.</summary>
+    /// <summary>Turns NtcsBotAi off and records the reason; only the first call counts.</summary>
     internal static void Degrade(string reason)
     {
         if (Degraded) return;
         Enabled = false;
         DegradedReason = reason;
-        Log.Warn("degradado", $"modo degradado: {reason}");
+        Log.Warn("degraded", $"degraded mode: {reason}");
     }
 
     internal static void Reset()

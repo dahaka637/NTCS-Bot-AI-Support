@@ -1,117 +1,117 @@
-# 04 — Guia de extensão
+# 04 — Extension guide
 
-> Receitas para evoluir o NtcsBotAi **sem modificar o núcleo**. Cada receita lista arquivos, passos, testes obrigatórios e armadilhas. Toda extensão também segue os [padrões de engenharia](05-padroes-de-engenharia.md), inclusive a definição de pronto (§9 de lá).
-> Pontos de extensão: [02-arquitetura.md §8](02-arquitetura.md#8-pontos-de-extensão).
+> Recipes for evolving NTCS Bot AI Support **without modifying the core**. Each recipe lists files, steps, mandatory tests and pitfalls. Every extension also follows the [engineering standards](05-engineering-standards.md), including the definition of done (§9 there).
+> Extension points: [02-architecture.md §8](02-architecture.md#8-extension-points).
 
-## R1 — Adicionar condição ou intervenção a um pacote existente
+## R1 — Add a condition or intervention to an existing pack
 
-**Quando:** um novo tratamento de primeiros socorros (ex.: adicionar `mannitol` ao pacote de circulação).
+**When:** a new first-aid treatment (e.g. adding `mannitol` to the circulation pack).
 
-1. **Documente primeiro** em [03-modelo-clinico.md](03-modelo-clinico.md):
-   - linha no catálogo (§7 ou §8);
-   - evidência (§6);
-   - risco de falha (§11).
+1. **Document first** in [03-clinical-model.md](03-clinical-model.md):
+   - a line in the catalog (§7 or §8);
+   - evidence (§6);
+   - failure risk (§11).
 
-   Os valores precisam vir do código do mod médico, com referência (`pesquisa/` ou fonte).
-2. Adicione os IDs novos em `NtIds` (nunca uma string solta no pacote).
-3. No pacote (`src/NtcsBotAi.Profiles.Neurotrauma/Packs/<Domínio>Pack.cs`), crie o `ConditionDef`/`InterventionDef`:
-   - `Blocker` com **motivo legível**;
-   - `Evidence` com o sinal de execução **e** o de falha, quando existir;
-   - `FailureHarm` coerente com o §11;
-   - `NeedsModProcessing = true` se o benefício depender do loop fisiológico do NT (drogas com entrega ao longo do tempo);
-   - `UsesProfileHandler = true` se a execução depender do handler do mod (C#); `false` se o efeito for só de XML;
-   - `RequiredContent` (item → conteúdo exigido) para itens que precisam de conteúdo (tanque, antisséptico);
-   - `Etr` se for uma intervenção de ressuscitação ([03 §5](03-modelo-clinico.md#5-ressuscitação)).
-4. **Testes** (`tests/NtcsBotAi.Tests/Profiles/Neurotrauma/<Domínio>Tests.cs`):
-   - um teste de seleção positiva (o caso clássico escolhe a intervenção);
-   - um teste por bloqueio ("nunca faça");
-   - um teste de risco, se `FailureHarm > 0`;
-   - garantir que `CatalogTests.InstalledNt_ContainsAllIds` passa com `NTCS_CONTENT_DIR` **e** `BAROTRAUMA_CONTENT_DIR` definidos (sem elas, o teste aparece como `IGNORADO`).
-5. Adicione um cenário no jogo em [06-estrategia-de-testes.md](06-estrategia-de-testes.md) se a intervenção tiver um passo de execução novo ou um item com conteúdo (bateria, tanque).
+   Values must come from the medical mod's code, with a reference (source file).
+2. Add the new IDs to `NtIds` (never a loose string in the pack).
+3. In the pack (`src/NtcsBotAi.Profiles.Neurotrauma/Packs/<Domain>Pack.cs`), create the `ConditionDef`/`InterventionDef`:
+   - `Blocker` with a **readable reason**;
+   - `Evidence` with the execution signal **and** the failure signal, when one exists;
+   - `FailureHarm` consistent with §11;
+   - `NeedsModProcessing = true` if the benefit depends on the NT's physiology loop (drugs with delivery over time);
+   - `UsesProfileHandler = true` if execution depends on the mod's (C#) handler; `false` if the effect is XML-only;
+   - `RequiredContent` (item → required contents) for items that need contents (tank, antiseptic);
+   - `Etr` if it is a resuscitation intervention ([03 §5](03-clinical-model.md#5-resuscitation)).
+4. **Tests** (`tests/NtcsBotAi.Tests/Profiles/Neurotrauma/<Domain>Tests.cs`):
+   - a positive selection test (the classic case chooses the intervention);
+   - one test per blocker ("never do");
+   - a risk test, if `FailureHarm > 0`;
+   - make sure `CatalogTests.InstalledNt_ContainsAllIds` passes with `NTCS_CONTENT_DIR` **and** `BAROTRAUMA_CONTENT_DIR` set (without them, the test shows up as `SKIPPED`).
+5. Add an in-game scenario in [06-testing-strategy.md](06-testing-strategy.md) if the intervention has a new execution step or an item with contents (battery, tank).
 
-**Armadilhas:**
-- leitura ausente vale 0: condição de valor "baixo" exige presença;
-- `ApplyTreatment` exige um `Limb` real, e algumas intervenções exigem o torso;
-- doses com entrega no tempo precisam de `DeliverySeconds` correto, senão dão dose dupla.
+**Pitfalls:**
+- a missing reading counts as 0: a "low" value condition requires presence;
+- `ApplyTreatment` requires a real `Limb`, and some interventions require the torso;
+- doses delivered over time need a correct `DeliverySeconds`, otherwise they cause a double dose.
 
-## R2 — Criar um novo pacote de protocolos
+## R2 — Create a new protocol pack
 
-**Quando:** um domínio novo (ex.: `surgery` no futuro).
+**When:** a new domain (e.g. `surgery` in the future).
 
-1. Escreva um ADR se o pacote exigir comportamento novo do núcleo (ex.: procedimentos com etapas encadeadas).
-2. Crie `Packs/<Domínio>Pack.cs`, implementando `IProtocolPack` (`Id` único, condições e intervenções).
-3. Registre o pacote em `NeurotraumaProfile.Packs`. A ordem da lista não importa: a seleção é por faixa, pontuação e desempate.
-4. Se o domínio precisar de passos novos (ex.: incisão → retração → reparo), siga também a receita R5.
-5. **Testes:**
-   - suíte do pacote;
-   - `CatalogTests.AllDefaultIdsAreNonEmptyAndUnique` continua passando (IDs únicos entre pacotes).
+1. Write an ADR if the pack requires new core behavior (e.g. procedures with chained stages).
+2. Create `Packs/<Domain>Pack.cs`, implementing `IProtocolPack` (unique `Id`, conditions and interventions).
+3. Register the pack in `NeurotraumaProfile.Packs`. The order of the list does not matter: selection is by band, scoring and tie-break.
+4. If the domain needs new steps (e.g. incision → retraction → repair), also follow recipe R5.
+5. **Tests:**
+   - the pack's suite;
+   - `CatalogTests.AllDefaultIdsAreNonEmptyAndUnique` keeps passing (unique IDs across packs).
 
-## R3 — Atualizar para uma nova versão do Neurotrauma
+## R3 — Update to a new Neurotrauma version
 
-**Quando:** o NT CS lança uma versão que renomeia IDs ou muda regras de itens.
+**When:** NT CS releases a version that renames IDs or changes item rules.
 
-1. Rode o jogo com a versão nova: `ntcsbotai status` lista o `ValidationReport` (entradas desativadas por ID ausente) e o aviso de versão.
-2. Rode `CatalogTests.InstalledNt_ContainsAllIds` com `NTCS_CONTENT_DIR` apontando para a pasta de conteúdo da nova versão e `BAROTRAUMA_CONTENT_DIR` para a pasta `Content` do jogo.
-3. Para cada ID mudado, atualize `NtIds`. Para cada regra mudada (requisito de skill, efeito, falha), atualize o pacote **e** o [03-modelo-clinico.md](03-modelo-clinico.md), com referência ao código novo.
-4. Confira se as premissas do perfil continuam valendo:
-   - `ApplyTreatment` ainda tem o prefix do NT;
-   - estado clínico em afflictions;
-   - `NTHuman.NTHumans` e `NTConfig` com a mesma forma.
+1. Run the game with the new version: `ntcsbotai status` lists the `ValidationReport` (entries disabled by missing ID) and the version warning.
+2. Run `CatalogTests.InstalledNt_ContainsAllIds` with `NTCS_CONTENT_DIR` pointing to the new version's content folder and `BAROTRAUMA_CONTENT_DIR` to the game's `Content` folder.
+3. For each changed ID, update `NtIds`. For each changed rule (skill requirement, effect, failure), update the pack **and** [03-clinical-model.md](03-clinical-model.md), with a reference to the new code.
+4. Check that the profile's assumptions still hold:
+   - `ApplyTreatment` still has the NT's prefix;
+   - clinical state in afflictions;
+   - `NTHuman.NTHumans` and `NTConfig` with the same shape.
 
-   Se a sonda cair para heurística, ajuste o `NtProbe` (forma dos tipos) e documente.
-5. Atualize `NeurotraumaProfile.SupportedVersions` e o `CHANGELOG.md`.
+   If the probe falls back to the heuristic, adjust the `NtProbe` (shape of the types) and document it.
+5. Update `NeurotraumaProfile.SupportedVersions` and `CHANGELOG.md`.
 
-## R4 — Criar um novo perfil médico
+## R4 — Create a new medical profile
 
-**Quando:** suportar outro mod médico, o jogo base sem mod, ou o overhaul próprio do autor (ver [`IDEIA-overhaul-medico.md`](../../IDEIA-overhaul-medico.md)).
+**When:** supporting another medical mod, the base game without a mod, or the author's own medical overhaul.
 
-1. **ADR** descrevendo o mod-alvo e as premissas: onde fica o estado clínico, como os itens aplicam efeitos, como detectar prontidão.
-2. **Projeto puro:** `src/NtcsBotAi.Profiles.<Mod>/`, referenciando só o Core, com:
+1. **ADR** describing the target mod and the assumptions: where the clinical state lives, how items apply effects, how to detect readiness.
+2. **Pure project:** `src/NtcsBotAi.Profiles.<Mod>/`, referencing only the Core, with:
    - `<Mod>Ids`;
-   - `<Mod>Profile : IMedicalProfile` (nome do pacote, IDs do Workshop, versões suportadas, `Packs`, mapeamento de tipo sanguíneo, tags de contaminação);
-   - `Packs/*` (com as funções `Etr`, se o mod tiver ressuscitação).
-3. **Integração de runtime**, em `src/NtcsBotAi.Plugin/Integration/<Mod>/`:
-   - `<Mod>Probe : IMedicalRuntimeProbe`: só leitura, protegida, com modo heurístico e a heurística de prontidão do mod;
-   - `<Mod>ItemInspector : IItemInspector`: prontidão, cargas e conteúdo dos itens do mod.
-4. **Composição:** em `NtcsBotAiPlugin`, escolha o perfil pelo pacote de conteúdo ativo. Se dois perfis estiverem ativos ao mesmo tempo, degrade com aviso (não há mistura de perfis).
-5. **Empacotamento:**
-   - hoje a `Dependency` do NT CS é obrigatória (sem ele, o pacote nem carrega). Um segundo perfil exige rever isso num ADR, com a escolha do perfil feita na raiz de composição, **nunca** por `<Conditional>` no `MainAssemblyInfo`, que impede o descarregamento ([ADR-0010](adr/0010-pacote-so-servidor.md));
-   - inclua o projeto do perfil nos csproj Client/Server.
-6. **Testes:** `ArchitectureTests.Profiles_ReferenceOnlyCoreAndBcl` passa a cobrir o projeto novo; suíte dos pacotes do perfil.
+   - `<Mod>Profile : IMedicalProfile` (package name, Workshop IDs, supported versions, `Packs`, blood type mapping, contamination tags);
+   - `Packs/*` (with the `Etr` functions, if the mod has resuscitation).
+3. **Runtime integration**, in `src/NtcsBotAi.Plugin/Integration/<Mod>/`:
+   - `<Mod>Probe : IMedicalRuntimeProbe`: read-only, guarded, with a heuristic mode and the mod's readiness heuristic;
+   - `<Mod>ItemInspector : IItemInspector`: readiness, charges and contents of the mod's items.
+4. **Composition:** in `NtcsBotAiPlugin`, choose the profile by the active content package. If two profiles are active at the same time, degrade with a warning (profiles are not mixed).
+5. **Packaging:**
+   - today the NT CS `Dependency` is mandatory (without it, the package does not even load). A second profile requires revisiting this in an ADR, with the profile chosen in the composition root, **never** by `<Conditional>` in `MainAssemblyInfo`, which prevents unloading ([ADR-0010](adr/0010-server-only-package.md));
+   - include the profile project in the Client/Server csproj files.
+6. **Tests:** `ArchitectureTests.Profiles_ReferenceOnlyCoreAndBcl` now covers the new project; suite for the profile's packs.
 
-## R5 — Criar um novo passo de execução
+## R5 — Create a new execution step
 
-**Quando:** uma ação física nova (ex.: deitar o paciente na maca; etapas cirúrgicas).
+**When:** a new physical action (e.g. laying the patient on a stretcher; surgical stages).
 
-1. Acrescente o valor em `SessionStep` e crie `src/NtcsBotAi.Plugin/AI/Steps/<Nome>Step.cs`, implementando `IStepHandler` ([02 §6.6](02-arquitetura.md#66-passos-de-execução)):
-   - `Enter` **idempotente**: recriar filhos a partir da sessão é seguro;
-   - `Tick` devolve `StepResult`; nenhuma exceção para resultados esperados;
-   - `Exit` **idempotente**: solta seleção, cancela filhos próprios.
-2. Use **só** `ctx.RunChild`/`ctx.CancelChildren` para subobjetivos. Nunca chame APIs protegidas do `AIObjective`.
-3. Guarde todo estado na `TreatmentSession` (campos novos documentados). O handler não guarda estado.
-4. Reporte **marcos únicos** (`Ownership.ReportProgress`) e escreva no trace cada decisão.
-5. Respeite a autoridade: verifique `ctx.IsCurrent` antes de mexer em sessão, posse ou reservas.
-6. Registre o handler no `StepRegistry` e documente as transições em [02 §5.4](02-arquitetura.md#54-um-atendimento).
-7. **Testes:** cenário no jogo cobrindo entrada, reconstrução (reseleção no meio), cancelamento e paciente morto durante o passo.
+1. Add the value to `SessionStep` and create `src/NtcsBotAi.Plugin/AI/Steps/<Name>Step.cs`, implementing `IStepHandler` ([02 §6.6](02-architecture.md#66-execution-steps)):
+   - `Enter` **idempotent**: recreating children from the session is safe;
+   - `Tick` returns a `StepResult`; no exceptions for expected results;
+   - `Exit` **idempotent**: releases the selection, cancels its own children.
+2. Use **only** `ctx.RunChild`/`ctx.CancelChildren` for subobjectives. Never call protected `AIObjective` APIs.
+3. Keep all state in the `TreatmentSession` (new fields documented). The handler keeps no state.
+4. Report **unique marks** (`Ownership.ReportProgress`) and write every decision to the trace.
+5. Respect authority: check `ctx.IsCurrent` before touching session, ownership or reservations.
+6. Register the handler in the `StepRegistry` and document the transitions in [02 §5.4](02-architecture.md#54-a-treatment-session).
+7. **Tests:** in-game scenario covering entry, rebuild (reselection midway), cancellation and the patient dying during the step.
 
-## R6 — Adicionar um comando de diagnóstico
-1. Adicione o subcomando na tabela de `Diagnostics/Commands.cs`, com nome, ajuda e handler protegido por `Guard`.
-2. A saída é só leitura (exceto subcomandos `debug`, que só existem com a configuração de depuração ligada).
-3. Documente o comando no `README.md`.
+## R6 — Add a diagnostic command
+1. Add the subcommand to the table in `Diagnostics/Commands.cs`, with name, help and a handler protected by `Guard`.
+2. The output is read-only (except `debug` subcommands, which only exist with the debug setting on).
+3. Document the command in `README.md`.
 
-## R7 — Adicionar uma configuração
-1. Crie um `BooleanSetting` (ou outro tipo oficial) em `Settings/Settings.cs` com identificador `ntcsbotai.<nome>`, padrão seguro e rótulo.
-2. Leve o valor para `NtcsBotAiOptions` (Core). Componentes do Core recebem `NtcsBotAiOptions` por parâmetro e nunca leem configuração diretamente.
-3. Teste no Core cobrindo os dois valores. Documente no `README.md`.
+## R7 — Add a setting
+1. Create a `BooleanSetting` (or another official type) in `Settings/Settings.cs` with identifier `ntcsbotai.<name>`, a safe default and a label.
+2. Carry the value into `NtcsBotAiOptions` (Core). Core components receive `NtcsBotAiOptions` as a parameter and never read settings directly.
+3. A Core test covering both values. Document it in `README.md`.
 
-## R8 — Adicionar uma fala
-1. Adicione a chave e os textos (português e inglês) na tabela de `Diagnostics/Speech.cs`.
-2. Chame `Speech.SayOnce(falante, chave, texto, cooldown)`. Toda fala tem cooldown, e falas por paciente usam a chave com o ID do paciente.
-3. Respeite a configuração `ntcsbotai.speech`.
+## R8 — Add a line of speech
+1. Add the key and the texts (Portuguese and English) to the table in `Diagnostics/Speech.cs`.
+2. Call `Speech.SayOnce(speaker, key, text, cooldown)`. Every line has a cooldown, and per-patient lines use the key with the patient's ID.
+3. Respect the `ntcsbotai.speech` setting.
 
-## R9 — Alterar uma constante de arbitragem ou de contrato
-Exemplos: prioridades, prazos de posse, TTLs, limite de risco, margem de histerese.
+## R9 — Change an arbitration or contract constant
+Examples: priorities, ownership deadlines, TTLs, risk limit, hysteresis margin.
 
-1. **Proibido** "ajustar no código e ver no que dá". Abra um ADR curto (ou atualize o existente), com motivo, valor antigo, valor novo e efeito esperado.
-2. Atualize o documento normativo ([02](02-arquitetura.md) ou [03](03-modelo-clinico.md)) e os testes que fixam o valor.
-3. Registre no `CHANGELOG.md`.
+1. **Forbidden** to "tweak the code and see what happens". Open a short ADR (or update the existing one), with the reason, old value, new value and expected effect.
+2. Update the normative document ([02](02-architecture.md) or [03](03-clinical-model.md)) and the tests that pin the value.
+3. Record it in `CHANGELOG.md`.

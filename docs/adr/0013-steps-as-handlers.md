@@ -1,16 +1,16 @@
-# ADR-0013 — Passos de execução como handlers plugáveis
-- **Status:** Aceita (2026-12-05)
-- **Contexto:**
-  - O atendimento tem passos (aproximar, assegurar, obter, posicionar, aplicar, verificar, RCP, liberar), e a cirurgia futura trará outros.
-  - Concentrar tudo no `TreatPatientObjective` criaria uma classe grande e fechada para extensão.
-  - Os passos precisam criar subobjetivos, mas as APIs para isso são protegidas.
-- **Decisão:**
-  - Cada passo é um `IStepHandler` (`Enter` idempotente, `Tick` → `StepResult`, `Exit` idempotente), sem estado próprio (o estado fica na `TreatmentSession`), registrado no `StepRegistry`.
-  - O `TreatPatientObjective` cuida da autoridade, do cancelamento e dos filhos, e expõe aos passos apenas `RunChild(chave, fábrica)` e `CancelChildren()` via `StepContext`.
-- **Alternativas consideradas:**
-  - Uma classe parcial por passo: modular no arquivo, mas sem contrato nem ponto de extensão.
-  - Behavior tree genérica: desnecessária.
-- **Consequências:**
-  - (+) Passos novos (cirurgia, maca, encontro com o paciente) entram sem alterar o objetivo; cada passo tem contrato testável.
-  - (−) Uma pequena camada de indireção, aceita.
-- **Referências:** [02 §6.6](../02-arquitetura.md#66-passos-de-execução); [04 R5](../04-guia-de-extensao.md).
+# ADR-0013 — Execution steps as pluggable handlers
+- **Status:** Accepted (2026-12-05)
+- **Context:**
+  - Treatment has steps (approach, secure, acquire, position, apply, verify, CPR, release), and future surgery will bring others.
+  - Concentrating everything in `TreatPatientObjective` would create a large class, closed to extension.
+  - The steps need to create sub-objectives, but the APIs for that are protected.
+- **Decision:**
+  - Each step is an `IStepHandler` (idempotent `Enter`, `Tick` → `StepResult`, idempotent `Exit`), with no state of its own (the state lives in the `TreatmentSession`), registered in the `StepRegistry`.
+  - `TreatPatientObjective` handles authority, cancellation and children, and exposes to the steps only `RunChild(key, factory)` and `CancelChildren()` through `StepContext`.
+- **Alternatives considered:**
+  - One partial class per step: modular in the file, but with no contract and no extension point.
+  - A generic behavior tree: unnecessary.
+- **Consequences:**
+  - (+) New steps (surgery, stretcher, meeting the patient) are added without changing the objective; each step has a testable contract.
+  - (−) A small layer of indirection, accepted.
+- **References:** [02 §6.6](../02-architecture.md#66-execution-steps); [04 R5](../04-extension-guide.md).

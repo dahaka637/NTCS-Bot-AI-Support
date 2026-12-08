@@ -5,23 +5,23 @@ using System.Reflection;
 namespace NtcsBotAi;
 
 /// <summary>
-/// Ferramentas do kit cirúrgico do NT (bisturi, pinça, afastadores, broca, serra) acionadas como o servidor do NT aciona um
-/// botão da interface de saúde (pesquisa/04 §1; <c>NT.HUIButtonTreatment</c>): <c>Initialization.NTItemsLoader.Get(id)</c> com
-/// <c>ItemUpdateFunctionInfos(null, NTHuman(cirurgião), NTHuman(paciente), membro)</c>, depois das mesmas checagens dele.
-/// Tudo por reflexão sobre tipos públicos, sem patch; qualquer falha desliga a cirurgia com o motivo e nunca lança.
+/// NT surgical kit tools (scalpel, forceps, retractors, drill, saw) triggered the way the NT server triggers a
+/// health interface button (<c>NT.HUIButtonTreatment</c>): <c>Initialization.NTItemsLoader.Get(id)</c> with
+/// <c>ItemUpdateFunctionInfos(null, NTHuman(surgeon), NTHuman(patient), limb)</c>, after the same checks it makes.
+/// All by reflection over public types, without patching; any failure turns surgery off with the reason and never throws.
 /// </summary>
 internal sealed class NtSurgeryPort
 {
-    /// <summary>Alcance e intervalo mínimo entre ações que o servidor do NT exige de um botão.</summary>
+    /// <summary>Reach and minimum interval between actions that the NT server requires of a button.</summary>
     private const float Reach = 200;
     private const double MinIntervalSeconds = 0.4;
 
     private const string KitId = "surgerykit";
 
-    /// <summary>Recusa pelo intervalo mínimo: tentar no próximo quadro, não é falha.</summary>
-    internal const string TooSoon = "cedo demais";
+    /// <summary>Refusal due to the minimum interval: try again next frame, not a failure.</summary>
+    internal const string TooSoon = "too soon";
 
-    /// <summary>Ferramenta que prova o registro das rotinas: sem ela o NT ainda não terminou de carregar.</summary>
+    /// <summary>Tool that proves the routines are registered: without it NT has not finished loading yet.</summary>
     private const string ProbeTool = "advscalpel";
 
     private const BindingFlags PublicStatic = BindingFlags.Public | BindingFlags.Static;
@@ -41,9 +41,9 @@ internal sealed class NtSurgeryPort
 
     internal bool Available => infos is not null;
 
-    internal string Status { get; private set; } = "ainda não procurou o Neurotrauma";
+    internal string Status { get; private set; } = "has not looked for Neurotrauma yet";
 
-    /// <summary>Procura de novo: o C# do NT sobe depois deste plugin e pode ser recarregado num assembly novo.</summary>
+    /// <summary>Looks again: NT's C# loads after this plugin and may be reloaded into a new assembly.</summary>
     internal void Discover()
     {
         loader = null;
@@ -58,7 +58,7 @@ internal sealed class NtSurgeryPort
                     nt = assembly;
             if (nt is null)
             {
-                Status = "o C# do Neurotrauma ainda não carregou";
+                Status = "Neurotrauma C# has not loaded yet";
                 return;
             }
 
@@ -66,21 +66,21 @@ internal sealed class NtSurgeryPort
             var foundLoader = nt.GetType("Neurotrauma.Initialization")!.GetField("NTItemsLoader", PublicStatic)?.GetValue(null);
             var foundGet = foundLoader?.GetType().GetMethod("Get", [typeof(string)]);
             var foundHumanOf = human.GetMethod("getNTHumanFromCharacter", PublicStatic, [typeof(Character)]);
-            // Construtor com Item e Limb do jogo: prova que o NT usa os mesmos tipos que nós.
+            // Constructor with the game's Item and Limb: proves NT uses the same types we do.
             var foundInfos = nt.GetType("Neurotrauma.NTItems+ItemUpdateFunctionInfos")?.GetConstructor([typeof(Item), human, human, typeof(Limb)]);
             if (foundLoader is null || foundGet is null || foundHumanOf is null || foundInfos is null)
             {
-                Status = "rotina dos botões do NT com forma inesperada";
+                Status = "NT button routine has an unexpected shape";
                 return;
             }
             if (foundGet.Invoke(foundLoader, [ProbeTool]) is not Delegate)
             {
-                Status = "rotinas de cirurgia do NT ainda não registradas";
+                Status = "NT surgery routines not registered yet";
                 return;
             }
 
             (loader, get, humanOf, infos) = (foundLoader, foundGet, foundHumanOf, foundInfos);
-            Status = "pela rotina dos botões do NT";
+            Status = "through the NT button routine";
         }
         catch (Exception ex)
         {
@@ -93,20 +93,20 @@ internal sealed class NtSurgeryPort
     {
         if (Available) return;
         Discover();
-        if (Available) Log.Info("cirurgia", $"disponível {Status}");
+        if (Available) Log.Info("surgery", $"available {Status}");
     }
 
-    /// <summary>Uma ação da ferramenta <paramref name="toolId"/> no local; <c>false</c> com o motivo se o NT a recusaria.</summary>
+    /// <summary>One action of tool <paramref name="toolId"/> on the site; <c>false</c> with the reason if NT would refuse it.</summary>
     internal bool UseKitTool(Character surgeon, Character patient, BodySite site, string toolId, out string? refusal)
     {
         var now = Timing.TotalTime;
         var limb = LimbMap.FindLimb(patient, site);
-        refusal = !Available ? $"cirurgia indisponível ({Status})"
-            : surgeon.IsDead || surgeon.IsIncapacitated ? "cirurgião incapaz"
-            : patient.Removed || patient.IsDead ? "paciente ausente"
-            : limb is null ? "membro ausente"
-            : surgeon.Inventory?.FindItemByIdentifier(KitId.ToIdentifier(), recursive: true) is null ? "sem kit cirúrgico"
-            : patient != surgeon && !surgeon.CanInteractWith(patient, Reach) ? "fora de alcance"
+        refusal = !Available ? $"surgery unavailable ({Status})"
+            : surgeon.IsDead || surgeon.IsIncapacitated ? "surgeon incapacitated"
+            : patient.Removed || patient.IsDead ? "patient absent"
+            : limb is null ? "limb absent"
+            : surgeon.Inventory?.FindItemByIdentifier(KitId.ToIdentifier(), recursive: true) is null ? "no surgical kit"
+            : patient != surgeon && !surgeon.CanInteractWith(patient, Reach) ? "out of reach"
             : lastUse.TryGetValue(surgeon.ID, out var last) && now < last + MinIntervalSeconds ? TooSoon
             : null;
         if (refusal is not null) return false;
@@ -114,14 +114,14 @@ internal sealed class NtSurgeryPort
         {
             if (get!.Invoke(loader, [toolId]) is not Delegate tool)
             {
-                refusal = $"ferramenta {toolId} sem rotina no NT";
+                refusal = $"tool {toolId} has no routine in NT";
                 return false;
             }
             var user = humanOf!.Invoke(null, [surgeon]);
             var target = humanOf.Invoke(null, [patient]);
             if (user is null || target is null)
             {
-                refusal = "personagem fora do registro do NT";
+                refusal = "character not in the NT registry";
                 return false;
             }
             lastUse[surgeon.ID] = now;
@@ -130,12 +130,12 @@ internal sealed class NtSurgeryPort
         }
         catch (Exception ex)
         {
-            // Falha dentro do NT ou forma mudada: desliga a cirurgia em vez de repetir o erro a cada etapa.
+            // Failure inside NT or a changed shape: turn surgery off instead of repeating the error at every step.
             var cause = ex is TargetInvocationException { InnerException: { } inner } ? inner : ex;
-            Status = $"falhou ao usar {toolId}: {cause.GetType().Name}: {cause.Message}";
+            Status = $"failed to use {toolId}: {cause.GetType().Name}: {cause.Message}";
             infos = null;
-            refusal = $"cirurgia indisponível ({Status})";
-            Log.Warn("cirurgia", Status);
+            refusal = $"surgery unavailable ({Status})";
+            Log.Warn("surgery", Status);
             return false;
         }
     }

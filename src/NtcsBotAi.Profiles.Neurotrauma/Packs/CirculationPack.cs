@@ -3,33 +3,33 @@ using NtcsBotAi.Core;
 namespace NtcsBotAi.Profiles.Neurotrauma;
 
 /// <summary>
-/// Circulação: parada cardíaca, fibrilação, taquicardia, perda de sangue e pressão baixa (03 §5, §7–9).
-/// A ressuscitação escolhe pelo tempo esperado até o retorno da circulação (ETR).
+/// Circulation: cardiac arrest, fibrillation, tachycardia, blood loss and low pressure (03 §5, §7–9).
+/// Resuscitation chooses by the expected time until circulation returns (ETR).
 /// </summary>
 public sealed class CirculationPack : IProtocolPack
 {
     private const string ArrestId = NtIds.ArrestCondition;
     private const string FibrillationId = "fibrillation";
 
-    /// <summary>Tempos fixos do 03 §5: aplicar 1 s; o choque do AED faz efeito em 3,2 s, o do desfibrilador em 2 s; cooldown de 5 s.</summary>
+    /// <summary>Fixed times from 03 §5: apply 1 s; the AED shock takes effect in 3.2 s, the defibrillator's in 2 s; 5 s cooldown.</summary>
     private const float ApplyAndShock = 1 + 3.2f;
     private const float DefibShock = 1 + 2f;
     private const float ShockSpacing = 5;
 
-    /// <summary>A adrenalina converte a parada em fibrilação 20; o RCP a termina em 20 ÷ f; com RCP bloqueado, 120 s (último recurso).</summary>
+    /// <summary>Adrenaline converts the arrest into fibrillation 20; CPR ends it in 20 ÷ f; with CPR blocked, 120 s (last resort).</summary>
     private const float FibrillationAfterAdrenaline = 20;
     private const float LastResortSeconds = 120;
 
     private const double PostArrestWindowSeconds = 60;
 
-    /// <summary>Acima disto, a dose anterior de adrenalina ainda age.</summary>
+    /// <summary>Above this, the previous adrenaline dose is still acting.</summary>
     private const float AdrenalineActing = 30;
 
     public string Id => "circulation";
 
     public IReadOnlyList<ConditionDef> Conditions { get; } =
     [
-        // Foco: na parada o NT zera o oxigênio disponível e a pressão-alvo; ventilar, transfundir ou dar soro só agem com a circulação de volta.
+        // Focus: in arrest NT zeroes the available oxygen and the target pressure; ventilating, transfusing or giving saline only work once circulation is back.
         new(ArrestId, Tier.C, [BodySite.Body], [NtIds.CardiacArrest], (ctx, _) => ctx.Patient.Body(NtIds.CardiacArrest) > 0.1f ? 1 : 0) { Focus = true },
         new(FibrillationId, Tier.C, [BodySite.Body], [NtIds.Fibrillation], (ctx, _) => ctx.Patient.Body(NtIds.Fibrillation) is var f && f >= 1
             ? ctx.LastArrestAt is { } at && ctx.Patient.Time - at <= PostArrestWindowSeconds ? 0.9f : Math.Clamp(f / 40, 0.3f, 0.8f)
@@ -43,10 +43,10 @@ public sealed class CirculationPack : IProtocolPack
             >= 15 => 0.3f,
             _ => 0,
         }),
-        // Leitura ausente vale 0: a pressão só conta se a leitura existir.
+        // A missing reading is 0: the pressure only counts if the reading exists.
         new("low_pressure", Tier.C, [BodySite.Body], [NtIds.BloodPressure, NtIds.BloodLoss], (ctx, _) =>
-            // Também com perda de sangue alta: a transfusão (blood_loss, faixa mais alta) vem antes; sem sangue compatível, o soro
-            // segura a pressão (no NT, pressão < 70 alimenta a hipoxemia).
+            // Also with high blood loss: the transfusion (blood_loss, higher band) comes first; with no compatible blood, saline
+            // holds the pressure (in NT, pressure < 70 feeds hypoxemia).
             ctx.Patient.SitesWith(NtIds.BloodPressure).Any() && ctx.Patient.Body(NtIds.BloodPressure) < 70 ? 0.5f : 0),
     ];
 
@@ -57,7 +57,7 @@ public sealed class CirculationPack : IProtocolPack
             Id = "adrenaline", Treats = [ArrestId], ItemIds = [NtIds.Adrenaline],
             Formula = SkillFormula.None, RequiredSkill = 0, Benefit = 1, FailureHarm = 0, ApplySeconds = 1, RedoseSeconds = 60,
             RequiredAfflictionIds = [NtIds.AfAdrenaline], UsesProfileHandler = true,
-            Blocker = ctx => ctx.Patient.Body(NtIds.AfAdrenaline) > AdrenalineActing ? "adrenalina ainda agindo" : null,
+            Blocker = ctx => ctx.Patient.Body(NtIds.AfAdrenaline) > AdrenalineActing ? "adrenaline still acting" : null,
             Etr = AdrenalineEtr,
             Evidence = e => e.After.Body(NtIds.AfAdrenaline) > e.Before.Body(NtIds.AfAdrenaline) ? ExecutionSignal.Triggered : ExecutionSignal.None,
         },
@@ -65,7 +65,7 @@ public sealed class CirculationPack : IProtocolPack
         {
             Id = "aed", Treats = [ArrestId, FibrillationId, "increased_heart_rate"], ItemIds = [NtIds.Aed], ReusableItem = true,
             Formula = SkillFormula.None, RequiredSkill = 0, Benefit = 1, FailureHarm = 0, ApplySeconds = 1,
-            // Bateria gasta: troca por uma do submarino antes do choque.
+            // Spent battery: swap for one from the submarine before the shock.
             RequiredContent = new Dictionary<string, string[]> { [NtIds.Aed] = NtIds.Batteries },
             RequiredAfflictionIds = [], UsesProfileHandler = true,
             Etr = AedEtr,
@@ -82,7 +82,7 @@ public sealed class CirculationPack : IProtocolPack
         },
         new()
         {
-            // Mecânica do jogo, sem item; a evidência vem do hook de sucesso do RCP no plugin.
+            // Game mechanic, no item; the evidence comes from the plugin's CPR success hook.
             Id = "cpr", Treats = [ArrestId, FibrillationId], ItemIds = [],
             Formula = SkillFormula.None, RequiredSkill = 0, Benefit = 1, FailureHarm = 0, ApplySeconds = 0,
             RequiredAfflictionIds = [NtIds.CardiacArrest, NtIds.Fibrillation],
@@ -96,12 +96,12 @@ public sealed class CirculationPack : IProtocolPack
             Formula = SkillFormula.None, RequiredSkill = 0, Benefit = 0.7f, FailureHarm = 0, ApplySeconds = 2, RedoseSeconds = 3,
             RequiredAfflictionIds = [NtIds.BloodLoss], UsesProfileHandler = true,
             Blocker = ctx => ctx.Item?.DonorGroup is not { } donor ? null
-                : ctx.Patient.BloodGroup is { } recipient ? (Blood.CanReceive(recipient, donor) ? null : "sangue incompatível")
-                : donor == BloodGroup.ONeg ? null : "tipo do paciente desconhecido: só O−",
+                : ctx.Patient.BloodGroup is { } recipient ? (Blood.CanReceive(recipient, donor) ? null : "incompatible blood")
+                : donor == BloodGroup.ONeg ? null : "patient type unknown: O− only",
             Evidence = e => e.ItemConsumed || e.Before.Body(NtIds.BloodLoss) - e.After.Body(NtIds.BloodLoss) >= 15 ? ExecutionSignal.Triggered : ExecutionSignal.None,
         },
-        Fluid("saline", NtIds.AntiBloodLoss1, requiredSkill: 10, NtIds.Acidosis, NtIds.AfSaline, "acidose alta"),
-        Fluid("ringer", NtIds.RingersSolution, requiredSkill: 20, NtIds.Alkalosis, NtIds.AfRingers, "alcalose alta"),
+        Fluid("saline", NtIds.AntiBloodLoss1, requiredSkill: 10, NtIds.Acidosis, NtIds.AfSaline, "high acidosis"),
+        Fluid("ringer", NtIds.RingersSolution, requiredSkill: 20, NtIds.Alkalosis, NtIds.AfRingers, "high alkalosis"),
     ];
 
     private static InterventionDef Fluid(string id, string item, float requiredSkill, string imbalance, string marker, string blocked) => new()
@@ -118,16 +118,16 @@ public sealed class CirculationPack : IProtocolPack
 
     private static bool IsArrest(EtrContext ctx) => ctx.Finding.ConditionId == ArrestId;
 
-    /// <summary>Chance de um choque do AED reverter a parada: clamp(skill/200; 0,2; 0,4).</summary>
+    /// <summary>Chance of an AED shock reversing the arrest: clamp(skill/200; 0.2; 0.4).</summary>
     private static float AedArrestChance(MedicProfile medic) => Math.Clamp(medic.MedicalSkill / 200, 0.2f, 0.4f);
 
     private static float? AedEtr(EtrContext ctx)
     {
         var t = ctx.Item?.SecondsToHand ?? 0;
         if (ctx.Item?.Charges == 0) return null;
-        if (!IsArrest(ctx)) return t + ApplyAndShock; // na fibrilação o choque é determinístico
+        if (!IsArrest(ctx)) return t + ApplyAndShock; // in fibrillation the shock is deterministic
         var p = AedArrestChance(ctx.Medic);
-        // Na parada, com poucas cargas e uma adrenalina que dê para usar agora, o caminho adrenalina → AED é melhor.
+        // In arrest, with few charges and an adrenaline that can be used now, the adrenaline → AED path is better.
         if (ctx.Item?.Charges is { } charges && 1 - MathF.Pow(1 - p, charges) < 0.5f && AdrenalineUsable(ctx)) return null;
         return t + ApplyAndShock + (1 / p - 1) * ShockSpacing;
     }
@@ -150,16 +150,16 @@ public sealed class CirculationPack : IProtocolPack
     }
 
     /// <summary>
-    /// Motivo para não fazer RCP, ou <c>null</c>. Na parada, nunca a consciência: o NT a tira em segundos, e largar o paciente nesse
-    /// intervalo deixava o médico parado ao lado. Fora dela, só o paciente acordado além da tolerância (a consciência oscila na
-    /// fibrilação, e o RCP do jogo só age em quem está incapacitado).
+    /// Reason not to do CPR, or <c>null</c>. In arrest, never consciousness: NT removes it within seconds, and dropping the patient in that
+    /// interval left the medic standing idle beside them. Outside arrest, only a conscious patient beyond the tolerance (consciousness flickers in
+    /// fibrillation, and the game's CPR only works on someone who is incapacitated).
     /// </summary>
     private static string? CprBlocked(PatientSnapshot patient, MedicProfile medic) =>
-        medic.SimplePhysics ? "socorrista em simple physics (sem animação de RCP)"
-        : patient.Body(NtIds.CardiacArrest) <= 0.1f && patient.Vitals.Conscious && !patient.Vitals.RecentlyIncapacitated ? "paciente consciente"
+        medic.SimplePhysics ? "rescuer in simple physics (no CPR animation)"
+        : patient.Body(NtIds.CardiacArrest) <= 0.1f && patient.Vitals.Conscious && !patient.Vitals.RecentlyIncapacitated ? "patient conscious"
         : null;
 
-    /// <summary>Adrenalina entre os itens, sem outra dose ainda agindo e fora da janela de nova dose.</summary>
+    /// <summary>Adrenaline among the items, with no other dose still acting and outside the redose window.</summary>
     private static bool AdrenalineUsable(EtrContext ctx) =>
         ctx.AllItems.Any(i => i.ItemId == NtIds.Adrenaline) && ctx.Patient.Body(NtIds.AfAdrenaline) <= AdrenalineActing
         && ctx.LockedOut?.Invoke("adrenaline") != true;
@@ -173,8 +173,8 @@ public sealed class CirculationPack : IProtocolPack
     }
 
     /// <summary>
-    /// Fração do tempo com o buff de RCP ativo: 1 − (1 − P_bomba)⁴, com P_bomba = clamp((0,007 × skill)²; 0,05; 0,5)
-    /// (uma bomba por segundo; o buff dura 4 s).
+    /// Fraction of the time with the CPR buff active: 1 − (1 − P_pump)⁴, with P_pump = clamp((0.007 × skill)²; 0.05; 0.5)
+    /// (one pump per second; the buff lasts 4 s).
     /// </summary>
     private static float CprEffectiveness(MedicProfile medic)
     {

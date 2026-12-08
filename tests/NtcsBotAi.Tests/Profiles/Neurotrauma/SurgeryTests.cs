@@ -6,7 +6,7 @@ public static class SurgeryTests
 {
     private const BodySite Head = BodySite.Head, Torso = BodySite.Torso, Leg = BodySite.RightLeg;
 
-    private static ProcedureDef Proc(string id) => Fx.Nt.FindProcedure(id) ?? throw new InvalidOperationException($"procedimento ausente: {id}");
+    private static ProcedureDef Proc(string id) => Fx.Nt.FindProcedure(id) ?? throw new InvalidOperationException($"procedure missing: {id}");
 
     private static void Expect(string procedure, Snap patient, BodySite site, PlanKind kind, string? step)
     {
@@ -15,7 +15,7 @@ public static class SurgeryTests
         Check.Equal(step, plan.Step?.Id);
     }
 
-    // Abre o local com as etapas dadas já maduras (100).
+    // Opens the site with the given steps already mature (100).
     private static Snap Open(Snap s, BodySite site, params string[] stages)
     {
         foreach (var stage in stages) s.With(stage, site, 100);
@@ -36,7 +36,7 @@ public static class SurgeryTests
         Expect("repair_artery", Open(Cut(), Leg, "surgeryincision", "clampedbleeding"), Leg, PlanKind.Step, "retract");
         Expect("repair_artery", Open(Cut(), Leg, "surgeryincision", "clampedbleeding").With("retractedskin", Leg, 50), Leg, PlanKind.Maturing, "suture");
         Expect("repair_artery", Open(Cut(), Leg, Retracted), Leg, PlanKind.Step, "suture");
-        // Reparado e ainda aberto: fecha; fechado e sem corte: concluído.
+        // Repaired and still open: closes; closed and with no cut: done.
         Expect("repair_artery", Open(Snap.Patient(), Leg, Retracted), Leg, PlanKind.Step, "suture");
         Expect("repair_artery", Snap.Patient(), Leg, PlanKind.Done, null);
     }
@@ -83,7 +83,7 @@ public static class SurgeryTests
         Expect("osteosynthesis", Open(Skull(), Head, Retracted), Head, PlanKind.Step, "drill");
         Expect("osteosynthesis", Open(Skull(), Head, Retracted).With("drilledbones", Head, 50), Head, PlanKind.Maturing, "implant");
         Expect("osteosynthesis", Open(Skull(), Head, [.. Retracted, "drilledbones"]), Head, PlanKind.Step, "implant");
-        // Os implantes curaram a fratura: fecha.
+        // The implants cured the fracture: closes.
         Expect("osteosynthesis", Open(Snap.Patient(), Head, Retracted), Head, PlanKind.Step, "suture");
     }
 
@@ -119,7 +119,7 @@ public static class SurgeryTests
 
     public static void OpenIncision_OnlyWhenNothingIndicated()
     {
-        // Em andamento (fratura ainda lá): não é incisão abandonada.
+        // In progress (fracture still there): not an abandoned incision.
         Check.Null(Finding(Open(Snap.Patient().WithBody("fracturedskull", 100), Head, "surgeryincision"), "open_incision"));
         var f = Finding(Open(Snap.Patient(), Head, "surgeryincision"), "open_incision")!;
         Check.Equal(Head, f.Site);
@@ -134,7 +134,7 @@ public static class SurgeryTests
         var f = Finding(Snap.Patient().With("gangrene", Leg, 55), "necrosis")!;
         Check.Equal(Leg, f.Site);
         Check.True(Proc("amputation").Irreversible);
-        // Nunca fora de extremidade (a serra do NT corta até a cabeça).
+        // Never outside an extremity (NT's saw cuts even the head).
         Check.Null(Finding(Snap.Patient().With("gangrene", Head, 80), "necrosis"));
         Expect("amputation", Snap.Patient().With("gangrene", Head, 80), Head, PlanKind.Done, null);
     }
@@ -154,7 +154,7 @@ public static class SurgeryTests
 
     public static void OpenLimbWithUntourniquetedCut_IsClosed()
     {
-        // Aberto e o corte sem torniquete: o reparo não está indicado ali; fecha, e o torniquete vem depois.
+        // Open and the cut without a tourniquet: the repair is not indicated there; closes, and the tourniquet comes afterwards.
         var s = Open(Snap.Patient().With("arterialcut", Leg, 50), Leg, "surgeryincision");
         Check.NotNull(Finding(s, "open_incision"));
         Expect("repair_artery", s, Leg, PlanKind.Step, "suture");
@@ -176,7 +176,7 @@ public static class SurgeryTests
     public static void Escalation_OnlyWhenOnlySurgeryTreats()
     {
         Check.NotNull(Fx.Sel(Snap.Patient().WithBody("aorticrupture", 50).At(), Fx.Medic()).Escalation);
-        // A fratura de membro tem gesso: a osteossíntese é a alternativa, não um aviso.
+        // The limb fracture has a cast: osteosynthesis is the alternative, not a notice.
         Check.Null(Fx.Sel(Snap.Patient().With("fracturedextremity", Leg, 100).At(), Fx.Medic(), Fx.InHand("gypsum")).Escalation);
     }
 

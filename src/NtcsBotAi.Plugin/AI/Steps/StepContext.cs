@@ -2,7 +2,7 @@ using Barotrauma;
 
 namespace NtcsBotAi;
 
-/// <summary>O que um passo pode ver e usar. Subobjetivos só por <see cref="RunChild"/> e <see cref="CancelChildren"/>.</summary>
+/// <summary>What a step can see and use. Subobjectives only through <see cref="RunChild"/> and <see cref="CancelChildren"/>.</summary>
 internal sealed class StepContext(TreatPatientObjective objective, Character medic, Character patient, TreatmentSession session,
     RoundCoordinator round, AIObjectiveManager manager, float priorityModifier)
 {

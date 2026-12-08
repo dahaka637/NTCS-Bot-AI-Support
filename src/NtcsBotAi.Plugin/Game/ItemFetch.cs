@@ -5,14 +5,14 @@ namespace NtcsBotAi;
 internal enum FetchResult { Walking, Taken, Reserved, Unreachable, Unsafe }
 
 /// <summary>
-/// Busca um item do mundo para o médico: reserva, caminha até ele e, imediatamente antes de pegar, confere de novo que é seguro
-/// (FR-04: o GetItem do jogo pegaria sem essa checagem). Usada pela escolha de tratamento e pelo preparo da cirurgia.
+/// Fetches a world item for the medic: reserves it, walks to it and, immediately before taking it, checks again that it is safe
+/// (FR-04: the game's GetItem would take it without this check). Used by treatment choice and by surgery preparation.
 /// </summary>
 internal static class ItemFetch
 {
     private const float ItemReach = 50;
 
-    /// <param name="shelf">De onde o item saiu (para levar junto outros do mesmo armário).</param>
+    /// <param name="shelf">Where the item came from (to bring along others from the same cabinet).</param>
     internal static FetchResult Fetch(StepContext ctx, Item item, out Inventory? shelf)
     {
         shelf = null;
@@ -20,11 +20,11 @@ internal static class ItemFetch
         if (!round.Reservations.TryReserve(item.ID, key, ctx.Now) || !ItemFinder.IsSafeToTake(ctx.Medic, item, round, key, ctx.Now, requireReach: false))
             return FetchResult.Reserved;
         round.Ownership.ReportProgress(key, $"acquire:{item.ID}", ctx.Now);
-        // Ao alcance (o corpo ao lado do paciente, o armário à frente), pega sem esperar a caminhada terminar: o "ir até" do jogo não
-        // termina diante de um corpo (exige interagir com o personagem) nem de um item guardado (a posição dele fica onde foi pego).
+        // Within reach (the corpse beside the patient, the cabinet in front), takes it without waiting for the walk to finish: the game's "go to" does not
+        // finish in front of a corpse (it requires interacting with the character) nor of a stored item (its position stays where it was picked up).
         if (!ItemFinder.CanReach(ctx.Medic, item))
         {
-            // Guardado no inventário de alguém (o corpo de quem morreu), o alvo é o portador.
+            // Stored in someone's inventory (the body of someone who died), the target is the holder.
             ISpatialEntity target = ItemFinder.Holder(item) is { } holder ? holder : item;
             var walk = ctx.RunChild($"goto-item:{item.ID}", () =>
                 new AIObjectiveGoTo(target, ctx.Medic, ctx.Manager, repeat: false, getDivingGearIfNeeded: true, ctx.PriorityModifier) { CloseEnough = ItemReach });
@@ -33,7 +33,7 @@ internal static class ItemFetch
         }
         ctx.CancelChildren();
 
-        // O item pode ter mudado de dono durante a caminhada: confere de novo, já ao alcance, antes de pegar.
+        // The item may have changed owner during the walk: check again, now within reach, before taking it.
         shelf = item.ParentInventory;
         if (!ItemFinder.IsSafeToTake(ctx.Medic, item, round, key, ctx.Now, requireReach: true) || !ItemFinder.TakeItem(ctx.Medic, item))
             return FetchResult.Unsafe;

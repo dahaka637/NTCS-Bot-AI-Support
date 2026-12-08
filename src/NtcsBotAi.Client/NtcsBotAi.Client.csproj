@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Build do singleplayer. -->
+  <!-- Singleplayer build. -->
   <PropertyGroup>
     <GameAssembly>Barotrauma.dll</GameAssembly>
     <DefineConstants>$(DefineConstants);CLIENT</DefineConstants>
@@ -7,7 +7,7 @@
   </PropertyGroup>
   <Import Project="../NtcsBotAi.Plugin.props" />
   <ItemGroup>
-    <!-- Barotrauma.dll usa a versão 9.0 destas DLLs (distribuídas com o jogo); sem elas, tocar num ImmutableArray do jogo dá CS1705. O servidor usa a 8.0 do framework. -->
+    <!-- Barotrauma.dll uses version 9.0 of these DLLs (shipped with the game); without them, touching a game ImmutableArray gives CS1705. The server uses the framework's 8.0. -->
     <Reference Include="$(GameDir)/System.Collections.Immutable.dll" Private="false" />
     <Reference Include="$(GameDir)/System.Reflection.Metadata.dll" Private="false" />
   </ItemGroup>

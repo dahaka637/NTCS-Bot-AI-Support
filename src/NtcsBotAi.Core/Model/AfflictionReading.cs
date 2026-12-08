@@ -1,4 +1,4 @@
 namespace NtcsBotAi.Core;
 
-/// <summary>Força de uma affliction num local do corpo, como o jogo a reporta (0 a 100 na maioria das afflictions).</summary>
+/// <summary>Strength of an affliction at a body site, as the game reports it (0 to 100 for most afflictions).</summary>
 public readonly record struct AfflictionReading(string Id, BodySite Site, float Strength);

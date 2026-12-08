@@ -1,37 +1,37 @@
-# Registros de decisão de arquitetura (ADR)
+# Architecture Decision Records (ADR)
 
-Cada ADR registra **uma** decisão: contexto, decisão, alternativas e consequências. ADRs aceitos não são reescritos. Uma decisão nova que substitui outra ganha um ADR novo, e o antigo passa a "Substituído por ADR-XXXX". O raciocínio completo do debate que originou estas decisões está em [../historico/2026-12-05-design-v2.1-e-debate.md](../historico/2026-12-05-design-v2.1-e-debate.md) (§13).
+Each ADR records **one** decision: context, decision, alternatives and consequences. Accepted ADRs are not rewritten. A new decision that replaces another gets a new ADR, and the old one becomes "Superseded by ADR-XXXX".
 
-| ADR | Decisão | Status |
+| ADR | Decision | Status |
 |---|---|---|
-| [0001](0001-plugin-oficial-addon-separado.md) | Plugin oficial em C#, addon separado do Neurotrauma, sem LuaCs/Harmony | Aceita |
-| [0002](0002-entrada-pela-factory-rescue.md) | Entrada pela factory da ordem `rescue`, com subclasse de `AIObjectiveRescueAll` | Aceita |
-| [0003](0003-fatos-compartilhados-execucao-local.md) | Fatos compartilhados num coordenador; execução com autoridade local | Aceita |
-| [0004](0004-nucleo-puro-e-modulos.md) | Núcleo puro e módulos com fronteiras verificadas; uma DLL por lado | Aceita |
-| [0005](0005-protocolos-tipados-por-perfil.md) | Protocolos em C# tipado, organizados em pacotes por perfil médico | Aceita |
-| [0006](0006-contrato-de-ciclo-de-vida.md) | Posse por atribuição, gerações, mandatos com marcos, teto e penalidade no despacho; descarregamento mínimo | Aceita |
-| [0007](0007-tentativas-tres-eixos.md) | Tentativas com três eixos e evidência por marcador | Aceita |
-| [0008](0008-faixas-de-ameaca-e-etr.md) | Seleção por faixas de ameaça + pontuação; ressuscitação por ETR | Aceita |
-| [0009](0009-prioridade-unica-e-seguranca.md) | Política única de prioridade; instância canônica; veto de segurança | Aceita |
-| [0010](0010-pacote-so-servidor.md) | Pacote só-servidor no multiplayer; build Client só para singleplayer | Aceita |
-| [0011](0011-sonda-do-nt-e-modo-restrito.md) | Sonda só-leitura do NT por reflexão; modos heurístico/restrito; vivacidade | Aceita |
-| [0012](0012-runner-de-testes-proprio.md) | Runner de testes próprio, sem pacotes | Aceita |
-| [0013](0013-passos-como-handlers.md) | Passos de execução como handlers plugáveis | Aceita |
-| [0014](0014-medico-substituto.md) | Médico substituto quando a equipe fica sem médico | Aceita |
-| [0015](0015-medico-primeiro.md) | Médico primeiro; dono que trabalha não troca; uma viagem leva vários itens | Aceita |
-| [0016](0016-triagem-por-chance-de-sobrevivencia.md) | Triagem por chance de sobrevivência (expectante) | Aceita |
-| [0017](0017-assegurar-desacordado.md) | Assegurar o paciente desacordado: local seco, física completa e equipamento | Aceita |
-| [0018](0018-cirurgia-pelos-bots.md) | Cirurgia pelos bots | Aceita |
-| [0019](0019-itens-de-corpos.md) | Itens do corpo de um morto | Aceita |
-| [0020](0020-ressuscitacao-continua-e-emergencia.md) | Ressuscitação contínua e nenhum paciente esquecido | Aceita |
+| [0001](0001-official-plugin-separate-addon.md) | Official C# plugin, separate from Neurotrauma, without LuaCs/Harmony | Accepted |
+| [0002](0002-entry-through-rescue-factory.md) | Entry through the `rescue` order factory, with a subclass of `AIObjectiveRescueAll` | Accepted |
+| [0003](0003-shared-facts-local-execution.md) | Shared facts in a coordinator; execution with local authority | Accepted |
+| [0004](0004-pure-core-and-modules.md) | Pure core and modules with verified boundaries; one DLL per side | Accepted |
+| [0005](0005-typed-protocols-per-profile.md) | Protocols in typed C#, organized in packs per medical profile | Accepted |
+| [0006](0006-lifecycle-contract.md) | Ownership by assignment, generations, mandates with milestones, ceiling and dispatch penalty; minimal unload | Accepted |
+| [0007](0007-attempts-on-three-axes.md) | Attempts on three axes and evidence by marker | Accepted |
+| [0008](0008-threat-bands-and-etr.md) | Selection by threat bands + scoring; resuscitation by ETR | Accepted |
+| [0009](0009-single-priority-and-safety.md) | Single priority policy; canonical instance; safety veto | Accepted |
+| [0010](0010-server-only-package.md) | Server-only package in multiplayer; Client build only for singleplayer | Accepted |
+| [0011](0011-nt-probe-and-restricted-mode.md) | Read-only NT probe by reflection; heuristic/restricted modes; liveness | Accepted |
+| [0012](0012-own-test-runner.md) | Own test runner, no packages | Accepted |
+| [0013](0013-steps-as-handlers.md) | Execution steps as pluggable handlers | Accepted |
+| [0014](0014-acting-medic.md) | Acting medic when the team has no medic | Accepted |
+| [0015](0015-medic-first.md) | Medic first; a working owner does not swap; one trip carries several items | Accepted |
+| [0016](0016-triage-by-survival-chance.md) | Triage by survival chance (expectant) | Accepted |
+| [0017](0017-secure-the-incapacitated.md) | Securing the incapacitated patient: dry place, full physics and equipment | Accepted |
+| [0018](0018-surgery-by-bots.md) | Surgery by bots | Accepted |
+| [0019](0019-items-from-corpses.md) | Items from a dead character's body | Accepted |
+| [0020](0020-continuous-resuscitation-and-emergency.md) | Continuous resuscitation and no forgotten patient | Accepted |
 
-## Modelo
+## Template
 ```
-# ADR-XXXX — Título
-- **Status:** Proposta | Aceita (data) | Substituída por ADR-YYYY
-- **Contexto:** o problema e as forças em jogo.
-- **Decisão:** o que foi decidido, de forma verificável.
-- **Alternativas consideradas:** e por que perderam.
-- **Consequências:** ganhos (+) e custos (−).
-- **Referências:** documentos, pesquisa, rodada do debate.
+# ADR-XXXX — Title
+- **Status:** Proposed | Accepted (date) | Superseded by ADR-YYYY
+- **Context:** the problem and the forces at play.
+- **Decision:** what was decided, in a verifiable form.
+- **Alternatives considered:** and why they lost.
+- **Consequences:** gains (+) and costs (−).
+- **References:** documents and links.
 ```

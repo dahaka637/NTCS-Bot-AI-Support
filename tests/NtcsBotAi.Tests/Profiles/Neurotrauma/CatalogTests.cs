@@ -32,11 +32,11 @@ public static class CatalogTests
         Check.True(ids.All(s => !string.IsNullOrWhiteSpace(s)));
     }
 
-    // Só roda com NTCS_CONTENT_DIR e BAROTRAUMA_CONTENT_DIR definidos (conteúdo do NT CS e do jogo base); sem eles, aparece como IGNORADO.
+    // Only runs with NTCS_CONTENT_DIR and BAROTRAUMA_CONTENT_DIR set (NT CS and base-game content); without them, it shows up as SKIPPED.
     public static void InstalledNt_ContainsAllIds()
     {
         var dirs = new[] { "NTCS_CONTENT_DIR", "BAROTRAUMA_CONTENT_DIR" }.Select(Environment.GetEnvironmentVariable).ToArray();
-        if (dirs.Any(d => d is null)) Check.Skip("defina NTCS_CONTENT_DIR e BAROTRAUMA_CONTENT_DIR");
+        if (dirs.Any(d => d is null)) Check.Skip("set NTCS_CONTENT_DIR and BAROTRAUMA_CONTENT_DIR");
         var ids = dirs.SelectMany(d => Directory.EnumerateFiles(d!, "*.xml", SearchOption.AllDirectories))
             .SelectMany(f => Regex.Matches(File.ReadAllText(f), "identifier=\"([^\"]+)\"", RegexOptions.IgnoreCase).Select(m => m.Groups[1].Value.ToLowerInvariant()))
             .ToHashSet();
@@ -44,6 +44,6 @@ public static class CatalogTests
             .Concat(Fx.Nt.Interventions.SelectMany(i => i.RequiredAfflictionIds.Concat(i.ItemIds).Concat(i.RequiredContent.Values.SelectMany(v => v))))
             .Concat(Fx.Nt.Procedures.SelectMany(p => p.RequiredAfflictionIds.Concat(p.Steps.SelectMany(s => s.Tools))))
             .Concat(Fx.Nt.SurgicalStageIds);
-        foreach (var id in needed) Check.True(ids.Contains(id), $"ID ausente no conteúdo instalado: {id}");
+        foreach (var id in needed) Check.True(ids.Contains(id), $"ID missing from the installed content: {id}");
     }
 }

@@ -1,51 +1,51 @@
 namespace NtcsBotAi.Core;
 
 /// <summary>
-/// Um paciente que precisa de atendimento, como o despacho o vê. <c>OwnerApplying</c>: o dono está assegurando, aplicando ou
-/// conferindo. <c>OwnerWorking</c>: o dono já passou da aproximação (busca o item, se posiciona, aplica). <c>Expectant</c> e
-/// <c>SecondsToDeath</c> vêm do prognóstico (03 §2.6). <c>HandsOff</c>: intocável para os outros bots (ordem Aguardar,
-/// cuidado de jogador). <c>OwnerOperating</c>: o dono está com o paciente aberto em cirurgia.
+/// A patient who needs care, as dispatch sees it. <c>OwnerApplying</c>: the owner is securing, applying or
+/// checking. <c>OwnerWorking</c>: the owner is past the approach (fetching the item, positioning, applying). <c>Expectant</c> and
+/// <c>SecondsToDeath</c> come from the prognosis (03 §2.6). <c>HandsOff</c>: untouchable for the other bots (Wait order,
+/// player care). <c>OwnerOperating</c>: the owner has the patient open in surgery.
 /// </summary>
 public sealed record PatientSlot(int PatientId, float MaxThreat, TriageCategory Category, float X, float Y, int? Owner, bool OwnerApplying,
     bool OwnerWorking = false, bool Expectant = false, float SecondsToDeath = float.PositiveInfinity, bool HandsOff = false, bool OwnerOperating = false,
     int Team = 0);
 
-/// <summary>Um bot que pode atender, como o despacho o vê.</summary>
+/// <summary>A bot that can provide care, as dispatch sees it.</summary>
 public sealed record HelperSlot(int MedicId, float X, float Y, float MedicalSkill, Mandate Mandate, bool Available, int Team = 0);
 
 /// <summary>
-/// Despacho guloso (02 §6.5): pacientes por ameaça decrescente; cada um recebe o ajudante elegível de menor custo,
-/// com permanência do dono atual e autocuidado como último recurso.
+/// Greedy dispatch (02 §6.5): patients by descending threat; each gets the eligible helper with the lowest cost,
+/// with the current owner staying on and self-care as a last resort.
 /// </summary>
 public static class Dispatcher
 {
-    /// <summary>Distância vertical custa 3× (escadas).</summary>
+    /// <summary>Vertical distance costs 3× (stairs).</summary>
     public const float VerticalPenalty = 3f;
 
-    /// <summary>Outro ajudante só toma o paciente do dono se custar menos que esta fração do custo do dono.</summary>
+    /// <summary>Another helper only takes the patient from the owner if it costs less than this fraction of the owner's cost.</summary>
     public const float StealFactor = 0.5f;
 
-    /// <summary>Custo extra de o paciente tratar a si mesmo.</summary>
+    /// <summary>Extra cost of the patient treating themselves.</summary>
     public const float SelfPenaltyUnits = 1000f;
 
-    /// <summary>Custo por ponto de skill médica abaixo de 50.</summary>
+    /// <summary>Cost per medical skill point below 50.</summary>
     public const float SkillPenaltyPerPoint = 20f;
 
     private const float SkillPenaltyThreshold = 50f;
 
-    /// <summary>Custo extra de uma dupla cuja posse expirou há pouco (penalidade, não exclusão).</summary>
+    /// <summary>Extra cost of a pair whose ownership expired recently (a penalty, not an exclusion).</summary>
     public const float ExpiredPenaltyUnits = 5000f;
 
 
-    /// <summary>Paciente → médico. <paramref name="penalty"/>(médico, paciente) soma custo (ex.: dupla expirada).</summary>
+    /// <summary>Patient → medic. <paramref name="penalty"/>(medic, patient) adds cost (e.g. expired pair).</summary>
     public static IReadOnlyDictionary<int, int> Assign(IReadOnlyList<PatientSlot> patients, IReadOnlyList<HelperSlot> helpers,
         Func<int, int, bool> excluded, Func<int, int, float>? penalty = null)
     {
         var assignments = new Dictionary<int, int>();
         var busyWithOthers = new HashSet<int>();
-        // Quem tem ameaça imediata à própria vida cuida de si antes de socorrer outro (e não conta como médico livre).
+        // Anyone with an immediate threat to their own life looks after themselves before rescuing another (and does not count as a free medic).
         var inOwnDanger = patients.Where(p => p.Category == TriageCategory.Immediate).Select(p => p.PatientId).ToHashSet();
-        // Só a mesma equipe: o objetivo do bot só enumera os da equipe dele, e uma atribuição cruzada nunca vira atendimento.
+        // Same team only: the bot's objective only enumerates its own team, and a cross-team assignment never becomes care.
         bool Usable(HelperSlot h, PatientSlot patient) => h.Available && h.Team == patient.Team && !excluded(h.MedicId, patient.PatientId)
             && (h.MedicId == patient.PatientId || !patient.HandsOff && !busyWithOthers.Contains(h.MedicId) && !inOwnDanger.Contains(h.MedicId));
         void Take(PatientSlot patient, int helperId)
@@ -54,10 +54,10 @@ public static class Dispatcher
             if (helperId != patient.PatientId) busyWithOthers.Add(helperId);
         }
 
-        // Primeiro, o dono no meio da aplicação fica até conferir a evidência, mesmo que o mandato não cubra mais o paciente
-        // (ex.: depois do torniquete o paciente cai para Minor) e mesmo que outro paciente seja mais grave: interromper um
-        // curativo pela metade perderia o curativo e a evidência.
-        // O dono operando também fica: o paciente aberto não muda de mão por distância ou mandato (desenho §7.3).
+        // First, an owner in the middle of applying stays until the evidence is checked, even if the mandate no longer covers the patient
+        // (e.g. after the tourniquet the patient drops to Minor) and even if another patient is more severe: interrupting a
+        // dressing halfway would lose both the dressing and the evidence.
+        // An operating owner also stays: the open patient does not change hands because of distance or mandate (design §7.3).
         foreach (var patient in patients.Where(p => p.OwnerApplying || p.OwnerOperating))
             if (helpers.FirstOrDefault(h => h.MedicId == patient.Owner) is { } applying && Usable(applying, patient))
                 Take(patient, applying.MedicId);
@@ -74,9 +74,9 @@ public static class Dispatcher
             if (eligible.Count == 0) continue;
 
             var chosen = eligible[0];
-            // O dono fica se já estiver trabalhando no paciente (buscar item, aplicar) ou se o outro não custar menos da metade:
-            // trocar pela distância de quem saiu para buscar um item fazia o paciente passar de mão em mão. Médico dono nunca cede
-            // para não-médico.
+            // The owner stays if already working on the patient (fetching an item, applying) or if the other does not cost less than half:
+            // switching by the distance of someone who left to fetch an item made the patient pass from hand to hand. A medic owner never
+            // yields to a non-medic.
             if (patient.Owner is { } owner && eligible.FirstOrDefault(e => e.Helper.MedicId == owner) is { Helper: not null } current
                 && (patient.OwnerWorking || chosen.Cost >= StealFactor * current.Cost
                     || current.Helper.Mandate == Mandate.Full && chosen.Helper.Mandate != Mandate.Full))
@@ -88,8 +88,8 @@ public static class Dispatcher
     }
 
     /// <summary>
-    /// Ordem de atendimento (02 §6.5): imediato recuperável, urgente, imediato expectante (morre antes de dar tempo de
-    /// reverter), tardio, menor. O expectante não é abandonado: vem depois de quem tem mais chance com o atendimento agora.
+    /// Care order (02 §6.5): recoverable immediate, urgent, expectant immediate (dies before there is time to
+    /// reverse it), delayed, minor. The expectant patient is not abandoned: they come after those with a better chance given care now.
     /// </summary>
     private static int TriageRank(PatientSlot p) => p.Category switch
     {
@@ -105,7 +105,7 @@ public static class Dispatcher
         + (helper.MedicId == patient.PatientId ? SelfPenaltyUnits : 0)
         + (penalty?.Invoke(helper.MedicId, patient.PatientId) ?? 0);
 
-    /// <summary>Não-médico em outro paciente: só ameaça à vida, e só quando nenhum médico (ou substituto) está livre para ele.</summary>
+    /// <summary>Non-medic on another patient: only life threats, and only when no medic (or acting medic) is free for them.</summary>
     private static bool Allowed(HelperSlot helper, PatientSlot patient, bool medicFree) => helper.Mandate switch
     {
         Mandate.Full => true,

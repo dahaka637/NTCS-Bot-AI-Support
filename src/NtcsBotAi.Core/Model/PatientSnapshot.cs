@@ -1,8 +1,8 @@
 namespace NtcsBotAi.Core;
 
 /// <summary>
-/// Leitura imutável de um paciente num instante. Leitura ausente vale 0.
-/// Leituras repetidas do mesmo par (affliction, local) ficam com a maior.
+/// Immutable reading of a patient at one instant. A missing reading is 0.
+/// Repeated readings of the same (affliction, site) pair keep the largest.
 /// </summary>
 public sealed class PatientSnapshot(int patientId, double time, Vitals vitals, IEnumerable<AfflictionReading> readings, BloodGroup? bloodGroup = null)
 {
@@ -10,23 +10,23 @@ public sealed class PatientSnapshot(int patientId, double time, Vitals vitals, I
 
     public int PatientId { get; } = patientId;
 
-    /// <summary>Instante da leitura, em segundos de jogo.</summary>
+    /// <summary>Instant of the reading, in game seconds.</summary>
     public double Time { get; } = time;
 
     public Vitals Vitals { get; } = vitals;
 
-    /// <summary>Preenchido por quem monta o snapshot, pelo mapeamento do perfil; <c>null</c> = desconhecido.</summary>
+    /// <summary>Filled in by whoever builds the snapshot, through the profile's mapping; <c>null</c> = unknown.</summary>
     public BloodGroup? BloodGroup { get; } = bloodGroup;
 
     public float Get(string id, BodySite site) => strengths.GetValueOrDefault((id, site));
 
-    /// <summary>Todas as leituras (uma por affliction e local), para diagnóstico.</summary>
+    /// <summary>All readings (one per affliction and site), for diagnostics.</summary>
     public IEnumerable<AfflictionReading> Readings => strengths.Select(kv => new AfflictionReading(kv.Key.Id, kv.Key.Site, kv.Value));
 
-    /// <summary>Força no corpo inteiro (<see cref="BodySite.Body"/>).</summary>
+    /// <summary>Strength on the whole body (<see cref="BodySite.Body"/>).</summary>
     public float Body(string id) => Get(id, BodySite.Body);
 
-    /// <summary>Maior força da affliction em qualquer local; 0 se ausente.</summary>
+    /// <summary>Largest strength of the affliction at any site; 0 if absent.</summary>
     public float Max(string id)
     {
         var max = 0f;
@@ -35,7 +35,7 @@ public sealed class PatientSnapshot(int patientId, double time, Vitals vitals, I
         return max;
     }
 
-    /// <summary>Locais onde a affliction tem pelo menos <paramref name="min"/>, na ordem de <see cref="BodySite"/>.</summary>
+    /// <summary>Sites where the affliction has at least <paramref name="min"/>, in <see cref="BodySite"/> order.</summary>
     public IEnumerable<BodySite> SitesWith(string id, float min = 0.01f) =>
         Enum.GetValues<BodySite>().Where(site => Get(id, site) >= min);
 

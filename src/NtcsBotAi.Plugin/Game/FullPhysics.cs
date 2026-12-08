@@ -3,9 +3,9 @@ using Barotrauma;
 namespace NtcsBotAi;
 
 /// <summary>
-/// Física completa para quem arrasta ou faz RCP longe dos jogadores. O jogo liga a física simplificada pela distância ao
-/// jogador mais próximo (sem ragdoll: não arrasta nem anima a RCP), com limites nos parâmetros do próprio personagem.
-/// Enquanto o atendimento precisa, os limites desse socorrista vão ao infinito; depois voltam ao valor dele.
+/// Full physics for whoever drags or performs CPR far from players. The game turns on simplified physics based on the distance to
+/// the nearest player (no ragdoll: it neither drags nor animates CPR), with limits in the character's own parameters.
+/// While the treatment needs it, that rescuer's limits go to infinity; afterwards they return to the original value.
 /// </summary>
 internal static class FullPhysics
 {
@@ -26,7 +26,7 @@ internal static class FullPhysics
         character.Params.SimplePhysicsDistanceOutdoors = original.Outdoors;
     }
 
-    /// <summary>Rodada nova ou descarregamento: devolve os limites (os IDs se repetem entre rodadas).</summary>
+    /// <summary>New round or unload: gives the limits back (IDs repeat between rounds).</summary>
     internal static void ReleaseAll()
     {
         foreach (var (character, indoors, outdoors) in Held.Values)

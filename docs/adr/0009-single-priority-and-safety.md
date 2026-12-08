@@ -1,18 +1,18 @@
-# ADR-0009 — Política única de prioridade; instância canônica; veto de segurança
-- **Status:** Aceita (2026-12-05)
-- **Contexto (fatos do jogo):**
-  - Ordens têm prioridade entre 60 e 70 e só vencem se forem estritamente maiores (o empate favorece o autônomo).
-  - O `FindSafety` fica em 80 fora do sub mesmo sem proteção, porque só reconhece `AIObjectiveRescue`.
-  - O teto de 90 do autocuidado some ao sobrescrever `GetPriority`.
-- **Decisão:**
-  - Uma única `PriorityPolicy` com valores fixos: 90 autocuidado com ameaça à vida; 85 ameaça à vida, médico ou ordem; 75 não-médico dentro do sub; 65 urgente; 45 operacional; 20 manutenção; 0 sem trabalho.
-  - Se o bot tem a instância de ordem (`GetOrder<MedicRescueAllObjective>()`), a autônoma cede.
-  - Paciente fora do sub exige mandato `Full` e traje com oxigênio; o socorrista desprotegido fica com 0.
-  - As checagens de segurança do jogo base são replicadas no `IsValidTarget`.
-- **Alternativas consideradas:**
-  - Herdar a prioridade do loop do jogo: teto de 59 para terceiros, empates errados.
-  - Constantes configuráveis: arbitragem imprevisível na v1.
-- **Consequências:**
-  - (+) Arbitragem previsível que respeita ordens e o perigo real (100).
-  - (−) Mudar uma constante exige ADR (receita R9).
-- **Referências:** [02 §6.4](../02-arquitetura.md#64-arbitragem-e-prioridades); debate rodadas 1–3.
+# ADR-0009 — Single priority policy; canonical instance; safety veto
+- **Status:** Accepted (2026-12-05)
+- **Context (game facts):**
+  - Orders have a priority between 60 and 70 and only win if strictly greater (a tie favors the autonomous objective).
+  - `FindSafety` sits at 80 outside the sub even without protection, because it only recognizes `AIObjectiveRescue`.
+  - The 90 ceiling for self-care disappears when `GetPriority` is overridden.
+- **Decision:**
+  - A single `PriorityPolicy` with fixed values: 90 life-threatening self-care; 85 life threat, medic or order; 75 non-medic inside the sub; 65 urgent; 45 operational; 20 maintenance; 0 no work.
+  - If the bot has the order instance (`GetOrder<MedicRescueAllObjective>()`), the autonomous one yields.
+  - A patient outside the sub requires a `Full` mandate and a suit with oxygen; the unprotected rescuer gets 0.
+  - The base game's safety checks are replicated in `IsValidTarget`.
+- **Alternatives considered:**
+  - Inheriting the priority from the game loop: a ceiling of 59 for third parties, wrong ties.
+  - Configurable constants: unpredictable arbitration in v1.
+- **Consequences:**
+  - (+) Predictable arbitration that respects orders and real danger (100).
+  - (−) Changing a constant requires an ADR (recipe R9).
+- **References:** [02 §6.4](../02-architecture.md#64-arbitration-and-priorities).

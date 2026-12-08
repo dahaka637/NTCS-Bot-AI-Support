@@ -1,7 +1,7 @@
 namespace NtcsBotAi.Core;
 
-/// <summary>O que a evidência diz de uma aplicação: nada ainda, efeito confirmado, ou falha observada.</summary>
+/// <summary>What the evidence says about an application: nothing yet, effect confirmed, or failure observed.</summary>
 public enum ExecutionSignal { None, Triggered, Failed }
 
-/// <summary>Leituras antes e depois da aplicação, no local tratado, para a evidência da intervenção.</summary>
+/// <summary>Readings before and after the application, at the treated site, for the intervention's evidence.</summary>
 public readonly record struct EvidenceInput(PatientSnapshot Before, PatientSnapshot After, BodySite Site, bool ItemConsumed, float BatteryDrop);

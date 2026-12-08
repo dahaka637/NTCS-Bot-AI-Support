@@ -1,25 +1,25 @@
-# ADR-0015 — Médico primeiro; dono que trabalha não troca; uma viagem leva vários itens
-- **Status:** Aceita (2026-12-08)
-- **Contexto (teste no jogo, reproduzido no servidor):** o jogador explodiu uma granada sozinho numa sala, longe de todos. Um engenheiro com medicina baixa atendeu no lugar do médico livre e, sem torniquete nem Ambu, passou a recolocar ossos enquanto a parada respiratória e o corte arterial seguiam sem tratamento. O jogador morreu. No servidor, com a mesma granada, o médico ficou parado a 22 m por 90 s, quatro bots tomaram o paciente um do outro e o torniquete só entrou 38 s depois da explosão. Causas no código:
-  - com o médico a mais de 15 m, qualquer não-médico podia ficar com o paciente imediato, e ganhava o mais próximo;
-  - o médico nunca assumia: roubar o paciente exige custar menos da metade do dono;
-  - o dono que saía para buscar um item ficava mais longe e perdia o paciente para quem estivesse mais perto, até o médico para um não-médico;
-  - o não-médico dono tratava qualquer achado, inclusive os leves;
-  - cada item exigia uma viagem até o armário (~9 s por bandagem);
-  - o veto copiado do jogo base recusava socorro a quem tivesse ferido o socorrista, mesmo por acidente (granada, tiro perdido), pelo resto da rodada.
-- **Decisão:**
-  - Com médico (ou substituto) livre, o não-médico não fica com paciente de outro, por mais perto que esteja; o médico vai, por mais longe que esteja. Sem médico livre, o não-médico socorre ameaça imediata, como antes (o mais próximo).
-  - O dono que já passou da aproximação (busca o item, se posiciona, aplica) não perde o paciente por distância. Só um médico livre assume de um não-médico; um médico dono nunca cede para um não-médico.
-  - Ao pegar um item num armário, o socorrista leva junto, do mesmo armário, outros itens que o paciente ainda precisa (opções viáveis de qualquer faixa; até 4), na quantidade de aplicações distintas que cada um cobre menos o que ele já carrega. Ferramenta (item que não empilha: chave, desfibrilador, Ambu) só se ele ainda não tiver uma.
-  - O não-médico socorrendo outro só escolhe achados que ameaçam a vida (ameaça ≥ 0,8; `MedicProfile.LifeSavingOnly`). Sem nenhum viável, o resultado é "nada acionável", e o despacho passa o paciente adiante.
-  - Veto de agressor: só enquanto o socorrista tiver um objetivo de combate contra o paciente, ou se o paciente ainda estiver de pé depois de ferir o socorrista.
-- **Alternativas consideradas:**
-  - Não-médico à mão como primeiro socorro com o médico longe: sem dois socorristas no mesmo paciente, o médico nunca vinha enquanto o leigo fosse dono.
-  - Dois socorristas ao mesmo tempo (o leigo estanca enquanto o médico chega): exige posse compartilhada; fica para depois.
-  - Manter o veto do jogo base: um acidente deixa o ferido sem socorro pelo resto da rodada.
-- **Consequências:**
-  - (+) O médico vai ao paciente grave mesmo longe, e fica com ele.
-  - (+) O leigo não gasta o tempo do paciente com o que não salva.
-  - (+) Menos viagens ao armário.
-  - (−) Com o médico livre e longe, um leigo ao lado do ferido espera o médico chegar.
-- **Referências:** [02 §6.4 e §6.5](../02-arquitetura.md#65-coordenação); `src/NtcsBotAi.Core/Coordination/Dispatcher.cs`; [registro de testes](../testes/registro.md).
+# ADR-0015 — Medic first; a working owner does not swap; one trip carries several items
+- **Status:** Accepted (2026-12-08)
+- **Context (in-game test, reproduced on the server):** the player blew themselves up with a grenade alone in a room, far from everyone. An engineer with low medicine treated in place of the free medic and, with no tourniquet or BVM, started resetting bones while the respiratory arrest and the arterial cut went untreated. The player died. On the server, with the same grenade, the medic stood still 22 m away for 90 s, four bots took the patient from one another and the tourniquet only went on 38 s after the explosion. Causes in the code:
+  - with the medic more than 15 m away, any non-medic could take the immediate patient, and the closest one won;
+  - the medic never took over: stealing the patient requires costing less than half of the owner's cost;
+  - an owner who left to fetch an item ended up farther away and lost the patient to whoever was closer, even the medic to a non-medic;
+  - the non-medic owner treated any finding, including minor ones;
+  - each item required a trip to the cabinet (~9 s per bandage);
+  - the veto copied from the base game refused to rescue anyone who had hurt the rescuer, even by accident (grenade, stray shot), for the rest of the round.
+- **Decision:**
+  - With a free medic (or acting medic), a non-medic does not take another's patient, however close they are; the medic goes, however far away they are. With no free medic, the non-medic rescues an immediate threat, as before (the closest one).
+  - An owner who has already passed the approach (fetching the item, positioning, applying) does not lose the patient by distance. Only a free medic takes over from a non-medic; a medic owner never yields to a non-medic.
+  - When picking up an item from a cabinet, the rescuer also takes, from the same cabinet, other items the patient still needs (viable options of any band; up to 4), in the quantity of distinct applications each covers minus what they already carry. A tool (an item that does not stack: wrench, defibrillator, BVM) only if they do not already have one.
+  - A non-medic rescuing someone else only chooses life-threatening findings (threat ≥ 0.8; `MedicProfile.LifeSavingOnly`). With none viable, the result is "nothing actionable", and dispatch passes the patient along.
+  - Aggressor veto: only while the rescuer has a combat objective against the patient, or if the patient is still standing after hurting the rescuer.
+- **Alternatives considered:**
+  - A non-medic at hand as first aid with the medic far away: without two rescuers on the same patient, the medic never came while the layperson was the owner.
+  - Two rescuers at once (the layperson stops the bleeding while the medic arrives): requires shared ownership; left for later.
+  - Keeping the base game's veto: an accident leaves the injured person without rescue for the rest of the round.
+- **Consequences:**
+  - (+) The medic goes to the seriously injured patient even from far away, and stays with them.
+  - (+) The layperson does not spend the patient's time on what does not save them.
+  - (+) Fewer trips to the cabinet.
+  - (−) With the medic free but far away, a layperson next to the injured person waits for the medic to arrive.
+- **References:** [02 §6.4 and §6.5](../02-architecture.md#65-coordination); `src/NtcsBotAi.Core/Coordination/Dispatcher.cs`.

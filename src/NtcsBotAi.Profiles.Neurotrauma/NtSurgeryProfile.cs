@@ -2,14 +2,14 @@ using NtcsBotAi.Core;
 
 namespace NtcsBotAi.Profiles.Neurotrauma;
 
-/// <summary>Fatos da cirurgia no NT CS 2.0.15 (pesquisa/04 §2 e §4).</summary>
+/// <summary>Surgery facts in NT CS 2.0.15.</summary>
 public sealed class NtSurgeryProfile : ISurgeryProfile
 {
-    /// <summary><c>HF.CanPerformSurgeryOn</c>: analgesia ≥ 1 ou inconsciência ≥ 0,1.</summary>
+    /// <summary><c>HF.CanPerformSurgeryOn</c>: analgesia ≥ 1 or unconsciousness ≥ 0.1.</summary>
     private const float AnalgesiaToOperate = 1;
     private const float UnconsciousnessToOperate = 0.1f;
 
-    /// <summary>A partir disto a anestesia dá <c>safesurgery</c> (anula o choque das etapas); abaixo, só analgesia.</summary>
+    /// <summary>From this level anesthesia gives <c>safesurgery</c> (cancels the shock of the steps); below it, analgesia only.</summary>
     private const float SafeAnesthesia = 15;
 
     public string KitItemId => NtIds.SurgeryKit;

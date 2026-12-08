@@ -1,14 +1,14 @@
 namespace NtcsBotAi.Core;
 
 /// <summary>
-/// Conta falhas numa janela deslizante e dispara quando o total passa do limite.
-/// O <see cref="Guard"/> do plugin o usa para degradar o mod (02 §9). Tempo em segundos, sempre por parâmetro.
+/// Counts failures in a sliding window and trips when the total exceeds the limit.
+/// The plugin's <see cref="Guard"/> uses it to degrade the mod (02 §9). Time in seconds, always passed as a parameter.
 /// </summary>
 public sealed class CircuitBreaker(int limit, double windowSeconds)
 {
     private readonly Queue<double> failures = new();
 
-    /// <summary>Registra uma falha no instante <paramref name="now"/>. Devolve verdadeiro se as falhas na janela passaram de <c>limit</c>.</summary>
+    /// <summary>Records a failure at instant <paramref name="now"/>. Returns true if the failures in the window exceeded <c>limit</c>.</summary>
     public bool RecordFailure(double now)
     {
         failures.Enqueue(now);

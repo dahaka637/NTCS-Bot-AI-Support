@@ -6,22 +6,22 @@ using System.Reflection;
 namespace NtcsBotAi.Smoke;
 
 /// <summary>
-/// Harness de teste, só servidor, instalado apenas durante o smoke: inicia uma rodada sem jogadores,
-/// relata bot a bot se a IA recebeu o objetivo do NtcsBotAi e roda <c>ntcsbotai status</c>.
-/// Termina com a linha <c>smoke: fim</c>.
+/// Test harness, server only, installed just during the smoke run: starts a round with no players,
+/// reports bot by bot whether the AI received the NtcsBotAi objective, and runs <c>ntcsbotai status</c>.
+/// Ends with the line <c>smoke: end</c>.
 /// </summary>
 public sealed partial class SmokePlugin : IBarotraumaPlugin
 {
-    /// <summary>Espera o servidor terminar de subir antes de iniciar a rodada.</summary>
+    /// <summary>Waits for the server to finish starting before starting the round.</summary>
     private const double LobbyWaitSeconds = 10;
 
-    /// <summary>Espera os bots nascerem e a sonda tentar de novo no início da rodada.</summary>
+    /// <summary>Waits for the bots to spawn and the probe to retry at the start of the round.</summary>
     private const double RoundWaitSeconds = 20;
 
-    /// <summary>Tempo para o médico chegar, buscar o item e aplicar no cenário A.</summary>
+    /// <summary>Time for the medic to arrive, fetch the item and apply it in scenario A.</summary>
     private const double ApproachSeconds = 40;
 
-    /// <summary>No cenário B, o paciente morre no meio da aproximação.</summary>
+    /// <summary>In scenario B, the patient dies midway through the approach.</summary>
     private const double KillAfterSeconds = 3;
 
     private static readonly Identifier Bleeding = "bleeding".ToIdentifier();
@@ -29,28 +29,28 @@ public sealed partial class SmokePlugin : IBarotraumaPlugin
 
     private enum Phase { Lobby, Starting, ScenarioA, ScenarioB, ScenarioBKilled, ScenarioC, ScenarioD, NtSilent, ScenarioE, ScenarioF, ScenarioG, SwitchedOff, Degraded, Grenade, Triage, Ballast, Surgery, Done, Arrest }
 
-    /// <summary>Tempo para escolher e aplicar a ressuscitação no cenário C.</summary>
+    /// <summary>Time to choose and apply resuscitation in scenario C.</summary>
     private const double ArrestSeconds = 30;
 
     private static readonly PropertyInfo EndRoundTimer = typeof(GameServer).GetProperty(nameof(GameServer.EndRoundTimer))!;
 
     private static readonly Identifier CardiacArrest = "cardiacarrest".ToIdentifier();
 
-    /// <summary>Tempo para o médico pegar o traje e arrastar o paciente para fora do compartimento sem oxigênio (cenário D).</summary>
+    /// <summary>Time for the medic to get the suit and drag the patient out of the oxygen-free hull (scenario D).</summary>
     private const double SecureSeconds = 75;
 
     private const double SuitCheckSeconds = 5;
 
-    /// <summary>Tempo para um não-médico achar o torniquete e aplicar (cenário E) e janela em que ninguém deve agir (cenário F).</summary>
+    /// <summary>Time for a non-medic to find the tourniquet and apply it (scenario E) and the window in which nobody should act (scenario F).</summary>
     private const double NonMedicSeconds = 45;
 
-    /// <summary>Janela para três pacientes receberem atendimento sem evidência (nt-silent) e a vivacidade disparar.</summary>
+    /// <summary>Window for three patients to be treated without evidence (nt-silent) and for liveness to trigger.</summary>
     private const double NtSilentSeconds = 75;
 
-    /// <summary>Cenário G: tempo para o médico substituto chegar e tirar o traje sem oxigênio do paciente desmaiado.</summary>
+    /// <summary>Scenario G: time for the acting medic to arrive and remove the oxygen-less suit from the incapacitated patient.</summary>
     private const double SuitSeconds = 45;
 
-    private static readonly string[] GKeywords = ["traje", "tanque", "assegurar", "seguro", "nada acionável", "veto", "passo Secure"];
+    private static readonly string[] GKeywords = ["suit", "tank", "secure", "safe", "nothing actionable", "veto", "step Secure"];
 
     private static readonly Identifier ArterialCut = "arterialcut".ToIdentifier();
 
@@ -79,7 +79,7 @@ public sealed partial class SmokePlugin : IBarotraumaPlugin
         hooks = PluginServiceProvider.GetService<ISimpleHookService>();
         onUpdate = _ => Tick();
         hooks.RegisterHook(onUpdate);
-        Say("harness carregado");
+        Say("harness loaded");
     }
 
     public void OnContentLoaded() { }
@@ -95,31 +95,31 @@ public sealed partial class SmokePlugin : IBarotraumaPlugin
         var now = Environment.TickCount64 / 1000.0;
         if (phaseAt < 0) phaseAt = now;
         var elapsed = now - phaseAt;
-        // Sem clientes, o servidor encerra a rodada por "nenhum jogador de pé" depois de ~120 s; o harness segura a rodada.
+        // With no clients, the server ends the round for "no player standing" after ~120 s; the harness holds the round.
         if (server.GameStarted) EndRoundTimer.SetValue(server, 0f);
-        // Cenário D: quando o paciente desmaia (antes disso ele sai andando), tira o oxigênio do compartimento (segurança 39, abaixo do corte 40).
-        // Água não serve: forçada a cada quadro, vaza pelas portas e alaga o submarino inteiro.
+        // Scenario D: when the patient faints (before that they walk away), removes the oxygen from the hull (safety 39, below the cutoff of 40).
+        // Water will not do: forced every frame, it leaks through the doors and floods the whole submarine.
         if (phase == Phase.ScenarioD && unsafeHull is null && patientD is { IsIncapacitated: true, CurrentHull: { } hull })
         {
             unsafeHull = hull;
-            Say($"cenário D: {patientD.Name} desmaiou; compartimento sem oxigênio: {hull.DisplayName}");
+            Say($"scenario D: {patientD.Name} fainted; oxygen-free hull: {hull.DisplayName}");
         }
         if (unsafeHull is not null) unsafeHull.Oxygen = 0;
-        // Cenário E: quando o tourniqueted aparece no braço (para comparar com a hora da aplicação no rastro).
+        // Scenario E: when tourniqueted shows up on the arm (to compare with the application time in the trace).
         if (phase == Phase.ScenarioE && tourniquetSeenAt < 0 && patientE?.AnimController.GetLimb(LimbType.LeftArm) is { } arm
             && patientE.CharacterHealth.GetAffliction("tourniqueted".ToIdentifier(), arm) is { Strength: >= 1 })
         {
             tourniquetSeenAt = now;
-            Say($"cenário E: tourniqueted apareceu ({NtcsBotAiNow():0.0} s no relógio do NtcsBotAi)");
+            Say($"scenario E: tourniqueted appeared ({NtcsBotAiNow():0.0} s on the NtcsBotAi clock)");
         }
-        // Cenário G: consciente, a IA do paciente largaria o traje sem tanque; ele só é vestido depois do desmaio.
+        // Scenario G: while conscious, the patient's AI would drop the tankless suit; it is only put on after the faint.
         if (phase == Phase.ScenarioG && !suitGiven && patientG is { IsIncapacitated: true } fainted)
         {
             suitGiven = true;
             Entity.Spawner.AddItemToSpawnQueue(ItemPrefab.Prefabs["divingsuit"], fainted.Inventory, onSpawned: suit =>
-                Say($"cenário G: {fainted.Name} desmaiou; traje sem tanque vestido: {fainted.Inventory.TryPutItem(suit, fainted, [InvSlotType.OuterClothes])}"));
+                Say($"scenario G: {fainted.Name} fainted; tankless suit put on: {fainted.Inventory.TryPutItem(suit, fainted, [InvSlotType.OuterClothes])}"));
         }
-        // Sem necessidade, os bots tiram e guardam o traje: repõe enquanto durar o cenário D.
+        // With no need, the bots take off and stow the suit: puts it back for as long as scenario D lasts.
         if (phase == Phase.ScenarioD && now >= nextSuitCheck)
         {
             nextSuitCheck = now + SuitCheckSeconds;
@@ -150,8 +150,8 @@ public sealed partial class SmokePlugin : IBarotraumaPlugin
                 break;
             case Phase.Starting when server.GameStarted && elapsed >= RoundWaitSeconds:
                 ReportInjection();
-                // Sem jogadores, todo bot fica em física simplificada (sem ragdoll: sem arrasto nem RCP). Desliga para os testes,
-                // menos no modo lastro, que confere a física completa ligada pelo próprio NtcsBotAi no socorrista.
+                // With no players, every bot stays in simplified physics (no ragdoll: no dragging or CPR). Turns it off for the tests,
+                // except in ballast mode, which checks the full physics turned on by NtcsBotAi itself on the rescuer.
                 foreach (var bot in BallastMode ? Enumerable.Empty<Character>() : Bots())
                 {
                     bot.Params.SimplePhysicsDistanceIndoors = float.MaxValue;
@@ -188,135 +188,135 @@ public sealed partial class SmokePlugin : IBarotraumaPlugin
                     break;
                 }
                 patientA = Patients().FirstOrDefault();
-                Say($"cenário A: {StartBleeding(patientA)}");
+                Say($"scenario A: {StartBleeding(patientA)}");
                 Next(Phase.ScenarioA, now);
                 break;
             case Phase.ScenarioA when elapsed >= ApproachSeconds:
-                Say($"cenário A: paciente {Describe(patientA)}");
-                ReportMedics("cenário A");
+                Say($"scenario A: patient {Describe(patientA)}");
+                ReportMedics("scenario A");
                 if (patientA is not null)
-                    foreach (var line in NtcsBotAi("PatientLines", patientA.Name)) Say($"cenário A: {line}");
+                    foreach (var line in NtcsBotAi("PatientLines", patientA.Name)) Say($"scenario A: {line}");
                 patientB = Patients().Skip(1).FirstOrDefault();
-                Say($"cenário B: {StartBleeding(patientB)}");
+                Say($"scenario B: {StartBleeding(patientB)}");
                 Next(Phase.ScenarioB, now);
                 break;
             case Phase.ScenarioB when elapsed >= KillAfterSeconds:
                 patientB?.Kill(CauseOfDeathType.Unknown, null);
-                Say($"cenário B: {patientB?.Name} morto durante a aproximação");
+                Say($"scenario B: {patientB?.Name} dead during the approach");
                 Next(Phase.ScenarioBKilled, now);
                 break;
             case Phase.ScenarioBKilled when elapsed >= 2:
-                ReportMedics("cenário B");
+                ReportMedics("scenario B");
                 patientC = Patients().Skip(2).FirstOrDefault();
-                Say($"cenário C: {StartArrest(patientC)}");
+                Say($"scenario C: {StartArrest(patientC)}");
                 Next(Phase.ScenarioC, now);
                 break;
             case Phase.ScenarioC when elapsed >= ArrestSeconds:
-                ReportMedics("cenário C");
+                ReportMedics("scenario C");
                 if (patientC is not null)
-                    foreach (var line in NtcsBotAi("PatientLines", patientC.Name)) Say($"cenário C: {line}");
-                Say($"cenário C: simple physics dos médicos: {string.Join(", ", Bots().Where(IsMedic).Select(m => $"{m.Name}={m.AnimController.SimplePhysicsEnabled}"))}");
+                    foreach (var line in NtcsBotAi("PatientLines", patientC.Name)) Say($"scenario C: {line}");
+                Say($"scenario C: medics' simple physics: {string.Join(", ", Bots().Where(IsMedic).Select(m => $"{m.Name}={m.AnimController.SimplePhysicsEnabled}"))}");
                 patientD = Patients().Skip(3).FirstOrDefault();
-                Say($"cenário D: {StartArrest(patientD)}");
+                Say($"scenario D: {StartArrest(patientD)}");
                 Next(Phase.ScenarioD, now);
                 break;
             case Phase.ScenarioD when elapsed >= SecureSeconds:
-                Say($"cenário D: paciente {Describe(patientD)}; fora do compartimento sem oxigênio: {patientD?.CurrentHull != unsafeHull}");
-                ReportMedics("cenário D");
-                Say($"cenário D: médicos de traje: {string.Join(", ", Bots().Where(IsMedic).Select(m => $"{m.Name}={HumanAIController.HasDivingSuit(m)}"))}");
+                Say($"scenario D: patient {Describe(patientD)}; out of the oxygen-free hull: {patientD?.CurrentHull != unsafeHull}");
+                ReportMedics("scenario D");
+                Say($"scenario D: medics in suits: {string.Join(", ", Bots().Where(IsMedic).Select(m => $"{m.Name}={HumanAIController.HasDivingSuit(m)}"))}");
                 foreach (var bot in Bots())
                     foreach (var line in FullTrace(bot).Where(l => patientD is not null && l.Contains(patientD.Name)).Distinct())
-                        Say($"cenário D: rastro de {bot.Name}: {line}");
+                        Say($"scenario D: trace of {bot.Name}: {line}");
                 foreach (var medic in Bots().Where(IsMedic))
-                    Say($"cenário D: roupa de {medic.Name}: {string.Join(", ", medic.Inventory.AllItems.Where(i => i.HasTag(Tags.DivingGear)).Select(i => $"{i.Name}[{string.Join("+", i.OwnInventory?.AllItems.Select(c => c.Name) ?? [])}] vestido {medic.HasEquippedItem(i)}"))}");
+                    Say($"scenario D: clothing of {medic.Name}: {string.Join(", ", medic.Inventory.AllItems.Where(i => i.HasTag(Tags.DivingGear)).Select(i => $"{i.Name}[{string.Join("+", i.OwnInventory?.AllItems.Select(c => c.Name) ?? [])}] worn {medic.HasEquippedItem(i)}"))}");
                 if (patientD is not null)
                 {
-                    foreach (var line in NtcsBotAi("PatientLines", patientD.Name)) Say($"cenário D: {line}");
-                    // O paciente pode ter ficado com um não-médico: mostra o rastro de quem cuidou dele.
+                    foreach (var line in NtcsBotAi("PatientLines", patientD.Name)) Say($"scenario D: {line}");
+                    // The patient may have ended up with a non-medic: shows the trace of whoever looked after them.
                     foreach (var bot in Bots().Where(b => !IsMedic(b)))
                         foreach (var line in NtcsBotAi("WhyLines", bot.Name).Where(l => l.Contains(patientD.Name)))
-                            Say($"cenário D: {bot.Name}: {line}");
+                            Say($"scenario D: {bot.Name}: {line}");
                 }
                 unsafeHull = null;
-                // Cenário E (CEN-12): sem médico, um não-médico com torniquete socorre o corte arterial.
+                // Scenario E (CEN-12): with no medic, a non-medic with a tourniquet treats the arterial cut.
                 foreach (var medic in Bots().Where(IsMedic).ToList()) medic.Kill(CauseOfDeathType.Unknown, null);
                 patientE = Crew().FirstOrDefault(c => c != patientD && !c.IsIncapacitated);
                 GiveTourniquets(Crew().Where(c => c != patientE));
-                Say($"cenário E: médicos mortos; {StartArterialCut(patientE)}");
+                Say($"scenario E: medics dead; {StartArterialCut(patientE)}");
                 Next(Phase.ScenarioE, now);
                 break;
             case Phase.ScenarioE when elapsed >= NonMedicSeconds:
-                ReportNonMedics("cenário E", patientE);
-                // Cenário F (CEN-12): com ajuda de não-médicos e autocuidado desligados, ninguém socorre.
+                ReportNonMedics("scenario E", patientE);
+                // Scenario F (CEN-12): with non-medic help and self-care turned off, nobody treats.
                 SetNtcsBotAiSetting("nonMedic", false);
                 SetNtcsBotAiSetting("selfCare", false);
                 patientF = Crew().FirstOrDefault(c => c != patientD && c != patientE && !c.IsIncapacitated);
-                Say($"cenário F: não-médicos e autocuidado desligados; {StartArterialCut(patientF)}");
+                Say($"scenario F: non-medics and self-care off; {StartArterialCut(patientF)}");
                 Next(Phase.ScenarioF, now);
                 break;
             case Phase.ScenarioF when elapsed >= NonMedicSeconds:
-                ReportNonMedics("cenário F", patientF);
+                ReportNonMedics("scenario F", patientF);
                 SetNtcsBotAiSetting("nonMedic", true);
                 SetNtcsBotAiSetting("selfCare", true);
-                // Cenário G: paciente desmaiado com traje sem tanque num compartimento com ar → o médico substituto tira o traje.
+                // Scenario G: incapacitated patient with a tankless suit in a hull with air → the acting medic removes the suit.
                 patientG = Crew().FirstOrDefault(c => c != patientD && c != patientE && c != patientF && !c.IsIncapacitated);
-                Say($"cenário G: {StartArrest(patientG)}");
+                Say($"scenario G: {StartArrest(patientG)}");
                 Next(Phase.ScenarioG, now);
                 break;
             case Phase.ScenarioG when elapsed >= SuitSeconds:
-                foreach (var line in NtcsBotAi("StatusLines").Where(l => l.StartsWith("médico substituto"))) Say($"cenário G: {line}");
+                foreach (var line in NtcsBotAi("StatusLines").Where(l => l.StartsWith("acting medic"))) Say($"scenario G: {line}");
                 if (patientG is not null)
                 {
-                    Say($"cenário G: {patientG.Name} vivo {!patientG.IsDead}, desmaiado {patientG.IsIncapacitated}, ainda de traje {HumanAIController.HasItem(patientG, Tags.HeavyDivingGear, out _, requireEquipped: true)}");
+                    Say($"scenario G: {patientG.Name} alive {!patientG.IsDead}, incapacitated {patientG.IsIncapacitated}, still in suit {HumanAIController.HasItem(patientG, Tags.HeavyDivingGear, out _, requireEquipped: true)}");
                     foreach (var bot in Bots())
                         foreach (var line in FullTrace(bot).Where(l => l.Contains(patientG.Name) && GKeywords.Any(k => l.Contains(k, StringComparison.OrdinalIgnoreCase))).Distinct())
-                            Say($"cenário G: rastro de {bot.Name}: {line}");
+                            Say($"scenario G: trace of {bot.Name}: {line}");
                 }
-                // ntcsbotai.enabled desligado: os atendimentos são largados e o status mostra inativo.
+                // ntcsbotai.enabled off: treatments are dropped and the status shows inactive.
                 SetNtcsBotAiSetting("enabled", false);
                 Next(Phase.SwitchedOff, now);
                 break;
             case Phase.SwitchedOff when elapsed >= 3:
                 foreach (var line in NtcsBotAi("StatusLines")) Say($"status: {line}");
                 SetNtcsBotAiSetting("enabled", true);
-                // Por último antes da degradação: "NT sem resposta" vale para o resto da rodada e tiraria o torniquete do cenário E.
-                // Vivacidade: com nt-silent o Verify ignora as evidências; 3 pacientes distintos incertos → "NT sem resposta".
-                // Corte arterial pede torniquete, que depende do handler do NT (a cola antibiótica não conta, 03 §8).
+                // Last before degradation: "NT unresponsive" holds for the rest of the round and would take the tourniquet away from scenario E.
+                // Liveness: with nt-silent, Verify ignores the evidence; 3 distinct uncertain patients → "NT unresponsive".
+                // An arterial cut calls for a tourniquet, which depends on NT's handler (antibiotic glue does not count, 03 §8).
                 SetRuntimeField("DebugNtSilent", true);
-                // Três pacientes distintos; sem tripulantes novos bastantes, completa com qualquer bot de pé do submarino.
+                // Three distinct patients; without enough fresh crew, fills up with any standing bot in the submarine.
                 silentPatients = Crew().Where(c => c != patientD && c != patientE && c != patientF && c != patientG && !c.IsIncapacitated)
                     .Concat(Bots().Where(c => c.Submarine == Submarine.MainSub && !c.IsIncapacitated)).Distinct().Take(3).ToList();
                 GiveTourniquets(Crew());
-                // Braço direito: o esquerdo pode já estar com torniquete dos cenários E e F.
+                // Right arm: the left may already have a tourniquet from scenarios E and F.
                 foreach (var patient in silentPatients) Say($"nt-silent: {StartArterialCut(patient, LimbType.RightArm)}");
                 Next(Phase.NtSilent, now);
                 break;
             case Phase.NtSilent when elapsed >= NtSilentSeconds:
-                foreach (var line in NtcsBotAi("StatusLines").Where(l => l.StartsWith("NT sem resposta") || l.StartsWith("catálogo") || l.StartsWith("depuração") || l.StartsWith("tick") || l.StartsWith("posses")))
+                foreach (var line in NtcsBotAi("StatusLines").Where(l => l.StartsWith("NT unresponsive") || l.StartsWith("catalog") || l.StartsWith("debug") || l.StartsWith("average tick") || l.StartsWith("ownership")))
                     Say($"nt-silent: {line}");
-                Say($"nt-silent: {Bots().Count()} bots vivos (médicos mortos no cenário E)");
+                Say($"nt-silent: {Bots().Count()} bots alive (medics dead in scenario E)");
                 foreach (var bot in Bots())
-                    foreach (var line in FullTrace(bot).Where(l => silentPatients.Any(p => l.Contains(p.Name)) && (l.Contains("aplicou") || l.Contains("incerto") || l.Contains("atribuído") || l.Contains("veto") || l.Contains("nada acionável") || l.Contains("autocuidado"))).Distinct())
-                        Say($"nt-silent: rastro de {bot.Name}: {line}");
+                    foreach (var line in FullTrace(bot).Where(l => silentPatients.Any(p => l.Contains(p.Name)) && (l.Contains("applied") || l.Contains("uncertain") || l.Contains("assigned") || l.Contains("veto") || l.Contains("nothing actionable") || l.Contains("self-care"))).Distinct())
+                        Say($"nt-silent: trace of {bot.Name}: {line}");
                 SetRuntimeField("DebugNtSilent", false);
                 Next(Phase.Degraded, now);
                 break;
             case Phase.Degraded when elapsed >= 8 && degradedAt < 0:
-                // Mesmo caminho do `ntcsbotai debug throw`: 25 exceções pelo Guard real (mais que o disjuntor, 20 em 60 s).
-                Say("exceções esperadas a partir daqui (teste de degradação)");
-                Say($"degradação: posses antes: {string.Join("; ", NtcsBotAi("StatusLines").Where(l => l.StartsWith("posses")))}");
+                // Same path as `ntcsbotai debug throw`: 25 exceptions through the real Guard (more than the circuit breaker, 20 in 60 s).
+                Say("expected exceptions from here on (degradation test)");
+                Say($"degradation: ownership before: {string.Join("; ", NtcsBotAi("StatusLines").Where(l => l.StartsWith("ownership")))}");
                 var guardRun = NtcsBotAiType("NtcsBotAi.Guard")?.GetMethod("Run", BindingFlags.NonPublic | BindingFlags.Static, [typeof(string), typeof(Action)]);
                 for (var i = 0; i < 25; i++)
-                    guardRun?.Invoke(null, ["debug", (Action)(() => throw new InvalidOperationException("exceção de teste (smoke)"))]);
+                    guardRun?.Invoke(null, ["debug", (Action)(() => throw new InvalidOperationException("test exception (smoke)"))]);
                 degradedAt = now;
                 break;
             case Phase.Degraded when degradedAt >= 0 && now - degradedAt >= 3:
-                foreach (var line in NtcsBotAi("StatusLines").Where(l => l.StartsWith("ativo") || l.StartsWith("posses"))) Say($"degradação: {line}");
+                foreach (var line in NtcsBotAi("StatusLines").Where(l => l.StartsWith("active") || l.StartsWith("ownership"))) Say($"degradation: {line}");
                 foreach (var bot in Bots())
-                    foreach (var line in FullTrace(bot).Where(l => l.Contains("degradado")).Distinct())
-                        Say($"degradação: rastro de {bot.Name}: {line}");
+                    foreach (var line in FullTrace(bot).Where(l => l.Contains("degraded")).Distinct())
+                        Say($"degradation: trace of {bot.Name}: {line}");
                 var holding = Bots().Where(b => b.SelectedCharacter is not null).Select(b => $"{b.Name} → {b.SelectedCharacter!.Name}").ToList();
-                Say($"degradação: bots segurando alguém: {(holding.Count == 0 ? "nenhum" : string.Join(", ", holding))}");
+                Say($"degradation: bots holding someone: {(holding.Count == 0 ? "none" : string.Join(", ", holding))}");
                 Finish();
                 break;
         }
@@ -332,26 +332,26 @@ public sealed partial class SmokePlugin : IBarotraumaPlugin
 
     private static bool IsMedic(Character c) => c.Info?.Job?.Prefab.Identifier == MedicalDoctor;
 
-    // Só pacientes no submarino de algum médico: o shuttle desacoplado é outro submarino, e o veto ali é correto.
+    // Only patients in some medic's submarine: the undocked shuttle is another submarine, and the veto there is correct.
     private static IEnumerable<Character> Patients() => Bots().Where(c => !IsMedic(c) && Bots().Any(m => IsMedic(m) && m.Submarine == c.Submarine));
 
     private static string StartBleeding(Character? patient)
     {
         var limb = patient?.AnimController.GetLimb(LimbType.LeftArm);
-        if (patient is null || limb is null) return "sem paciente";
+        if (patient is null || limb is null) return "no patient";
         patient.CharacterHealth.ApplyAffliction(limb, AfflictionPrefab.Prefabs[Bleeding].Instantiate(30f));
-        return $"bleeding 30 no braço esquerdo de {patient.Name}";
+        return $"bleeding 30 on {patient.Name}'s left arm";
     }
 
-    // Tripulação não-médica do submarino principal (exclui o shuttle).
+    // Non-medic crew of the main submarine (excludes the shuttle).
     private static IEnumerable<Character> Crew() => Bots().Where(c => !IsMedic(c) && c.Submarine == Submarine.MainSub);
 
     private static string StartArterialCut(Character? patient, LimbType limbType = LimbType.LeftArm)
     {
         var limb = patient?.AnimController.GetLimb(limbType);
-        if (patient is null || limb is null) return "sem paciente";
+        if (patient is null || limb is null) return "no patient";
         patient.CharacterHealth.ApplyAffliction(limb, AfflictionPrefab.Prefabs[ArterialCut].Instantiate(50f));
-        return $"corte arterial no {(limbType == LimbType.LeftArm ? "braço esquerdo" : "braço direito")} de {patient.Name}";
+        return $"arterial cut on {patient.Name}'s {(limbType == LimbType.LeftArm ? "left arm" : "right arm")}";
     }
 
     private static void GiveTourniquets(IEnumerable<Character> bots)
@@ -362,14 +362,14 @@ public sealed partial class SmokePlugin : IBarotraumaPlugin
 
     private void ReportNonMedics(string scenario, Character? patient)
     {
-        if (patient is null) { Say($"{scenario}: INCONCLUSIVO, sem paciente"); return; }
-        var acting = NtcsBotAi("StatusLines").FirstOrDefault(l => l.StartsWith("médico substituto")) ?? "médico substituto: nenhum";
+        if (patient is null) { Say($"{scenario}: INCONCLUSIVE, no patient"); return; }
+        var acting = NtcsBotAi("StatusLines").FirstOrDefault(l => l.StartsWith("acting medic")) ?? "acting medic: none";
         Say($"{scenario}: {acting}");
-        Say($"{scenario}: paciente {patient.Name}, vivo {!patient.IsDead}, corte arterial {patient.CharacterHealth.GetAllAfflictions(a => a.Identifier == ArterialCut).Sum(a => a.Strength):0.#}");
-        foreach (var line in NtcsBotAi("PatientLines", patient.Name).Where(l => !l.StartsWith("leituras"))) Say($"{scenario}: {line}");
+        Say($"{scenario}: patient {patient.Name}, alive {!patient.IsDead}, arterial cut {patient.CharacterHealth.GetAllAfflictions(a => a.Identifier == ArterialCut).Sum(a => a.Strength):0.#}");
+        foreach (var line in NtcsBotAi("PatientLines", patient.Name).Where(l => !l.StartsWith("readings"))) Say($"{scenario}: {line}");
         foreach (var bot in Bots())
-            foreach (var line in FullTrace(bot).Where(l => l.Contains(patient.Name) && (l.Contains("atribuído") || l.Contains("aplicou") || l.Contains("veto") || l.Contains("escolha:") || l.Contains("evidência") || l.Contains("confirmado") || l.Contains("falhou"))).Distinct())
-                Say($"{scenario}: rastro de {bot.Name}: {line}");
+            foreach (var line in FullTrace(bot).Where(l => l.Contains(patient.Name) && (l.Contains("assigned") || l.Contains("applied") || l.Contains("veto") || l.Contains("choice:") || l.Contains("evidence") || l.Contains("confirmed") || l.Contains("failed"))).Distinct())
+                Say($"{scenario}: trace of {bot.Name}: {line}");
     }
 
     private static double NtcsBotAiNow() =>
@@ -378,7 +378,7 @@ public sealed partial class SmokePlugin : IBarotraumaPlugin
     private static Type? NtcsBotAiType(string name) =>
         AppDomain.CurrentDomain.GetAssemblies().LastOrDefault(a => a.GetName().Name == "NtcsBotAi")?.GetType(name);
 
-    // O harness liga e desliga as configurações do NtcsBotAi pelas instâncias registradas (campos de NtcsBotAi.Settings).
+    // The harness turns the NtcsBotAi settings on and off through the registered instances (fields of NtcsBotAi.Settings).
     private static void SetNtcsBotAiSetting(string field, bool value)
     {
         if (NtcsBotAiType("NtcsBotAi.Settings")?.GetField(field, BindingFlags.NonPublic | BindingFlags.Static)?.GetValue(null) is BooleanSetting setting)
@@ -388,31 +388,31 @@ public sealed partial class SmokePlugin : IBarotraumaPlugin
     private static void SetRuntimeField(string field, bool value) =>
         NtcsBotAiType("NtcsBotAi.Runtime")?.GetField(field, BindingFlags.NonPublic | BindingFlags.Static)?.SetValue(null, value);
 
-    private static string Describe(Character? patient) => patient is null ? "nenhum"
-        : $"{patient.Name}, vivo {!patient.IsDead}, bleeding {patient.CharacterHealth.GetAllAfflictions(a => a.Identifier == Bleeding).Sum(a => a.Strength):0.#}, compartimento {patient.CurrentHull?.DisplayName ?? "fora do sub"}";
+    private static string Describe(Character? patient) => patient is null ? "none"
+        : $"{patient.Name}, alive {!patient.IsDead}, bleeding {patient.CharacterHealth.GetAllAfflictions(a => a.Identifier == Bleeding).Sum(a => a.Strength):0.#}, hull {patient.CurrentHull?.DisplayName ?? "outside the sub"}";
 
     private static string StartArrest(Character? patient)
     {
         var torso = patient?.AnimController.GetLimb(LimbType.Torso);
-        if (patient is null || torso is null) return "sem paciente";
+        if (patient is null || torso is null) return "no patient";
         patient.CharacterHealth.ApplyAffliction(torso, AfflictionPrefab.Prefabs[CardiacArrest].Instantiate(100f));
-        return $"parada cardíaca em {patient.Name}";
+        return $"cardiac arrest on {patient.Name}";
     }
 
-    // CEN-09: o médico só entra em compartimento perigoso com traje (veto do jogo base). Sem necessidade, os bots tiram o traje:
-    // veste de novo o que está no inventário e só cria um traje novo (com tanque) para quem não tem nenhum.
+    // CEN-09: the medic only enters a dangerous hull with a suit (base game veto). With no need, the bots take the suit off:
+    // puts back on what is in the inventory and only creates a new suit (with a tank) for whoever has none.
     private void GiveDivingSuits()
     {
         foreach (var medic in Bots().Where(IsMedic).Where(m => !HumanAIController.HasDivingSuit(m)).ToList())
         {
             if (medic.Inventory.FindItem(i => i.HasTag(Tags.HeavyDivingGear), recursive: false) is { } owned)
             {
-                Say($"cenário D: {medic.Name} veste o traje de novo: {medic.Inventory.TryPutItem(owned, medic, [InvSlotType.OuterClothes])}");
+                Say($"scenario D: {medic.Name} puts the suit back on: {medic.Inventory.TryPutItem(owned, medic, [InvSlotType.OuterClothes])}");
                 continue;
             }
             Entity.Spawner.AddItemToSpawnQueue(ItemPrefab.Prefabs["divingsuit"], medic.Inventory, onSpawned: suit =>
             {
-                Say($"cenário D: traje para {medic.Name}; vestido: {medic.Inventory.TryPutItem(suit, medic, [InvSlotType.OuterClothes])}");
+                Say($"scenario D: suit for {medic.Name}; worn: {medic.Inventory.TryPutItem(suit, medic, [InvSlotType.OuterClothes])}");
                 Entity.Spawner.AddItemToSpawnQueue(ItemPrefab.Prefabs["oxygentank"], suit.OwnInventory);
             });
         }
@@ -421,22 +421,22 @@ public sealed partial class SmokePlugin : IBarotraumaPlugin
     private void ReportInjection()
     {
         var bots = Bots().ToList();
-        Say($"{bots.Count(HasNtcsBotAiObjective)}/{bots.Count} bots com o objetivo do NtcsBotAi");
+        Say($"{bots.Count(HasNtcsBotAiObjective)}/{bots.Count} bots with the NtcsBotAi objective");
     }
 
     private void ReportMedics(string scenario)
     {
-        if (!Bots().Any(IsMedic)) Say($"{scenario}: INCONCLUSIVO, nenhum médico entre os bots");
+        if (!Bots().Any(IsMedic)) Say($"{scenario}: INCONCLUSIVE, no medic among the bots");
         foreach (var medic in Bots().Where(IsMedic))
         {
             var loop = ((HumanAIController)medic.AIController).ObjectiveManager.Objectives.OfType<AIObjectiveLoop<Character>>()
                 .FirstOrDefault(o => o.GetType().Assembly.GetName().Name == "NtcsBotAi");
-            Say($"{scenario}: {medic.Name} enxerga {loop?.Targets.Count ?? 0} alvos; objetivo atual: {((HumanAIController)medic.AIController).ObjectiveManager.CurrentObjective?.DebugTag ?? "nenhum"}");
-            if (loop is not null && patientA is not null && scenario == "cenário A")
+            Say($"{scenario}: {medic.Name} sees {loop?.Targets.Count ?? 0} targets; current objective: {((HumanAIController)medic.AIController).ObjectiveManager.CurrentObjective?.DebugTag ?? "none"}");
+            if (loop is not null && patientA is not null && scenario == "scenario A")
             {
                 var valid = loop.GetType().GetMethod("IsValidTarget", BindingFlags.NonPublic | BindingFlags.Instance)?.Invoke(loop, [patientA]);
                 var unsafeHull = ((HumanAIController)medic.AIController).UnsafeHulls.Contains(patientA.CurrentHull!);
-                Say($"{scenario}: IsValidTarget({patientA.Name}) = {valid}; compartimento inseguro para o médico: {unsafeHull}");
+                Say($"{scenario}: IsValidTarget({patientA.Name}) = {valid}; hull unsafe for the medic: {unsafeHull}");
             }
             foreach (var line in NtcsBotAi("WhyLines", medic.Name)) Say($"{scenario}: {line}");
         }
@@ -445,27 +445,27 @@ public sealed partial class SmokePlugin : IBarotraumaPlugin
     private void Finish()
     {
         phase = Phase.Done;
-        Say("fim");
+        Say("end");
     }
 
-    // O console do jogo é interno: chama por reflexão os mesmos métodos dos comandos do NtcsBotAi (só no harness).
+    // The game console is internal: calls by reflection the same methods as the NtcsBotAi commands (harness only).
     private static IEnumerable<string> NtcsBotAi(string method, params object[] args)
     {
         var pluginAssembly = AppDomain.CurrentDomain.GetAssemblies().LastOrDefault(a => a.GetName().Name == "NtcsBotAi");
         var target = pluginAssembly?.GetType("NtcsBotAi.Commands")?.GetMethod(method, BindingFlags.NonPublic | BindingFlags.Static);
-        return target?.Invoke(null, args) as IEnumerable<string> ?? [$"NtcsBotAi.Commands.{method} não encontrado"];
+        return target?.Invoke(null, args) as IEnumerable<string> ?? [$"NtcsBotAi.Commands.{method} not found"];
     }
 
-    // O `why` mostra só as 10 últimas linhas; o harness lê o rastro inteiro (Runtime.Round.Trace.ForMedic) por reflexão.
+    // `why` shows only the last 10 lines; the harness reads the whole trace (Runtime.Round.Trace.ForMedic) by reflection.
     private static IEnumerable<string> FullTrace(Character medic)
     {
         var pluginAssembly = AppDomain.CurrentDomain.GetAssemblies().LastOrDefault(a => a.GetName().Name == "NtcsBotAi");
         var round = pluginAssembly?.GetType("NtcsBotAi.Runtime")?.GetField("Round", BindingFlags.NonPublic | BindingFlags.Static)?.GetValue(null);
         var trace = round?.GetType().GetProperty("Trace", BindingFlags.NonPublic | BindingFlags.Instance)?.GetValue(round);
-        return trace?.GetType().GetMethod("ForMedic", BindingFlags.NonPublic | BindingFlags.Instance)?.Invoke(trace, [(int)medic.ID]) as IEnumerable<string> ?? ["rastro indisponível"];
+        return trace?.GetType().GetMethod("ForMedic", BindingFlags.NonPublic | BindingFlags.Instance)?.Invoke(trace, [(int)medic.ID]) as IEnumerable<string> ?? ["trace unavailable"];
     }
 
-    // Harness fora do produto: identifica o objetivo pelo assembly, sem referenciar o NtcsBotAi.
+    // Harness outside the product: identifies the objective by assembly, without referencing NtcsBotAi.
     private static bool HasNtcsBotAiObjective(Character bot) =>
         ((HumanAIController)bot.AIController).ObjectiveManager.Objectives.Any(o => o.GetType().Assembly.GetName().Name == "NtcsBotAi");
 

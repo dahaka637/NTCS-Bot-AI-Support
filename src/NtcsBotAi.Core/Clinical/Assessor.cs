@@ -1,8 +1,8 @@
 namespace NtcsBotAi.Core;
 
 /// <summary>
-/// Avalia um paciente contra as condições de um perfil (03 §2.5). Recebe as condições, e não o catálogo,
-/// para não criar o ciclo Clinical → Treatment.
+/// Assesses a patient against a profile's conditions (03 §2.5). Takes the conditions, not the catalog,
+/// to avoid creating a Clinical → Treatment cycle.
 /// </summary>
 public static class Assessor
 {
@@ -27,7 +27,7 @@ public static class Assessor
     private static TriageCategory Categorize(IReadOnlyList<Finding> findings, float maxThreat) =>
         maxThreat >= ImmediateThreat ? TriageCategory.Immediate
         : maxThreat >= UrgentThreat ? TriageCategory.Urgent
-        // Achado de M, A, R ou C abaixo de 0,5 também é Delayed: senão um sangramento leve nunca seria tratado.
+        // A finding of M, A, R or C below 0.5 is also Delayed: otherwise a light bleed would never be treated.
         : findings.Any(f => f.Tier is Tier.O or Tier.D or Tier.M or Tier.A or Tier.R or Tier.C) ? TriageCategory.Delayed
         : findings.Any(f => f.Tier is Tier.K or Tier.X) ? TriageCategory.Minor
         : TriageCategory.None;

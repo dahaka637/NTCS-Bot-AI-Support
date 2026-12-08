@@ -3,15 +3,15 @@ using NtcsBotAi.Core;
 
 namespace NtcsBotAi;
 
-/// <summary>Lê do jogo o que a escolha e a execução da cirurgia precisam (desenho da cirurgia §7.2 e §7.4).</summary>
+/// <summary>Reads from the game what the choice and execution of surgery need (surgery design §7.2 and §7.4).</summary>
 internal static class SurgeryReader
 {
-    /// <summary>Jogador médico em condições de operar: vivo, consciente e sem achado imediato ou urgente (§7.2).</summary>
+    /// <summary>Player medic able to operate: alive, conscious and with no immediate or urgent finding (§7.2).</summary>
     internal static bool AblePlayerMedic(Character reference, RoundCoordinator round, double now) =>
         Character.CharacterList.Any(c => c.IsPlayer && c.TeamID == reference.TeamID && !c.IsDead && DutyReader.IsMedicByJob(c)
             && !round.RecentlyIncapacitated(c, now) && round.AssessmentOf(c.ID)?.Category is not (TriageCategory.Immediate or TriageCategory.Urgent));
 
-    /// <summary>Quem pode operar (§7.2), comparando com os bots da mesma equipe. Ninguém opera a si mesmo.</summary>
+    /// <summary>Who may operate (§7.2), compared with the bots of the same team. Nobody operates on themselves.</summary>
     internal static bool SurgeonAllowed(Character surgeon, Character patient, RoundCoordinator round, double now)
     {
         if (surgeon == patient) return false;
@@ -20,7 +20,7 @@ internal static class SurgeryReader
         return SurgeonPolicy.CanOperate(Candidate(surgeon, round, now), crew, AblePlayerMedic(surgeon, round, now));
     }
 
-    /// <summary>Kit, anestésicos e consumíveis da cirurgia ao alcance do cirurgião (mão, inventário e mundo do submarino).</summary>
+    /// <summary>Surgery kit, anesthetics and consumables within the surgeon's reach (hand, inventory and the submarine's world).</summary>
     internal static IReadOnlyList<ItemOption> Items(StepContext ctx) =>
         ItemFinder.Options(ctx.Medic, ctx.Round.SurgeryItemIds, ctx.Round, ctx.Session.Key, ctx.Now);
 
@@ -43,11 +43,11 @@ internal static class SurgeryReader
             AnesthesiaRising: profile.AnesthesiaRising(patient));
     }
 
-    /// <summary>Etapas cirúrgicas presentes (força &gt; 0), em qualquer local.</summary>
+    /// <summary>Surgical stages present (strength &gt; 0), at any site.</summary>
     internal static HashSet<(string Id, BodySite Site)> Stages(PatientSnapshot patient, IReadOnlyList<string> stageIds) =>
         patient.Readings.Where(r => r.Strength > 0 && stageIds.Contains(r.Id)).Select(r => (r.Id, r.Site)).ToHashSet();
 
-    /// <summary>Algum jogador está com o paciente selecionado (tratando, olhando ou arrastando).</summary>
+    /// <summary>A player has the patient selected (treating, looking at or dragging).</summary>
     internal static bool PlayerSelecting(Character patient) => Character.CharacterList.Any(c => c.IsPlayer && c.SelectedCharacter == patient);
 
     private static SurgeonCandidate Candidate(Character c, RoundCoordinator round, double now) =>

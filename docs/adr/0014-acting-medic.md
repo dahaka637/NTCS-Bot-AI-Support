@@ -1,21 +1,21 @@
-# ADR-0014 — Médico substituto quando a equipe fica sem médico
-- **Status:** Aceita (2026-12-08)
-- **Contexto:**
-  - Sem médico bot, os não-médicos só socorriam ameaça imediata em outro (`LifeSavingOnly`) e cuidavam de si.
-  - Na prática, com o médico morto ou desmaiado, ninguém tratava nos outros o que não fosse imediato: sangramento leve, fratura, manutenção.
-  - O usuário pediu cooperação lógica e iniciativa quando conveniente.
-- **Decisão:**
-  - A 1 Hz, para cada equipe (`Team1`, `Team2`), se nenhum bot médico pela profissão estiver vivo e consciente, o bot com mais skill médica é o **médico substituto**: `DutyReader.IsMedic` responde `true` para ele, e ele recebe mandato `Full` e a prioridade de médico.
-  - Histerese: o substituto atual só perde o posto para quem tiver mais de 10 pontos de skill a mais (`ActingMedic.SkillMargin`). Empate: menor ID.
-  - O posto acaba quando um médico volta a estar disponível.
-  - Faz parte da ajuda de não-médicos: com `ntcsbotai.nonmedic` desligado, não há substituto.
-  - O substituto avisa no chat uma vez ("Estamos sem médico: eu cuido dos feridos.") e aparece no `ntcsbotai status`.
-- **Alternativas consideradas:**
-  - Manter só `LifeSavingOnly`: casos urgentes e operacionais ficavam sem ninguém.
-  - Todos os não-médicos com mandato `Full`: competição por pacientes e itens, e a tripulação largaria o trabalho por qualquer arranhão.
-  - O jogador médico conta como médico: o jogador não é automatizado; os bots não devem depender dele.
-- **Consequências:**
-  - (+) A equipe continua atendida quando o médico cai, com quem sabe mais.
-  - (+) O risco segue limitado pela skill: o filtro de risco de falha do seletor vale para o substituto como para qualquer um.
-  - (−) Um bot com outra função larga o trabalho para atender; aceitável, porque só ocorre sem médico disponível.
-- **Referências:** [02 §6.5](../02-arquitetura.md#65-coordenação); `src/NtcsBotAi.Core/Coordination/ActingMedic.cs`.
+# ADR-0014 — Acting medic when the team has no medic
+- **Status:** Accepted (2026-12-08)
+- **Context:**
+  - With no bot medic, non-medics only rescued others from an immediate threat (`LifeSavingOnly`) and took care of themselves.
+  - In practice, with the medic dead or unconscious, nobody treated anything non-immediate in others: light bleeding, fractures, maintenance.
+  - The user asked for logical cooperation and initiative when convenient.
+- **Decision:**
+  - At 1 Hz, for each team (`Team1`, `Team2`), if no medic bot by profession is alive and conscious, the bot with the highest medical skill is the **acting medic**: `DutyReader.IsMedic` answers `true` for it, and it receives a `Full` mandate and the medic priority.
+  - Hysteresis: the current acting medic only loses the post to someone with more than 10 extra skill points (`ActingMedic.SkillMargin`). Tie: lowest ID.
+  - The post ends when a medic is available again.
+  - It is part of the non-medic help: with `ntcsbotai.nonmedic` off, there is no acting medic.
+  - The acting medic announces itself once in chat ("Estamos sem médico: eu cuido dos feridos.") and appears in `ntcsbotai status`.
+- **Alternatives considered:**
+  - Keeping only `LifeSavingOnly`: urgent and operational cases were left with nobody.
+  - All non-medics with a `Full` mandate: competition for patients and items, and the crew would drop its work for any scratch.
+  - The player medic counts as a medic: the player is not automated; bots should not depend on them.
+- **Consequences:**
+  - (+) The team keeps being cared for when the medic goes down, by whoever knows most.
+  - (+) Risk stays bounded by skill: the selector's failure-risk filter applies to the acting medic as to anyone else.
+  - (−) A bot with another role drops its work to treat; acceptable, because it only happens when no medic is available.
+- **References:** [02 §6.5](../02-architecture.md#65-coordination); `src/NtcsBotAi.Core/Coordination/ActingMedic.cs`.

@@ -15,7 +15,7 @@ public static class AnesthesiaPlanTests
 
     public static void OpenShortWithoutAnalgesia_AnalgesicOrClose()
     {
-        // Aberto, nunca espera o propofol agir (a pele afastada soma choque): morfina, que age em segundos, ou fecha.
+        // When open, never waits for propofol to act (retracted skin adds shock): morphine, which acts in seconds, or closes.
         Check.Equal(AnesthesiaAction.GiveAnalgesic, Plan(Snap.Patient(), shortProcedure: true, anesthetic: true, analgesic: true, open: true));
         Check.Equal(AnesthesiaAction.Close, Plan(Snap.Patient(), shortProcedure: true, anesthetic: true, open: true));
     }
@@ -49,7 +49,7 @@ public static class AnesthesiaPlanTests
         Check.Near(42, Nt.Shock(Snap.Patient().WithBody("traumaticshock", 42).At()));
     }
 
-    // a morfina recém-dada ainda chegando é espera, não falta de anestesia (a cirurgia não fecha nem troca de droga).
+    // Just-given morphine still arriving is a wait, not a lack of anesthesia (the surgery neither closes nor switches drug).
     public static void JustMedicated_WaitsForEffect() =>
         Check.Equal(AnesthesiaAction.Wait, AnesthesiaPlan.Decide(Nt, Snap.Patient().At(), unconscious: false, shortProcedure: true, siteOpen: false, _ => false,
             medicating: true));

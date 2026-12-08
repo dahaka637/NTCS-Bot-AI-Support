@@ -1,6 +1,6 @@
 namespace NtcsBotAi.Profiles.Neurotrauma;
 
-/// <summary>IDs de afflictions e itens do Neurotrauma CS usados pelo perfil (03 e pesquisa/02). Nunca string solta nos pacotes.</summary>
+/// <summary>Affliction and item IDs of Neurotrauma CS used by the profile (03). Never a loose string in the packs.</summary>
 public static class NtIds
 {
     // Afflictions
@@ -61,7 +61,7 @@ public static class NtIds
     public const string Unconsciousness = "unconsciousness";
     public const string Anesthesia = "anesthesia";
 
-    // Etapas cirúrgicas, por membro (pesquisa/04 §3)
+    // Surgical steps, per limb
     public const string SurgeryIncision = "surgeryincision";
     public const string ClampedBleeding = "clampedbleeding";
     public const string RetractedSkin = "retractedskin";
@@ -93,7 +93,7 @@ public static class NtIds
     public const string AntisepticSpray = "antisepticspray";
     public const string Antiseptic = "antiseptic";
 
-    // Cirurgia: ferramentas do kit (acionadas pelos botões do NT) e consumíveis
+    // Surgery: kit tools (triggered by NT's buttons) and consumables
     public const string AdvScalpel = "advscalpel";
     public const string AdvHemostat = "advhemostat";
     public const string AdvRetractors = "advretractors";
@@ -105,23 +105,23 @@ public static class NtIds
     public const string SurgeryKit = "surgerykit";
     public const string Propofol = "propofol";
 
-    /// <summary>Ferramentas que reduzem uma luxação.</summary>
+    /// <summary>Tools that reduce a dislocation.</summary>
     public static readonly string[] Wrenches = ["wrench", "heavywrench", "wrenchhardened", "repairpack"];
 
-    /// <summary>As oito bolsas de sangue: O− (antibloodloss2) e as tipadas.</summary>
+    /// <summary>The eight blood packs: O− (antibloodloss2) and the typed ones.</summary>
     public static readonly string[] BloodPacks =
     [
         AntiBloodLoss2, "bloodpacko_positive", "bloodpacka_negative", "bloodpacka_positive",
         "bloodpackb_negative", "bloodpackb_positive", "bloodpackab_negative", "bloodpackab_positive",
     ];
 
-    /// <summary>Prefixo das bolsas de sangue tipadas: bloodpack{o|a|b|ab}_{positive|negative}.</summary>
+    /// <summary>Prefix of the typed blood packs: bloodpack{o|a|b|ab}_{positive|negative}.</summary>
     public const string BloodPackPrefix = "bloodpack";
 
-    // Toxicologia (auditoria de aflições): a IA do jogo base não age sob o NT, então sem isto ninguém tratava
+    // Toxicology (affliction audit): the base-game AI does not act under NT, so without this nobody treated it
     public const string Stasis = "stasis";
 
-    /// <summary>Baterias que o AED e o desfibrilador aceitam (tag mobilebattery do jogo base).</summary>
+    /// <summary>Batteries that the AED and the defibrillator accept (the base game's mobilebattery tag).</summary>
     public static readonly string[] Batteries = ["batterycell", "fulguriumbatterycell"];
     public const string HuskInfection = "huskinfection";
     public const string CyanidePoisoning = "cyanidepoisoning";
@@ -139,6 +139,6 @@ public static class NtIds
     public const string AntiRad = "antirad";
     public const string Antibiotics = "antibiotics";
 
-    // Condições do perfil
+    // Profile conditions
     public const string ArrestCondition = "cardiac_arrest";
 }

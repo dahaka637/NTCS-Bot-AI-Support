@@ -1,25 +1,25 @@
-# ADR-0006 — Contrato de ciclo de vida: posse por atribuição, gerações, mandatos; descarregamento mínimo
-- **Status:** Aceita (2026-12-05)
-- **Contexto (fatos confirmados no código do jogo):**
-  - `OnSelected` chama `Reset`, que limpa os filhos sem abandoná-los.
-  - `CheckObjectiveState` não roda com filhos ativos.
-  - Filhos são recriados como **instâncias novas**.
-  - O `ignoreList` provoca `Reset` periódico.
-  - Bots incapacitados param de rodar a IA.
-  - Na revisão apareceram ainda dois riscos: o ciclo "expira e retoma" (starvation) e instâncias substituídas mexendo em estado novo.
-- **Decisão:**
-  - Posse e sessão chaveadas por **atribuição (médico, paciente)**, nunca por instância.
-  - **Gerações** dão autoridade só à instância atual.
-  - **Mandatos** com marcos únicos, teto de 60 s sem execução, precedência de expiração decidida pelo coordenador e **penalidade** de 30 s no despacho (outro socorrista assume, se houver; senão, o mesmo pode voltar).
-  - Reaquisição pelo mesmo dono preserva o mandato.
-  - Cancelamento checado em `Update` e imediatamente antes de pegar e de aplicar.
-  - Limpeza idempotente.
-  - No descarregamento, remover **só** os nossos objetivos (de `Objectives`, `CurrentOrders` e `DelayedObjectives`, parando a corrotina como o jogo faz), sem reconstruir os autônomos de todos os bots (o que zeraria trabalho alheio).
-- **Alternativas consideradas:**
-  - Posse por instância de objetivo: quebra a cada `Reset`.
-  - Renovação por qualquer atividade: permite starvation.
-  - `CreateAutonomousObjectives` no descarregamento: efeito colateral amplo.
-- **Consequências:**
-  - (+) Sem bot preso, sem oscilação, sem vazamento de reservas; previsível sob reconstruções.
-  - (−) Mais estado no coordenador e mais testes de contrato, aceitos.
-- **Referências:** [02 §6.1](../02-arquitetura.md#61-ciclo-de-vida-posse-e-sessões); debate rodadas 1–4.
+# ADR-0006 — Lifecycle contract: ownership by assignment, generations, mandates; minimal unload
+- **Status:** Accepted (2026-12-05)
+- **Context (facts confirmed in the game code):**
+  - `OnSelected` calls `Reset`, which clears the children without abandoning them.
+  - `CheckObjectiveState` does not run while there are active children.
+  - Children are recreated as **new instances**.
+  - The `ignoreList` triggers a periodic `Reset`.
+  - Incapacitated bots stop running the AI.
+  - Review also surfaced two more risks: the "expires and resumes" cycle (starvation) and replaced instances touching new state.
+- **Decision:**
+  - Ownership and session are keyed by **assignment (medic, patient)**, never by instance.
+  - **Generations** give authority only to the current instance.
+  - **Mandates** with unique milestones, a 60 s ceiling without execution, expiry precedence decided by the coordinator and a 30 s dispatch **penalty** (another rescuer takes over, if there is one; otherwise the same one may return).
+  - Reacquisition by the same owner preserves the mandate.
+  - Cancellation is checked in `Update` and immediately before picking up and before applying.
+  - Idempotent cleanup.
+  - On unload, remove **only** our objectives (from `Objectives`, `CurrentOrders` and `DelayedObjectives`, stopping the coroutine as the game does), without rebuilding the autonomous objectives of every bot (which would wipe out other people's work).
+- **Alternatives considered:**
+  - Ownership by objective instance: breaks at every `Reset`.
+  - Renewal on any activity: allows starvation.
+  - `CreateAutonomousObjectives` on unload: broad side effect.
+- **Consequences:**
+  - (+) No stuck bot, no oscillation, no reservation leaks; predictable under rebuilds.
+  - (−) More state in the coordinator and more contract tests, both accepted.
+- **References:** [02 §6.1](../02-architecture.md#61-lifecycle-ownership-and-sessions).

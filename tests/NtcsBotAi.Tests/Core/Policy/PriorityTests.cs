@@ -12,7 +12,7 @@ public static class PriorityTests
 
     public static void OpenSurgery_PriorityAtLeast80()
     {
-        // Paciente aberto pela sessão: acima das ordens (60 a 70), abaixo do perigo real (100).
+        // Patient opened by the session: above orders (60 to 70), below real danger (100).
         Check.Near(80, PriorityPolicy.For(P(c: TriageCategory.Minor) with { PatientOpen = true }));
         Check.Near(80, PriorityPolicy.For(P(c: TriageCategory.Minor, order: true, orderPrio: 70) with { PatientOpen = true }));
         Check.Near(85, PriorityPolicy.For(P() with { PatientOpen = true }));

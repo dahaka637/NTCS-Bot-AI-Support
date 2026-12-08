@@ -1,15 +1,15 @@
 namespace NtcsBotAi.Core;
 
-/// <summary>Um bot da equipe como a escolha do médico substituto o vê.</summary>
+/// <summary>A crew bot as the acting-medic choice sees it.</summary>
 public readonly record struct CrewMember(int Id, bool IsMedic, bool Available, float MedicalSkill);
 
 /// <summary>
-/// Médico substituto (02 §6.5): sem médico disponível na equipe, o bot com mais medicina passa a agir como médico.
-/// Com histerese, para o posto não trocar a cada ponto de skill.
+/// Acting medic (02 §6.5): with no medic available in the crew, the bot with the most medical skill starts acting as a medic.
+/// With hysteresis, so the post does not change hands with every skill point.
 /// </summary>
 public static class ActingMedic
 {
-    /// <summary>O substituto atual só perde o posto para quem tiver mais que isto de skill médica a mais.</summary>
+    /// <summary>The current acting medic only loses the post to someone with more than this much extra medical skill.</summary>
     public const float SkillMargin = 10;
 
     public static int? Choose(IReadOnlyList<CrewMember> crew, int? current)

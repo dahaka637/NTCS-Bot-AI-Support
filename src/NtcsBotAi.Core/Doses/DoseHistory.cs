@@ -1,18 +1,18 @@
 namespace NtcsBotAi.Core;
 
 /// <summary>
-/// Histórico de doses por paciente (ADR-0007): impede dose dupla, inclusive quando não se sabe se a anterior pegou,
-/// e conta falhas recentes e incertezas seguidas (vivacidade do mod).
+/// Dose history per patient (ADR-0007): prevents a double dose, including when it is unknown whether the previous one took,
+/// and counts recent failures and consecutive uncertainties (mod liveness).
 /// </summary>
 public sealed class DoseHistory
 {
-    /// <summary>Uma incerteza protege por pelo menos isto, mesmo sem entrega nem nova dose.</summary>
+    /// <summary>An uncertainty protects for at least this long, even with no delivery or redose.</summary>
     private const double MinUncertainLockSeconds = 30;
 
     private readonly List<Attempt> attempts = [];
     private long nextId = 1;
 
-    /// <summary>Registra a tentativa imediatamente antes de aplicar.</summary>
+    /// <summary>Records the attempt immediately before applying.</summary>
     public Attempt Record(int patientId, int medicId, string interventionId, BodySite site, float deliverySeconds, float updateIntervalSeconds, double now)
     {
         var attempt = new Attempt
@@ -24,7 +24,7 @@ public sealed class DoseHistory
         return attempt;
     }
 
-    /// <summary>A evidência confirmou a execução; a exposição dura a entrega mais um ciclo do mod.</summary>
+    /// <summary>Evidence confirmed the execution; the exposure lasts the delivery plus one mod cycle.</summary>
     public void MarkTriggered(long id, double now)
     {
         if (Find(id) is not { } attempt) return;
@@ -38,7 +38,7 @@ public sealed class DoseHistory
         if (Find(id) is { } attempt) attempt.State = ExecutionState.ExecutionFailed;
     }
 
-    /// <summary>Tentativas ainda sem evidência depois do prazo viram incertas.</summary>
+    /// <summary>Attempts still without evidence after the deadline become uncertain.</summary>
     public ExecutionState? StateOf(long id) => Find(id)?.State;
 
     public void ExpireUnresolved(double now, float executionBoundSeconds)
@@ -48,13 +48,13 @@ public sealed class DoseHistory
                 attempt.State = ExecutionState.Uncertain;
     }
 
-    /// <summary>Uma dose da intervenção ainda pode estar agindo no paciente (registrada sem resposta, ou em entrega).</summary>
+    /// <summary>A dose of the intervention may still be acting on the patient (recorded without a response, or being delivered).</summary>
     public bool ExposurePending(int patientId, string interventionId, double now) =>
         attempts.Any(a => a.PatientId == patientId && a.InterventionId == interventionId && Pending(a, now));
 
     /// <summary>
-    /// Bloqueia nova dose no local: exposição pendente, confirmada dentro da janela de nova dose, ou incerta até
-    /// RecordedAt + max(redose, entrega + 2 ciclos do mod, 30 s). Hora do gatilho desconhecida nunca remove a proteção.
+    /// Locks out a redose at the site: pending exposure, confirmed within the redose window, or uncertain until
+    /// RecordedAt + max(redose, delivery + 2 mod cycles, 30 s). An unknown trigger time never removes the protection.
     /// </summary>
     public bool IsLockedOut(int patientId, string interventionId, BodySite site, float redoseSeconds, double now) =>
         attempts.Any(a => a.PatientId == patientId && a.InterventionId == interventionId && a.Site == site && (
@@ -70,8 +70,8 @@ public sealed class DoseHistory
     public IReadOnlyList<Attempt> For(int patientId) => attempts.Where(a => a.PatientId == patientId).ToList();
 
     /// <summary>
-    /// Pacientes distintos na sequência mais recente de tentativas incertas, contando só as intervenções aceitas pelo
-    /// filtro (as que dependem do handler do mod). Uma resposta do mod (confirmação ou falha) zera a sequência.
+    /// Distinct patients in the most recent run of uncertain attempts, counting only the interventions accepted by the
+    /// filter (those that depend on the mod's handler). A response from the mod (confirmation or failure) resets the run.
     /// </summary>
     public int ConsecutiveUncertainPatients(Func<string, bool> countsForLiveness)
     {

@@ -10,12 +10,12 @@ public static class DispatcherTests
 
     private static HelperSlot H(int id, float x, Mandate m = Mandate.Full, float skill = 60) => new(id, x, 0, skill, m, true);
 
-    /// <summary>Não-médico típico: só socorre ameaça à vida em outro, medicina baixa.</summary>
+    /// <summary>Typical non-medic: only rescues life threats in others, low medical skill.</summary>
     private static HelperSlot N(int id, float x, float skill = 15) => new(id, x, 0, skill, Mandate.LifeSavingOnly, true);
 
     public static void AvailableMedic_PreferredOverDistantNonMedic()
     {
-        // Paciente sozinho, longe de todos: o médico vai, mesmo mais longe que um não-médico.
+        // Patient alone, far from everyone: the medic goes, even if farther than a non-medic.
         var a = Dispatcher.Assign([P(10, 0.95f, 0)], [N(1, 1600), H(2, 3000)], (_, _) => false);
         Check.Equal(2, a[10]);
     }
@@ -28,7 +28,7 @@ public static class DispatcherTests
 
     public static void WorkingOwner_NotReplacedByCloserHelper()
     {
-        // O dono saiu para buscar o item e ficou longe: continua dono (sem isto o paciente passava de mão em mão).
+        // The owner left to fetch the item and ended up far away: stays the owner (without this the patient passed from hand to hand).
         var a = Dispatcher.Assign([P(10, 0.95f, 0, owner: 1, working: true)], [H(1, 2000), H(2, 10)], (_, _) => false);
         Check.Equal(1, a[10]);
     }
@@ -59,7 +59,7 @@ public static class DispatcherTests
 
     public static void HelperWithOwnLifeThreat_TreatsSelfNotOthers()
     {
-        // O médico também está com ameaça imediata: cuida de si, e o não-médico (com torniquete) socorre o outro.
+        // The medic also has an immediate threat: looks after themselves, and the non-medic (with a tourniquet) rescues the other.
         var a = Dispatcher.Assign([P(10, 0.95f, 0), P(5, 0.95f, 100)], [H(5, 100), N(1, 300)], (_, _) => false);
         Check.Equal(5, a[5]);
         Check.Equal(1, a[10]);
@@ -69,7 +69,7 @@ public static class DispatcherTests
 
     public static void HandsOffPatient_OnlySelf()
     {
-        // Paciente com ordem Aguardar ou sob cuidado de jogador: nenhum outro bot; ele mesmo pode se tratar.
+        // Patient with a Wait order or under player care: no other bot; they can treat themselves.
         var handsOff = P(10, 0.95f, 0) with { HandsOff = true };
         Check.False(Dispatcher.Assign([handsOff], [H(1, 10)], (_, _) => false).ContainsKey(10));
         Check.Equal(10, Dispatcher.Assign([handsOff], [H(1, 10), H(10, 0)], (_, _) => false)[10]);
@@ -83,7 +83,7 @@ public static class DispatcherTests
 
     public static void SalvageableBeforeExpectant()
     {
-        // Um médico e três feridos: o grave recuperável vem antes do que morre antes de dar tempo de reverter; o leve por último.
+        // One medic and three wounded: the recoverable severe one comes before the one who dies before there is time to reverse it; the mild one last.
         var a = Dispatcher.Assign([Dying(10, 0), P(11, 0.95f, 50), P(12, 0.3f, 20, c: TriageCategory.Delayed)], [H(1, 500)], (_, _) => false);
         Check.Equal(1, a[11]);
         Check.False(a.ContainsKey(10));
@@ -101,7 +101,7 @@ public static class DispatcherTests
 
     public static void ApplyingElsewhere_FinishesBeforeMovingToWorse()
     {
-        // No meio de um curativo no paciente tardio, chega um imediato: termina o curativo antes de trocar.
+        // In the middle of a dressing on the delayed patient, an immediate one arrives: finishes the dressing before switching.
         var a = Dispatcher.Assign([P(12, 0.3f, 0, owner: 1, applying: true, c: TriageCategory.Delayed), P(11, 0.95f, 50)], [H(1, 10)], (_, _) => false);
         Check.Equal(1, a[12]);
         Check.False(a.ContainsKey(11));
@@ -117,7 +117,7 @@ public static class DispatcherTests
     public static void HigherSkillPreferred_WhenDistanceSimilar()
     {
         var a = Dispatcher.Assign([P(10, 0.9f, 0)], [H(1, 100, skill: 20), H(2, 150, skill: 70)], (_, _) => false);
-        Check.Equal(2, a[10]); // 100 + 20×30 = 700 contra 150
+        Check.Equal(2, a[10]); // 100 + 20×30 = 700 versus 150
     }
 
     public static void MostThreatenedPatientGetsNearestEligibleHelper()
@@ -169,7 +169,7 @@ public static class DispatcherTests
     public static void LifeSavingOnly_NotUsed_WhenFullHelperCovers()
     {
         var a = Dispatcher.Assign([P(10, 0.9f, 0)], [H(1, 100, Mandate.LifeSavingOnly), H(2, 1200)], (_, _) => false);
-        Check.Equal(2, a[10]); // médico a 1200 ≤ 1500 cobre: o não-médico não é usado
+        Check.Equal(2, a[10]); // medic at 1200 ≤ 1500 covers: the non-medic is not used
     }
 
     public static void HelperTakesAtMostOneOtherPatient()
@@ -181,7 +181,7 @@ public static class DispatcherTests
 
     public static void ApplyingOwner_KeepsPatient_WhenMandateNoLongerCovers()
     {
-        // Depois do torniquete o paciente cai para Minor: o não-médico que está conferindo a evidência fica até o fim.
+        // After the tourniquet the patient drops to Minor: the non-medic who is checking the evidence stays until the end.
         var a = Dispatcher.Assign([P(10, 0.01f, 0, owner: 1, applying: true, c: TriageCategory.Minor)], [H(1, 50, Mandate.LifeSavingOnly), H(10, 0, Mandate.LifeSavingOnly)], (_, _) => false);
         Check.Equal(1, a[10]);
     }
@@ -193,7 +193,7 @@ public static class DispatcherTests
         Check.Equal(10, Dispatcher.Assign([p], [H(1, 50, Mandate.LifeSavingOnly) with { Available = false }, H(10, 0, Mandate.LifeSavingOnly)], (_, _) => false)[10]);
     }
 
-    // o objetivo só enumera a própria equipe; o despacho não pode prender o médico num paciente de outra.
+    // The objective only enumerates its own team; dispatch must not trap the medic on a patient from another team.
     public static void NeverCrossesTeams()
     {
         var patients = new[] { P(1, 0.9f, 10) with { Team = 2 }, P(2, 0.6f, 500) with { Team = 1 } };

@@ -2,7 +2,7 @@ using NtcsBotAi.Core;
 
 namespace NtcsBotAi.Profiles.Neurotrauma;
 
-/// <summary>Operacional: fraturas, luxações, dor, queimaduras e corpo estranho (03 §7–8). Deixa o paciente em condições de trabalhar.</summary>
+/// <summary>Operational: fractures, dislocations, pain, burns and foreign bodies (03 §7–8). Leaves the patient fit to work.</summary>
 public sealed class OperationalPack : IProtocolPack
 {
     private const float BandagedRise = 10;
@@ -15,7 +15,7 @@ public sealed class OperationalPack : IProtocolPack
 
     public string Id => "operational";
 
-    /// <summary>Choque traumático a partir do qual a pinça espera (cada extração soma 5; acima de 30, parada respiratória 20%).</summary>
+    /// <summary>Traumatic shock from which the tweezers wait (each extraction adds 5; above 30, respiratory arrest 20%).</summary>
     private const float TweezersShockLimit = 20;
 
     public IReadOnlyList<ConditionDef> Conditions { get; } =
@@ -43,7 +43,7 @@ public sealed class OperationalPack : IProtocolPack
             Id = "fracture_bandage", Treats = ["fractured_extremity"], ItemIds = Bandages,
             Formula = SkillFormula.Linear, RequiredSkill = 10, Benefit = 0.3f, FailureHarm = 0.05f, ApplySeconds = 2, RedoseSeconds = RedoseSeconds,
             RequiredAfflictionIds = [NtIds.Bandaged, NtIds.BandagedDirty], UsesProfileHandler = true,
-            Blocker = ctx => CleanBandage(ctx.Patient, ctx.Site) ? "já tem bandagem limpa" : null,
+            Blocker = ctx => CleanBandage(ctx.Patient, ctx.Site) ? "already has a clean bandage" : null,
             Evidence = BandagedRose,
         },
         new()
@@ -51,26 +51,26 @@ public sealed class OperationalPack : IProtocolPack
             Id = "gypsum", Treats = ["fractured_extremity"], ItemIds = [NtIds.Gypsum],
             Formula = SkillFormula.Linear, RequiredSkill = 40, Benefit = 0.9f, FailureHarm = 0.15f, ApplySeconds = 3,
             RequiredAfflictionIds = [NtIds.PlasterCast, NtIds.Bandaged, NtIds.BandagedDirty], UsesProfileHandler = true,
-            Blocker = ctx => ctx.Patient.Get(NtIds.PlasterCast, ctx.Site) > 0 ? "gesso já aplicado"
-                : !CleanBandage(ctx.Patient, ctx.Site) ? "precisa de bandagem limpa" : null,
+            Blocker = ctx => ctx.Patient.Get(NtIds.PlasterCast, ctx.Site) > 0 ? "cast already applied"
+                : !CleanBandage(ctx.Patient, ctx.Site) ? "needs a clean bandage" : null,
             Evidence = e => e.After.Get(NtIds.PlasterCast, e.Site) >= 90 ? ExecutionSignal.Triggered
                 : e.ItemConsumed ? ExecutionSignal.Failed : ExecutionSignal.None,
         },
         Wrench("wrench_analgesic", requiredSkill: 30,
-            ctx => ctx.Patient.Max(NtIds.Analgesia) < 0.5f && ctx.Patient.Max(NtIds.AfAdrenaline) < 0.5f ? "sem analgesia" : null),
+            ctx => ctx.Patient.Max(NtIds.Analgesia) < 0.5f && ctx.Patient.Max(NtIds.AfAdrenaline) < 0.5f ? "no analgesia" : null),
         Wrench("wrench_cold", requiredSkill: 60, _ => null),
         SiteBandage("head_bandage", "neck_fracture", BodySite.Head),
         SiteBandage("torso_bandage", "rib_fracture", BodySite.Torso),
         new()
         {
-            // Só XML no NT: sem handler do mod; a entrega leva 20 s. Também trata a luxação: a analgesia libera a redução com a
-            // chave (wrench_analgesic), que sem ela exige skill 60. Sistêmica: um só lockout, qualquer que seja o achado.
+            // XML only in NT: no mod handler; delivery takes 20 s. Also treats the dislocation: analgesia unlocks reduction with the
+            // wrench (wrench_analgesic), which without it requires skill 60. Systemic: a single lockout, whatever the finding.
             Id = "morphine", Treats = ["severe_pain", "dislocation"], ItemIds = [NtIds.Morphine], TargetSite = _ => BodySite.Body,
             Formula = SkillFormula.VanillaXml, RequiredSkill = 50, Benefit = 0.7f, FailureHarm = 0.2f,
             ApplySeconds = 2, DeliverySeconds = 20, RedoseSeconds = 60, NeedsModProcessing = true,
             RequiredAfflictionIds = [NtIds.OpiateOverdose, NtIds.Analgesia],
-            Blocker = ctx => ctx.Patient.Max(NtIds.OpiateOverdose) > 20 ? "risco de overdose"
-                : ctx.Patient.Max(NtIds.Analgesia) > 40 ? "já tem analgesia" : null,
+            Blocker = ctx => ctx.Patient.Max(NtIds.OpiateOverdose) > 20 ? "overdose risk"
+                : ctx.Patient.Max(NtIds.Analgesia) > 40 ? "already has analgesia" : null,
             Evidence = e => e.After.Max(NtIds.Analgesia) > e.Before.Max(NtIds.Analgesia) ? ExecutionSignal.Triggered : ExecutionSignal.None,
         },
         new()
@@ -86,9 +86,9 @@ public sealed class OperationalPack : IProtocolPack
             Formula = SkillFormula.Linear, RequiredSkill = 30, Benefit = 0.6f, FailureHarm = 0.3f, ApplySeconds = 3, RedoseSeconds = 10,
             MaxPatientCategory = TriageCategory.Delayed,
             RequiredAfflictionIds = [NtIds.ForeignBody, NtIds.GunshotWound, NtIds.ExplosionDamage, NtIds.InternalDamage, NtIds.TraumaticShock], UsesProfileHandler = true,
-            // Cada extração soma choque traumático 5, e acima de 30 vem parada respiratória: com 20 ou mais, espera o choque cair.
-            Blocker = ctx => !OpenWound(ctx.Patient, ctx.Site) ? "sem ferida aberta"
-                : ctx.Patient.Body(NtIds.TraumaticShock) >= TweezersShockLimit ? "choque traumático alto" : null,
+            // Each extraction adds 5 traumatic shock, and above 30 respiratory arrest follows: at 20 or more, it waits for the shock to drop.
+            Blocker = ctx => !OpenWound(ctx.Patient, ctx.Site) ? "no open wound"
+                : ctx.Patient.Body(NtIds.TraumaticShock) >= TweezersShockLimit ? "high traumatic shock" : null,
             Evidence = e => e.After.Get(NtIds.ForeignBody, e.Site) < e.Before.Get(NtIds.ForeignBody, e.Site) ? ExecutionSignal.Triggered
                 : e.After.Get(NtIds.InternalDamage, e.Site) - e.Before.Get(NtIds.InternalDamage, e.Site) >= 5 ? ExecutionSignal.Failed
                 : ExecutionSignal.None,

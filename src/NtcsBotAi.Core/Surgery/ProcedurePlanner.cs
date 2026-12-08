@@ -4,7 +4,7 @@ public enum PlanKind { Step, Maturing, Done }
 
 public readonly record struct PlanState(PlanKind Kind, ProcedureStep? Step);
 
-/// <summary>Próxima etapa de um procedimento a partir do estado do paciente (desenho §7.1).</summary>
+/// <summary>Next step of a procedure from the patient's state (design §7.1).</summary>
 public static class ProcedurePlanner
 {
     public static PlanState Next(ProcedureDef procedure, PatientSnapshot patient, BodySite site)
@@ -20,16 +20,16 @@ public static class ProcedurePlanner
         return new PlanState(PlanKind.Done, null);
     }
 
-    /// <summary>A etapa que fecha (sutura): também o fim de emergência de um procedimento interrompido.</summary>
+    /// <summary>The closing step (suture): also the emergency end of an interrupted procedure.</summary>
     public static ProcedureStep Close(ProcedureDef procedure) => procedure.Steps[^1];
 
-    /// <summary>O local foi aberto e está fechado, e a indicação continua: o mod não cura por este caminho (ex.: aorta no modo difícil).</summary>
+    /// <summary>The site was opened and is now closed, and the indication persists: the mod does not cure through this path (e.g. aorta in hard mode).</summary>
     public static bool ClosedWithoutCure(ProcedureDef procedure, PatientSnapshot patient, BodySite site, bool wasOpen) =>
         wasOpen && !procedure.Open(patient, site) && procedure.Indicated(patient, site);
 
     /// <summary>
-    /// A ação em <paramref name="acted"/> teve efeito no paciente: o plano saiu dela, ou ela se repete mas avançou
-    /// (<paramref name="progressBefore"/> é a medida da etapa antes da ação).
+    /// The action in <paramref name="acted"/> took effect on the patient: the plan moved on from it, or it repeats but advanced
+    /// (<paramref name="progressBefore"/> is the step's measure before the action).
     /// </summary>
     public static bool TookEffect(ProcedureStep acted, float progressBefore, PlanState now, PatientSnapshot patient, BodySite site) =>
         now.Step?.Id != acted.Id || acted.Progress is { } progress && progress(patient, site) > progressBefore;

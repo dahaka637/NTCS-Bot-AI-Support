@@ -2,7 +2,7 @@ using NtcsBotAi.Core;
 
 namespace NtcsBotAi.Tests;
 
-/// <summary>Monta pacientes para os testes (05 §5: a única forma de criar snapshots na suíte).</summary>
+/// <summary>Builds patients for the tests (05 §5: the only way to create snapshots in the suite).</summary>
 public sealed class Snap
 {
     private readonly int id;
@@ -24,7 +24,7 @@ public sealed class Snap
 
     public Snap Unconscious() { conscious = false; return this; }
 
-    /// <summary>Acordado agora, mas incapacitado há poucos segundos (oscilação da consciência).</summary>
+    /// <summary>Conscious now, but incapacitated a few seconds ago (consciousness flicker).</summary>
     public Snap RecentlyIncapacitated() { recentlyIncapacitated = true; return this; }
 
     public Snap Dead() { alive = false; conscious = false; return this; }

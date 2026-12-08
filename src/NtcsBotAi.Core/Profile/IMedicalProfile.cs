@@ -1,8 +1,8 @@
 namespace NtcsBotAi.Core;
 
 /// <summary>
-/// Contrato de um perfil médico (E-02): metadados do mod, pacotes de protocolos, mapeamento de tipo sanguíneo e de
-/// contaminação, e a condição de parada cardíaca. O Core não conhece IDs de nenhum mod.
+/// Contract of a medical profile (E-02): mod metadata, protocol packs, blood type and contamination mapping,
+/// and the cardiac arrest condition. The Core knows no mod's IDs.
 /// </summary>
 public interface IMedicalProfile
 {
@@ -12,7 +12,7 @@ public interface IMedicalProfile
     IReadOnlyList<string> SupportedVersions { get; }
     IReadOnlyList<IProtocolPack> Packs { get; }
 
-    /// <summary>Id da condição de parada cardíaca (continuidade pós-parada).</summary>
+    /// <summary>Id of the cardiac arrest condition (post-arrest continuity).</summary>
     string ArrestConditionId { get; }
 
     BloodGroup? BloodGroupOfAffliction(string afflictionId);
@@ -22,17 +22,17 @@ public interface IMedicalProfile
     bool IsContaminationTag(string tag);
 
     /// <summary>
-    /// Inconsciente pela fisiologia do mod, mesmo que o jogo base diga o contrário (a vitalidade do paciente em parada oscila
-    /// em torno de 0 sob o NT). Sem modelo, vale a leitura do jogo.
+    /// Unconscious by the mod's physiology, even if the base game says otherwise (the vitality of a patient in arrest oscillates
+    /// around 0 under NT). With no model, the game's reading applies.
     /// </summary>
     bool Unconscious(PatientSnapshot snapshot) => !snapshot.Vitals.Conscious;
 
-    /// <summary>Paciente suspenso pelo mod (ex.: bolsa de estase do NT): sem achados, como o morto, até sair dela.</summary>
+    /// <summary>Patient suspended by the mod (e.g. NT stasis bag): no findings, like the dead, until taken out of it.</summary>
     bool Suspended(PatientSnapshot snapshot) => false;
 
-    /// <summary>Prognóstico sem tratamento (03 §2.6). Sem modelo, ninguém é expectante.</summary>
+    /// <summary>Prognosis without treatment (03 §2.6). With no model, nobody is expectant.</summary>
     Prognosis Prognose(PatientSnapshot snapshot) => Prognosis.Stable;
 
-    /// <summary>Fatos da cirurgia do mod; <c>null</c> = o perfil não opera.</summary>
+    /// <summary>The mod's surgery facts; <c>null</c> = the profile does not operate.</summary>
     ISurgeryProfile? Surgery => null;
 }

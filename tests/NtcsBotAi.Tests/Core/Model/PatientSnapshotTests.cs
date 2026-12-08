@@ -9,7 +9,7 @@ public static class PatientSnapshotTests
         var s = Snap.Patient().With("bleeding", BodySite.LeftArm, 30).At();
         Check.Near(30, s.Get("bleeding", BodySite.LeftArm));
         Check.Near(0, s.Get("bleeding", BodySite.RightArm));
-        Check.Near(0, s.Get("inexistente", BodySite.Torso));
+        Check.Near(0, s.Get("nonexistent", BodySite.Torso));
     }
 
     public static void Max_ReturnsHighestAcrossSites()

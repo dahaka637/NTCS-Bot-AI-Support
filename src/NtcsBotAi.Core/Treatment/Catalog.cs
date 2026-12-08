@@ -2,7 +2,7 @@ namespace NtcsBotAi.Core;
 
 public sealed record ValidationReport(IReadOnlyList<string> DisabledConditions, IReadOnlyList<string> DisabledInterventions, IReadOnlyList<string> Messages);
 
-/// <summary>Condições e intervenções de todos os pacotes de um perfil, validadas contra o conteúdo instalado.</summary>
+/// <summary>Conditions and interventions of all of a profile's packs, validated against the installed content.</summary>
 public sealed class Catalog
 {
     private Catalog(IReadOnlyList<ConditionDef> conditions, IReadOnlyList<InterventionDef> interventions, IReadOnlyList<ProcedureDef> procedures,
@@ -19,7 +19,7 @@ public sealed class Catalog
     public IReadOnlyList<ProcedureDef> Procedures { get; }
     public IReadOnlyList<string> SurgicalStageIds { get; }
 
-    /// <summary>Junta os pacotes; falha se um id de condição ou intervenção aparecer duas vezes.</summary>
+    /// <summary>Merges the packs; fails if a condition or intervention id appears twice.</summary>
     public static Catalog From(IEnumerable<IProtocolPack> packs)
     {
         var list = packs.ToList();
@@ -28,7 +28,7 @@ public sealed class Catalog
         var procedures = list.SelectMany(p => p.Procedures).ToList();
         var duplicated = conditions.Select(c => c.Id).Concat(interventions.Select(i => i.Id)).Concat(procedures.Select(p => p.Id))
             .GroupBy(id => id).Where(g => g.Count() > 1).Select(g => g.Key).ToList();
-        if (duplicated.Count > 0) throw new InvalidOperationException($"IDs duplicados entre pacotes: {string.Join(", ", duplicated)}");
+        if (duplicated.Count > 0) throw new InvalidOperationException($"Duplicate IDs across packs: {string.Join(", ", duplicated)}");
         return new Catalog(conditions, interventions, procedures, list.SelectMany(p => p.SurgicalStageIds).Distinct().ToList());
     }
 
@@ -36,13 +36,13 @@ public sealed class Catalog
 
     public ProcedureDef? FindProcedure(string procedureId) => Procedures.FirstOrDefault(p => p.Id == procedureId);
 
-    /// <summary>Cópia sem as intervenções escolhidas (ex.: as que dependem do handler de um mod que parou de responder).</summary>
+    /// <summary>Copy without the chosen interventions (e.g. those that depend on the handler of a mod that stopped responding).</summary>
     public Catalog WithoutInterventions(Func<InterventionDef, bool> remove) =>
         new(Conditions, Interventions.Where(i => !remove(i)).ToList(), Procedures, SurgicalStageIds);
 
     /// <summary>
-    /// Desativa o que depende de conteúdo ausente: condição ou intervenção com affliction exigida que falta, e intervenção
-    /// sem nenhum item restante. Um item sai se ele, ou o conteúdo que ele exige, não existir; os demais ficam.
+    /// Disables what depends on missing content: a condition or intervention with a required affliction that is missing, and an intervention
+    /// with no item left. An item is dropped if it, or the content it requires, does not exist; the others stay.
     /// </summary>
     public Catalog Validate(Func<string, bool> afflictionExists, Func<string, bool> itemExists, out ValidationReport report)
     {
@@ -60,7 +60,7 @@ public sealed class Catalog
                 continue;
             }
             disabledConditions.Add(condition.Id);
-            messages.Add($"condição {condition.Id} desativada: affliction ausente ({string.Join(", ", missing)})");
+            messages.Add($"condition {condition.Id} disabled: missing affliction ({string.Join(", ", missing)})");
         }
 
         var interventions = new List<InterventionDef>();
@@ -70,22 +70,22 @@ public sealed class Catalog
             if (missing.Count > 0)
             {
                 disabledInterventions.Add(intervention.Id);
-                messages.Add($"intervenção {intervention.Id} desativada: affliction ausente ({string.Join(", ", missing)})");
+                messages.Add($"intervention {intervention.Id} disabled: missing affliction ({string.Join(", ", missing)})");
                 continue;
             }
             var kept = intervention.ItemIds.Where(item => itemExists(item)
                 && (!intervention.RequiredContent.TryGetValue(item, out var contents) || contents.Any(itemExists))).ToArray();
-            foreach (var removed in intervention.ItemIds.Except(kept)) messages.Add($"intervenção {intervention.Id}: item {removed} (ou o conteúdo dele) ausente");
+            foreach (var removed in intervention.ItemIds.Except(kept)) messages.Add($"intervention {intervention.Id}: item {removed} (or its content) missing");
             if (intervention.ItemIds.Length > 0 && kept.Length == 0)
             {
                 disabledInterventions.Add(intervention.Id);
-                messages.Add($"intervenção {intervention.Id} desativada: nenhum item restante");
+                messages.Add($"intervention {intervention.Id} disabled: no item left");
                 continue;
             }
             interventions.Add(kept.Length == intervention.ItemIds.Length ? intervention : intervention with { ItemIds = kept });
         }
 
-        // Procedimento: afecção exigida e ao menos um item por etapa (ferramenta do kit ou consumível) presentes no conteúdo.
+        // Procedure: required affliction and at least one item per step (kit tool or consumable) present in the content.
         var procedures = new List<ProcedureDef>();
         foreach (var procedure in Procedures)
         {
@@ -97,7 +97,7 @@ public sealed class Catalog
                 continue;
             }
             disabledInterventions.Add(procedure.Id);
-            messages.Add($"procedimento {procedure.Id} desativado: ausente no conteúdo ({string.Join(", ", missing)})");
+            messages.Add($"procedure {procedure.Id} disabled: missing from the content ({string.Join(", ", missing)})");
         }
         report = new ValidationReport(disabledConditions, disabledInterventions, messages);
         return new Catalog(conditions, interventions, procedures, SurgicalStageIds);

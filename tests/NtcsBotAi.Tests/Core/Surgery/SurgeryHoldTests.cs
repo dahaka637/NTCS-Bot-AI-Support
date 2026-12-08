@@ -19,7 +19,7 @@ public static class SurgeryHoldTests
     public static void PlayerSelecting_ButShockCritical_Proceeds() =>
         Check.Equal(HoldAction.Proceed, SurgeryHold.Decide(playerSelecting: true, playerAdvancedStages: false, waitOrder: false, shockCritical: true));
 
-    // o jogador só olhando a ficha não segura o cirurgião diante de uma parada.
+    // A player merely looking at the chart does not hold back the surgeon in the face of an arrest.
     public static void PlayerSelecting_ButImmediateThreat_Proceeds() =>
         Check.Equal(HoldAction.Proceed, SurgeryHold.Decide(playerSelecting: true, playerAdvancedStages: false, waitOrder: false, shockCritical: false, immediateThreat: true));
 }

@@ -1,16 +1,16 @@
-# ADR-0003 — Fatos compartilhados num coordenador; execução com autoridade local
-- **Status:** Aceita (2026-12-05)
-- **Contexto:**
-  - O addon antigo tinha "cérebro dividido": três camadas trocando informação pelo personagem selecionado.
-  - O jogo dá a cada bot o próprio loop de objetivos, que roda e é ordenado em relógios diferentes (sort a ~1 s, refresh a ~1–1,33 s, `Reset` na reseleção).
-- **Decisão:**
-  - Um `RoundCoordinator` por rodada mantém os **fatos compartilhados**: avaliação de cada paciente (uma vez por paciente), posses, reservas, histórico de doses, memória de falhas e um despacho guloso a 1 Hz.
-  - O objetivo de cada bot tem **autoridade local** sobre a execução: revalida pré-condições ao vivo e decide como agir.
-  - Mudanças de atribuição forçam o refresh do loop (`targetUpdateTimer = 0`).
-- **Alternativas consideradas:**
-  - Cada bot decide sozinho, com claims leves: duplicidade, pacientes esquecidos, regras repetidas.
-  - Planejador central que comanda tudo: relógios concorrentes com o loop do jogo; frágil a `Reset`.
-- **Consequências:**
-  - (+) Uma única definição de cada regra; coordenação sem duplicidade; custo previsível.
-  - (−) Exige o contrato de ciclo de vida (ADR-0006) para conviver com reconstruções de objetivos.
-- **Referências:** [02 §2, §5.3](../02-arquitetura.md); debate rodada 1 (B2).
+# ADR-0003 — Shared facts in a coordinator; execution with local authority
+- **Status:** Accepted (2026-12-05)
+- **Context:**
+  - The old addon had a "split brain": three layers exchanging information through the selected character.
+  - The game gives each bot its own objective loop, which runs and is ordered on different clocks (sort at ~1 s, refresh at ~1–1.33 s, `Reset` on reselection).
+- **Decision:**
+  - One `RoundCoordinator` per round holds the **shared facts**: the assessment of each patient (once per patient), ownership, reservations, dose history, failure memory and a greedy dispatch at 1 Hz.
+  - Each bot's objective has **local authority** over execution: it revalidates preconditions live and decides how to act.
+  - Assignment changes force a loop refresh (`targetUpdateTimer = 0`).
+- **Alternatives considered:**
+  - Each bot decides alone, with light claims: duplicated work, forgotten patients, repeated rules.
+  - A central planner that commands everything: clocks competing with the game loop; fragile against `Reset`.
+- **Consequences:**
+  - (+) A single definition of each rule; coordination without duplication; predictable cost.
+  - (−) Requires the lifecycle contract (ADR-0006) to coexist with objective rebuilds.
+- **References:** [02 §2, §5.3](../02-architecture.md).

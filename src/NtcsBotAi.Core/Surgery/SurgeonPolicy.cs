@@ -1,16 +1,16 @@
 namespace NtcsBotAi.Core;
 
-/// <summary>Um bot da equipe como a política de cirurgião o vê. Disponível = vivo e consciente.</summary>
+/// <summary>A crew bot as the surgeon policy sees it. Available = alive and conscious.</summary>
 public readonly record struct SurgeonCandidate(int Id, bool IsMedicByJob, float MedicalSkill, bool Available);
 
 /// <summary>
-/// Quem pode começar uma cirurgia (desenho §7.2, regras do usuário): ninguém, com um jogador médico capaz na equipe; o
-/// médico de profissão; o não-médico (inclusive o substituto e quem tem ordem) só sem médico disponível e com medicina alta,
-/// ou com mais medicina que o melhor médico disponível.
+/// Who may start a surgery (design §7.2, product rules): nobody, if there is a capable player medic in the crew; the
+/// medic by profession; the non-medic (including the acting medic and whoever has an order) only with no medic available and high medical skill,
+/// or with more medical skill than the best available medic.
 /// </summary>
 public static class SurgeonPolicy
 {
-    /// <summary>Medicina mínima de um não-médico para operar sem médico disponível.</summary>
+    /// <summary>Minimum medical skill of a non-medic to operate with no medic available.</summary>
     public const float NonMedicMinSkill = 60;
 
     public static bool CanOperate(SurgeonCandidate who, IReadOnlyList<SurgeonCandidate> crewBots, bool ablePlayerMedic)

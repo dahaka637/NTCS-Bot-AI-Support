@@ -1,6 +1,6 @@
 namespace NtcsBotAi;
 
-/// <summary>Encerra o atendimento: solta a seleção do paciente. Guardar itens na mão chega com a Task 11.</summary>
+/// <summary>Ends the treatment: releases the patient selection. Stowing held items arrives with Task 11.</summary>
 internal sealed class ReleaseStep : IStepHandler
 {
     public SessionStep Step => SessionStep.Release;
@@ -10,7 +10,7 @@ internal sealed class ReleaseStep : IStepHandler
     public StepResult Tick(StepContext ctx)
     {
         if (ctx.Medic.SelectedCharacter == ctx.Patient) ctx.Medic.DeselectCharacter();
-        return StepResult.Done("liberado");
+        return StepResult.Done("released");
     }
 
     public void Exit(StepContext ctx) => ctx.CancelChildren();

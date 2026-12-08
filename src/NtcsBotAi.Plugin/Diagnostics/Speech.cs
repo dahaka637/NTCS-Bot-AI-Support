@@ -4,9 +4,9 @@ using NtcsBotAi.Core;
 namespace NtcsBotAi;
 
 /// <summary>
-/// Falas de continuidade dos bots (Task 20), controladas por <c>ntcsbotai.speech</c>. O intervalo vale para a tripulação inteira:
-/// o do jogo (<c>Character.Speak</c>) é por personagem, e quatro bots pedindo o mesmo item virava ruído. Português com o jogo
-/// em português; inglês nos demais.
+/// Continuity lines spoken by the bots (Task 20), controlled by <c>ntcsbotai.speech</c>. The interval applies to the whole crew:
+/// the game's own (<c>Character.Speak</c>) is per character, and four bots asking for the same item became noise. Portuguese when
+/// the game runs in Portuguese; English otherwise.
 /// </summary>
 internal static class Speech
 {
@@ -18,10 +18,10 @@ internal static class Speech
     private const double SurgeryCooldown = 60;
     private const double SurgeryNeedCooldown = 120;
 
-    // Chave → última fala (Timing.TotalTime, monotônico entre rodadas). Zerado no Reset do Runtime.
+    // Key → last time said (Timing.TotalTime, monotonic across rounds). Cleared in Runtime.Reset.
     private static readonly Dictionary<string, double> LastSaid = new();
 
-    // Body é sistêmico (remédio, soro): a fala não cita parte do corpo.
+    // Body is systemic (medicine, serum): the line does not mention a body part.
     private static readonly Dictionary<BodySite, (string Pt, string En)> Sites = new()
     {
         [BodySite.Head] = ("na cabeça", "head"),
@@ -46,7 +46,7 @@ internal static class Speech
         ["close_incision"] = ("fechar a incisão", "closing the incision"),
     };
 
-    /// <summary>Uma fala por ocorrência: a mesma chave, dita por qualquer bot, só volta depois do intervalo.</summary>
+    /// <summary>One line per occurrence: the same key, said by any bot, only comes back after the interval.</summary>
     internal static void SayOnce(Character speaker, string key, string text, double cooldownSeconds)
     {
         if (!Settings.Speech || Runtime.IsMultiplayerClient) return;
@@ -58,7 +58,7 @@ internal static class Speech
 
     internal static void Reset() => LastSaid.Clear();
 
-    /// <summary>Início de intervenção num paciente com ameaça imediata: "Torniquete no braço esquerdo de Fulano!".</summary>
+    /// <summary>Start of an intervention on a patient with an immediate threat: "Tourniquet on John's left arm!" (in Portuguese when the game is).</summary>
     internal static void Immediate(Character medic, Character patient, Candidate chosen)
     {
         var what = chosen.Item?.ItemId is { } itemId ? ItemName(itemId) : chosen.Intervention.Id == "cpr" ? T("RCP", "CPR") : chosen.Intervention.Id;

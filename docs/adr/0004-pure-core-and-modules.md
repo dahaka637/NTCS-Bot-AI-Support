@@ -1,18 +1,18 @@
-# ADR-0004 — Núcleo puro e módulos com fronteiras verificadas; uma DLL por lado
-- **Status:** Aceita (2026-12-05)
-- **Contexto:**
-  - Regras clínicas e de coordenação são a parte mais complexa e a mais sujeita a erro.
-  - O jogo não pode ser instanciado em testes.
-  - O loader oficial aceita assemblies extras, mas resolver dependências entre load contexts é uma fonte de risco.
-- **Decisão:**
-  - `NtcsBotAi.Core` contém o domínio, **sem** referência ao jogo.
-  - Cada mod médico tem seu perfil puro (`NtcsBotAi.Profiles.<Mod>`), que referencia só o Core.
-  - O adaptador do jogo (`NtcsBotAi.Plugin`) é uma pasta de código compilada, junto com Core e perfis, em **uma DLL por lado** (`NtcsBotAi.Client`/`NtcsBotAi.Server`).
-  - As fronteiras são garantidas pelos csproj próprios de Core e perfis (compilados pelos testes) e por `ArchitectureTests`.
-- **Alternativas consideradas:**
-  - Projeto único: sem fronteira verificável.
-  - Várias DLLs via `ExtraAssemblyInfo`: modularidade em runtime sem ganho real, com mais risco de carregamento.
-- **Consequências:**
-  - (+) Domínio testável rapidamente; violação de fronteira quebra o build ou o teste; um arquivo por lado para distribuir.
-  - (−) Mapear jogo → modelo puro (`PatientReader`, `DutyReader`) tem custo, aceito.
-- **Referências:** [02 §3](../02-arquitetura.md#3-módulos-e-dependências); debate rodada 1 (B6).
+# ADR-0004 — Pure core and modules with verified boundaries; one DLL per side
+- **Status:** Accepted (2026-12-05)
+- **Context:**
+  - The clinical and coordination rules are the most complex part and the most error-prone.
+  - The game cannot be instantiated in tests.
+  - The official loader accepts extra assemblies, but resolving dependencies across load contexts is a source of risk.
+- **Decision:**
+  - `NtcsBotAi.Core` holds the domain, with **no** reference to the game.
+  - Each medical mod has its own pure profile (`NtcsBotAi.Profiles.<Mod>`), which references only the Core.
+  - The game adapter (`NtcsBotAi.Plugin`) is a folder of code compiled, together with the Core and the profiles, into **one DLL per side** (`NtcsBotAi.Client`/`NtcsBotAi.Server`).
+  - The boundaries are enforced by the Core and profile csproj files themselves (compiled by the tests) and by `ArchitectureTests`.
+- **Alternatives considered:**
+  - A single project: no verifiable boundary.
+  - Several DLLs via `ExtraAssemblyInfo`: runtime modularity with no real gain, and more loading risk.
+- **Consequences:**
+  - (+) A domain that is quick to test; a boundary violation breaks the build or the test; one file per side to distribute.
+  - (−) Mapping game → pure model (`PatientReader`, `DutyReader`) has a cost, which is accepted.
+- **References:** [02 §3](../02-architecture.md#3-modules-and-dependencies).

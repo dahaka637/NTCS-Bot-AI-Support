@@ -2,7 +2,7 @@ using NtcsBotAi.Core;
 
 namespace NtcsBotAi.Profiles.Neurotrauma;
 
-/// <summary>Hemorragia: corte arterial e sangramento de membro (03 §7–8).</summary>
+/// <summary>Hemorrhage: arterial cut and limb bleeding (03 §7–8).</summary>
 public sealed class HemorrhagePack : IProtocolPack
 {
     private const float ArterialThreat = 0.95f;
@@ -34,8 +34,8 @@ public sealed class HemorrhagePack : IProtocolPack
             Id = "tourniquet", Treats = ["arterial_bleed"], ItemIds = [NtIds.Tourniquet],
             Formula = SkillFormula.Linear, RequiredSkill = 30, Benefit = 0.95f, FailureHarm = 0.1f, ApplySeconds = 2,
             RequiredAfflictionIds = [NtIds.Tourniqueted, NtIds.BluntTrauma], UsesProfileHandler = true,
-            Blocker = ctx => !ctx.Site.IsExtremity() ? "nunca fora de extremidade"
-                : ctx.Patient.Get(NtIds.Tourniqueted, ctx.Site) >= 1 ? "já aplicado" : null,
+            Blocker = ctx => !ctx.Site.IsExtremity() ? "never outside an extremity"
+                : ctx.Patient.Get(NtIds.Tourniqueted, ctx.Site) >= 1 ? "already applied" : null,
             Evidence = e => e.After.Get(NtIds.Tourniqueted, e.Site) >= 1 ? ExecutionSignal.Triggered
                 : !e.ItemConsumed && Rise(e, NtIds.BluntTrauma) >= DamageRise ? ExecutionSignal.Failed
                 : ExecutionSignal.None,
@@ -47,14 +47,14 @@ public sealed class HemorrhagePack : IProtocolPack
             Id = "suture", Treats = ["limb_bleeding"], ItemIds = [NtIds.Suture],
             Formula = SkillFormula.Linear, RequiredSkill = 30, Benefit = 0.7f, FailureHarm = 0.2f, ApplySeconds = 3, RedoseSeconds = RedoseSeconds,
             RequiredAfflictionIds = [NtIds.SuturedWound, NtIds.InternalDamage, .. OpenWounds], UsesProfileHandler = true,
-            Blocker = ctx => OpenWounds.All(w => ctx.Patient.Get(w, ctx.Site) <= OpenWoundMin) ? "sem ferida aberta" : null,
+            Blocker = ctx => OpenWounds.All(w => ctx.Patient.Get(w, ctx.Site) <= OpenWoundMin) ? "no open wound" : null,
             Evidence = e => e.After.Get(NtIds.SuturedWound, e.Site) > 0 && e.Before.Get(NtIds.SuturedWound, e.Site) <= 0 ? ExecutionSignal.Triggered
                 : Rise(e, NtIds.InternalDamage) >= DamageRise ? ExecutionSignal.Failed
                 : ExecutionSignal.None,
         },
         new()
         {
-            // Só XML no NT: sem handler do mod; a falha é infarto (dano alto).
+            // XML only in NT: no mod handler; the failure is infarction (high damage).
             Id = "antibiotic_glue", Treats = ["limb_bleeding"], ItemIds = [NtIds.AntiBleeding3],
             Formula = SkillFormula.VanillaXml, RequiredSkill = 55, Benefit = 0.75f, FailureHarm = 0.9f, ApplySeconds = 2, RedoseSeconds = RedoseSeconds,
             RequiredAfflictionIds = [],

@@ -2,7 +2,7 @@ using Barotrauma;
 
 namespace NtcsBotAi;
 
-/// <summary>Decisões recentes de cada médico, para o <c>ntcsbotai why</c>. Decisão sem trace é bug (I-14).</summary>
+/// <summary>Each medic's recent decisions, for <c>ntcsbotai why</c>. A decision without a trace is a bug (I-14).</summary>
 internal sealed class Trace
 {
     private const int EntriesPerMedic = 64;
@@ -10,7 +10,7 @@ internal sealed class Trace
     private readonly Dictionary<int, Queue<string>> byMedic = new();
     private readonly Dictionary<int, (int PatientId, string Message)> lastByMedic = new();
 
-    /// <summary>Registra uma decisão; repetições seguidas iguais (ex.: o mesmo veto a cada atualização de alvos) viram uma só.</summary>
+    /// <summary>Records a decision; identical consecutive repeats (e.g. the same veto on every target refresh) collapse into one.</summary>
     internal void Add(int medicId, int patientId, string message)
     {
         if (lastByMedic.TryGetValue(medicId, out var last) && last == (patientId, message)) return;

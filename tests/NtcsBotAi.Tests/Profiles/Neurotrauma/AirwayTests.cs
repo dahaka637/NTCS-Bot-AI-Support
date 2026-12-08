@@ -20,7 +20,7 @@ public static class AirwayTests
     public static void OverdoseArrest_ChoosesNaloxone_WhenSkillAllows() =>
         Check.Equal("naloxone", Sel(Snap.Patient().WithBody("respiratoryarrest", 100).WithBody("opiateoverdose", 70).Unconscious().At(), Fx.Medic(skill: 80), Fx.InHand("antinarc")).Chosen!.Intervention.Id);
 
-    // Pela fórmula do XML, a naloxona (req 39) quase nunca falha; o que importa é não usá-la sem overdose.
+    // By the XML formula, naloxone (req 39) almost never fails; what matters is not using it without an overdose.
     public static void NaloxoneBlocked_WithoutOverdose() =>
         Check.True(Sel(Snap.Patient().WithBody("respiratoryarrest", 100).WithBody("opiateoverdose", 10).Unconscious().At(), Fx.Medic(), Fx.InHand("antinarc")).Rejected.Any(x => x.Id == "naloxone"));
 
@@ -31,7 +31,7 @@ public static class AirwayTests
         Check.Equal("bvm_oxygenite", Sel(Snap.Patient().WithBody("respiratoryarrest", 100).Unconscious().At(), Fx.Medic(),
             Fx.InHand("bvm", 100, ["oxygentank"]), Fx.InHand("bvm", 101, ["oxygenitetank"])).Chosen!.Intervention.Id);
 
-    // O NT põe o Ambu vazio no armário médico: sem carregar um tanque, a parada respiratória ficava sem tratamento e o médico parado.
+    // NT puts the empty BVM in the medical cabinet: without loading a tank, the respiratory arrest went untreated and the medic stood idle.
     public static void EmptyBvm_LooseTank_ChosenWithPreparation()
     {
         var r = Sel(Snap.Patient().WithBody("respiratoryarrest", 100).Unconscious().At(), Fx.Medic(), Fx.InWorld("bvm", 4, 300), Fx.InWorld("oxygentank", 6, 301));

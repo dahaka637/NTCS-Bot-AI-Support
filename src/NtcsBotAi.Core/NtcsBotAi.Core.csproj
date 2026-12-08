@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Núcleo puro: só BCL, sem nada do jogo (02 §3). O plugin compila estes mesmos fontes dentro da DLL dele. -->
+  <!-- Pure core: BCL only, nothing from the game (02 §3). The plugin compiles these same sources into its own DLL. -->
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
     <RootNamespace>NtcsBotAi.Core</RootNamespace>

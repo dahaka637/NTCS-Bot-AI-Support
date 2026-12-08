@@ -2,7 +2,7 @@ using NtcsBotAi.Core;
 
 namespace NtcsBotAi.Profiles.Neurotrauma;
 
-/// <summary>Perfil do Neurotrauma CS 2.0.15: pacotes de protocolos, tipos sanguíneos e contaminação.</summary>
+/// <summary>Neurotrauma CS 2.0.15 profile: protocol packs, blood types and contamination.</summary>
 public sealed class NeurotraumaProfile : IMedicalProfile
 {
     private static readonly Dictionary<string, BloodGroup> GroupByName = new()
@@ -22,37 +22,37 @@ public sealed class NeurotraumaProfile : IMedicalProfile
 
     public ISurgeryProfile Surgery { get; } = new NtSurgeryProfile();
 
-    /// <summary>O tipo sanguíneo é uma affliction oculta com o nome do grupo (ex.: <c>o_negative</c>).</summary>
+    /// <summary>The blood type is a hidden affliction named after the group (e.g. <c>o_negative</c>).</summary>
     public BloodGroup? BloodGroupOfAffliction(string afflictionId) => GroupByName.TryGetValue(afflictionId, out var group) ? group : null;
 
-    /// <summary><c>antibloodloss2</c> é O−; as demais bolsas seguem <c>bloodpack{grupo}_{rh}</c>.</summary>
+    /// <summary><c>antibloodloss2</c> is O−; the other packs follow <c>bloodpack{group}_{rh}</c>.</summary>
     public BloodGroup? BloodGroupOfItem(string itemId) =>
         itemId == NtIds.AntiBloodLoss2 ? BloodGroup.ONeg
         : itemId.StartsWith(NtIds.BloodPackPrefix, StringComparison.Ordinal) ? BloodGroupOfAffliction(itemId[NtIds.BloodPackPrefix.Length..])
         : null;
 
-    /// <summary>Dano neurológico em que o NT mata (pesquisa/02).</summary>
+    /// <summary>Neurological damage at which NT kills.</summary>
     private const float BrainDeath = 200;
 
-    /// <summary>Abaixo disto o dano neurológico praticamente não sobe: sem relógio de morte.</summary>
+    /// <summary>Below this the neurological damage barely rises: no death clock.</summary>
     private const float MinNeuroRate = 0.05f;
 
-    /// <summary>Hipoxemia a partir da qual reverter a causa conta como trabalho de volume (sangue, soro).</summary>
+    /// <summary>Hypoxemia from which reversing the cause counts as volume work (blood, saline).</summary>
     private const float HypoxemiaForVolume = 50;
 
-    /// <summary>Reverter uma parada cardíaca: RCP, adrenalina e desfibrilador com 20 a 40% por choque (5 s entre choques).</summary>
+    /// <summary>Reversing a cardiac arrest: CPR, adrenaline and defibrillator with 20 to 40% per shock (5 s between shocks).</summary>
     private const float ArrestReversalSeconds = 40;
 
-    /// <summary>Reverter uma parada respiratória: ventilar com o Ambu.</summary>
+    /// <summary>Reversing a respiratory arrest: ventilate with the BVM.</summary>
     private const float ApneaReversalSeconds = 10;
 
-    /// <summary>Reverter hipoxemia por pouco volume ou pressão: sangue ou soro.</summary>
+    /// <summary>Reversing hypoxemia caused by low volume or pressure: blood or saline.</summary>
     private const float VolumeReversalSeconds = 20;
 
     /// <summary>
-    /// Prognóstico sem tratamento (03 §2.6). O NT mata pelo dano neurológico (200), que sobe hipoxemia/100 + choque/100 por
-    /// segundo (pesquisa/02, AD:1643); com o coração ou a respiração parados, a hipoxemia vai a 100. O tempo para reverter
-    /// é o da causa mais demorada presente.
+    /// Prognosis without treatment (03 §2.6). NT kills through neurological damage (200), which rises hypoxemia/100 + shock/100 per
+    /// second; with the heart or breathing stopped, hypoxemia goes to 100. The time to reverse
+    /// is that of the slowest cause present.
     /// </summary>
     public Prognosis Prognose(PatientSnapshot snapshot)
     {
@@ -66,14 +66,14 @@ public sealed class NeurotraumaProfile : IMedicalProfile
     }
 
     /// <summary>
-    /// Inconsciente pelo NT (pesquisa/02): parada cardíaca, dano neurológico &gt; 100, hipoxemia &gt; 80 ou overdose de opioide &gt; 60;
-    /// ou desacordado pelo jogo base.
+    /// Unconscious by NT: cardiac arrest, neurological damage &gt; 100, hypoxemia &gt; 80 or opioid overdose &gt; 60;
+    /// or incapacitated by the base game.
     /// </summary>
     public bool Unconscious(PatientSnapshot snapshot) =>
         !snapshot.Vitals.Conscious || snapshot.Max(NtIds.CardiacArrest) > 0.1f || snapshot.Max(NtIds.Neurotrauma) > 100
         || snapshot.Max(NtIds.Hypoxemia) > 80 || snapshot.Max(NtIds.OpiateOverdose) > 60;
 
-    /// <summary>Na bolsa de estase o NT congela quase toda a progressão e força a parada a cada ciclo: não há o que tratar até sair dela.</summary>
+    /// <summary>In the stasis bag NT freezes almost all progression and forces arrest every cycle: there is nothing to treat until the patient is out of it.</summary>
     public bool Suspended(PatientSnapshot snapshot) => snapshot.Max(NtIds.Stasis) > 0;
 
     public bool IsContaminationTag(string tag) =>

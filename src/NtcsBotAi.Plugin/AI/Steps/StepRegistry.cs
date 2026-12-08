@@ -1,6 +1,6 @@
 namespace NtcsBotAi;
 
-/// <summary>Composição fixa dos passos na v1 (ADR-0013). Os handlers não têm estado.</summary>
+/// <summary>Fixed composition of the steps in v1 (ADR-0013). The handlers are stateless.</summary>
 internal static class StepRegistry
 {
     private static readonly IStepHandler Approach = new ApproachStep();
@@ -24,6 +24,6 @@ internal static class StepRegistry
         SessionStep.Cpr => Cpr,
         SessionStep.Surgery => Surgery,
         SessionStep.Release => Release,
-        _ => throw new InvalidOperationException($"passo {step} ainda não implementado"),
+        _ => throw new InvalidOperationException($"step {step} not implemented yet"),
     };
 }

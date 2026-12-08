@@ -1,7 +1,7 @@
 namespace NtcsBotAi.Core;
 
-/// <summary>Grupo clínico de uma condição; dá o peso da ameaça na seleção (03 §3).</summary>
+/// <summary>Clinical group of a condition; gives the threat weight in selection (03 §3).</summary>
 public enum Tier { M, A, R, C, D, O, K, X }
 
-/// <summary>Categoria de triagem do paciente, da mais leve à mais grave.</summary>
+/// <summary>Triage category of the patient, from mildest to most severe.</summary>
 public enum TriageCategory { None, Minor, Delayed, Urgent, Immediate }

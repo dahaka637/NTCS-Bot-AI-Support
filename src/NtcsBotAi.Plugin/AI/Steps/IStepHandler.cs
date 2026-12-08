@@ -1,8 +1,8 @@
 namespace NtcsBotAi;
 
 /// <summary>
-/// Um passo de execução do atendimento (ADR-0013). Sem estado próprio: tudo fica na sessão.
-/// <see cref="Enter"/> e <see cref="Exit"/> são idempotentes; resultados esperados viram <see cref="StepResult"/>, nunca exceção.
+/// An execution step of the treatment (ADR-0013). Stateless: everything lives in the session.
+/// <see cref="Enter"/> and <see cref="Exit"/> are idempotent; expected outcomes become <see cref="StepResult"/>, never an exception.
 /// </summary>
 internal interface IStepHandler
 {
@@ -30,5 +30,5 @@ internal readonly record struct StepResult(StepResultKind Kind, SessionStep Next
     internal static StepResult Cancel(string reason) => new(StepResultKind.Cancel, default, reason);
 }
 
-/// <summary>Estado de um subobjetivo do jogo criado por um passo.</summary>
+/// <summary>State of a game subobjective created by a step.</summary>
 internal enum ChildState { Running, Completed, Failed }

@@ -4,24 +4,24 @@ using NtcsBotAi.Core;
 namespace NtcsBotAi;
 
 /// <summary>
-/// Escolhe o tratamento e põe o item com o médico. Item no mundo: reserva, caminha até ele e, imediatamente antes de pegar,
-/// confere de novo que é seguro (FR-04): o GetItem do jogo pegaria sem essa checagem.
+/// Chooses the treatment and gets the item to the medic. Item in the world: reserves it, walks to it and, immediately before
+/// picking it up, checks again that it is safe (FR-04): the game's GetItem would pick it up without that check.
 /// </summary>
 internal sealed class AcquireStep : IStepHandler
 {
-    /// <summary>Durante a espera curta por uma nova dose, de quanto em quanto tempo selecionar de novo.</summary>
+    /// <summary>During the short wait for a redose, how often to select again.</summary>
     private const double WaitRecheckSeconds = 0.5;
 
-    /// <summary>Teto de uma espera curta seguida: passado isto, segue com a melhor opção disponível (nunca fica parado à toa).</summary>
+    /// <summary>Cap on a continuous short wait: after this, proceeds with the best available option (never idles for nothing).</summary>
     private const double MaxWaitSeconds = 5;
 
-    /// <summary>Durante a busca de um item, de quanto em quanto tempo reavaliar (o paciente pode piorar no caminho).</summary>
+    /// <summary>While fetching an item, how often to re-evaluate (the patient may worsen on the way).</summary>
     private const double RecheckSeconds = 1;
 
-    /// <summary>No máximo quantos itens a mais levar do mesmo armário numa viagem.</summary>
+    /// <summary>Maximum number of extra items to take from the same cabinet in one trip.</summary>
     private const int MaxExtraItems = 4;
 
-    /// <summary>O aviso de escalonamento sai no máximo uma vez a cada 120 s por paciente.</summary>
+    /// <summary>The escalation notice is issued at most once every 120 s per patient.</summary>
     private const double EscalationCooldownSeconds = 120;
 
     public SessionStep Step => SessionStep.Acquire;
@@ -31,35 +31,35 @@ internal sealed class AcquireStep : IStepHandler
     public StepResult Tick(StepContext ctx)
     {
         var session = ctx.Session;
-        // Checado a cada ciclo, não só na chegada: o paciente pode desmaiar ou o compartimento piorar durante o atendimento.
-        // O local é conferido de novo a cada 15 s (a água pode subir); o traje, sempre que o tanque acabar (ex.: numa RCP longa).
-        if (SecureStep.Due(ctx)) return StepResult.Advance(SessionStep.Secure, "assegurar o paciente");
+        // Checked every cycle, not only on arrival: the patient may pass out or the hull may worsen during treatment.
+        // The site is checked again every 15 s (water may rise); the suit, whenever the tank runs out (e.g. during a long CPR).
+        if (SecureStep.Due(ctx)) return StepResult.Advance(SessionStep.Secure, "secure the patient");
         if (session.Current is null && Choose(ctx) is { } noChoice) return noChoice;
         var chosen = session.Current!;
-        if (chosen.Item?.ItemEntityId is not { } itemId) return StepResult.Advance(SessionStep.Position, $"{chosen.Intervention.Id} não usa item");
-        if (ItemFinder.Resolve(itemId) is not { } item || item.Removed) return Reselect(ctx, "o item sumiu", null);
+        if (chosen.Item?.ItemEntityId is not { } itemId) return StepResult.Advance(SessionStep.Position, $"{chosen.Intervention.Id} uses no item");
+        if (ItemFinder.Resolve(itemId) is not { } item || item.Removed) return Reselect(ctx, "the item vanished", null);
         if (ItemFinder.IsWithMedic(ctx.Medic, item))
             return chosen.Content is { ItemEntityId: { } contentId } && !HasUsableContent(item, chosen) ? Recheck(ctx, chosen) ?? Load(ctx, item, chosen, contentId)
-                : StepResult.Advance(SessionStep.Position, $"com {item.Name}");
+                : StepResult.Advance(SessionStep.Position, $"with {item.Name}");
         if (Recheck(ctx, chosen) is { } switched) return switched;
 
         switch (ItemFetch.Fetch(ctx, item, out var shelf))
         {
             case FetchResult.Walking: return StepResult.Running();
-            case FetchResult.Reserved: return Reselect(ctx, "item reservado por outro ou inseguro", null);
-            case FetchResult.Unreachable: return Reselect(ctx, "item inalcançável", item);
-            case FetchResult.Unsafe: return Reselect(ctx, "não deu para pegar o item com segurança", item);
+            case FetchResult.Reserved: return Reselect(ctx, "item reserved by another or unsafe", null);
+            case FetchResult.Unreachable: return Reselect(ctx, "item unreachable", item);
+            case FetchResult.Unsafe: return Reselect(ctx, "could not take the item safely", item);
         }
         TakeExtras(ctx, item, shelf);
-        // Com conteúdo a pôr (o Ambu vazio), o próximo ciclo prepara o item antes de ir ao paciente.
-        return chosen.Content is not null ? StepResult.Running() : StepResult.Advance(SessionStep.Position, $"pegou {item.Name}");
+        // With content to load (the empty BVM), the next cycle prepares the item before going to the patient.
+        return chosen.Content is not null ? StepResult.Running() : StepResult.Advance(SessionStep.Position, $"picked up {item.Name}");
     }
 
     public void Exit(StepContext ctx) => ctx.CancelChildren();
 
     /// <summary>
-    /// Seleção para o paciente com os itens que o médico alcança; guarda a última para o <c>ntcsbotai patient</c>. A escolha atual
-    /// (ex.: a RCP em andamento) entra na histerese: só é trocada por outra bem melhor ou por ameaça de faixa mais alta.
+    /// Selection for the patient with the items the medic can reach; keeps the last one for <c>ntcsbotai patient</c>. The current choice
+    /// (e.g. the CPR in progress) enters the hysteresis: it is only replaced by a much better one or by a higher-band threat.
     /// </summary>
     internal static Selection Select(StepContext ctx)
     {
@@ -72,30 +72,30 @@ internal sealed class AcquireStep : IStepHandler
         return selection;
     }
 
-    /// <summary>Avisa que o paciente precisa de cirurgia quando este bot não vai operar (no máximo uma vez a cada 120 s).</summary>
+    /// <summary>Warns that the patient needs surgery when this bot will not operate (at most once every 120 s).</summary>
     private static void Escalate(StepContext ctx, Selection selection)
     {
         if (selection.Escalation is not { } escalation
             || ctx.Round.LastEscalation.TryGetValue(ctx.Patient.ID, out var last) && ctx.Now - last < EscalationCooldownSeconds) return;
         ctx.Round.LastEscalation[ctx.Patient.ID] = ctx.Now;
-        ctx.Round.Trace.Add(ctx.Medic.ID, ctx.Patient.ID, $"escalonar: {escalation}");
+        ctx.Round.Trace.Add(ctx.Medic.ID, ctx.Patient.ID, $"escalate: {escalation}");
         Speech.Escalation(ctx.Medic, ctx.Patient);
     }
 
     /// <summary>
-    /// Cirurgia (desenho da cirurgia §7.1): em andamento, volta a ela salvo ameaça imediata nos primeiros socorros; senão, entra
-    /// quando há procedimento possível para este bot e é a hora dele.
+    /// Surgery (surgery design §7.1): if in progress, returns to it unless there is an immediate threat for first aid; otherwise, enters
+    /// when there is a procedure possible for this bot and it is its turn.
     /// </summary>
-    /// <param name="planned">Este bot tem cirurgia em andamento ou possível (agora ou depois dos primeiros socorros).</param>
+    /// <param name="planned">This bot has surgery in progress or possible (now or after first aid).</param>
     private static StepResult? SurgeryEntry(StepContext ctx, Selection firstAid, out bool planned)
     {
         var session = ctx.Session;
         planned = session.Surgery is not null;
         if (session.Surgery is { } ongoing)
             return firstAid.Chosen is { Finding.Threat: >= TreatmentSelector.ImmediateThreat } ? null
-                : StepResult.Advance(SessionStep.Surgery, $"retoma a cirurgia: {ongoing.ProcedureId}");
+                : StepResult.Advance(SessionStep.Surgery, $"resumes surgery: {ongoing.ProcedureId}");
         var catalog = ctx.Round.ActiveCatalog;
-        // A exceção da ordem Aguardar é só para a emergência: cirurgia, não (ADR-0020).
+        // The Wait order exception is only for the emergency: not for surgery (ADR-0020).
         if (DutyReader.HasWaitOrder(ctx.Patient)) return null;
         if (Runtime.Profile?.Surgery is not { } profile || ctx.Round.AssessmentOf(ctx.Patient.ID) is not { } assessment
             || !assessment.Findings.Any(f => catalog.Procedures.Any(p => p.Treats.Contains(f.ConditionId)))) return null;
@@ -106,37 +106,37 @@ internal sealed class AcquireStep : IStepHandler
         ctx.Round.LastProcedureSelection[ctx.Patient.ID] = selection;
         if (selection.Chosen is not { } choice)
         {
-            // Pede o que falta só para quem corre risco: para casos leves a fala viraria ruído.
+            // Asks for what is missing only for those at risk: for mild cases the speech line would be noise.
             if (assessment.Category is TriageCategory.Immediate or TriageCategory.Urgent
                 && selection.Rejected.Select(r => Missing(r.Reason, profile)).FirstOrDefault(id => id is not null) is { } missing)
                 Speech.SurgeryNeeds(ctx.Medic, ctx.Patient, missing);
             return null;
         }
         planned = true;
-        // Aberto e não é hora de seguir (ex.: restaurador com o paciente instável): fecha em vez de deixar aberto esperando.
+        // Open and it is not time to proceed (e.g. restorative with an unstable patient): closes instead of leaving it open and waiting.
         if (ProcedureSelector.Now(assessment, firstAid, choice, context) is not { } now) return null;
         choice = now;
         session.Surgery = new SurgeryState(choice.Procedure.Id, choice.Site, choice.NeedsPropofol, choice.NeedsAnalgesia)
         {
-            // Quem chegou não pode seguir a cirurgia aberta: só fecha (desenho §7.3).
-            Closing = choice.CloseOnly ? "fechamento de emergência" : null,
+            // Whoever arrived cannot continue the open surgery: only closes (design §7.3).
+            Closing = choice.CloseOnly ? "emergency closing" : null,
         };
-        ctx.Round.Trace.Add(ctx.Medic.ID, ctx.Patient.ID, $"cirurgia escolhida: {choice.Procedure.Id} em {choice.Site} por {choice.Finding.ConditionId}"
-            + (choice.CloseOnly ? ", só fechar" : choice.NeedsPropofol ? ", com propofol" : choice.NeedsAnalgesia ? ", com analgesia" : ""));
-        return StepResult.Advance(SessionStep.Surgery, $"operar: {choice.Procedure.Id}");
+        ctx.Round.Trace.Add(ctx.Medic.ID, ctx.Patient.ID, $"surgery chosen: {choice.Procedure.Id} on {choice.Site} for {choice.Finding.ConditionId}"
+            + (choice.CloseOnly ? ", close only" : choice.NeedsPropofol ? ", with propofol" : choice.NeedsAnalgesia ? ", with analgesia" : ""));
+        return StepResult.Advance(SessionStep.Surgery, $"operate: {choice.Procedure.Id}");
     }
 
-    /// <summary>Item que faltou numa recusa da escolha de cirurgia (motivos do <see cref="ProcedureSelector"/>).</summary>
+    /// <summary>Item that was missing in a rejection of the surgery choice (reasons from <see cref="ProcedureSelector"/>).</summary>
     private static string? Missing(string reason, ISurgeryProfile profile) =>
-        reason == "sem kit cirúrgico" ? profile.KitItemId
-        : reason == "precisa de propofol" ? profile.AnestheticItemId
-        : reason.StartsWith("sem ", StringComparison.Ordinal) ? reason[4..]
+        reason == "no surgical kit" ? profile.KitItemId
+        : reason == "needs propofol" ? profile.AnestheticItemId
+        : reason.StartsWith("no ", StringComparison.Ordinal) ? reason[3..]
         : null;
 
-    /// <summary>Seleciona o tratamento; devolve um resultado só quando não há o que escolher ainda.</summary>
+    /// <summary>Selects the treatment; returns a result only when there is nothing to choose yet.</summary>
     private static StepResult? Choose(StepContext ctx)
     {
-        if (ctx.Round.AssessmentOf(ctx.Patient.ID) is null) return StepResult.Running(); // aguarda a primeira leitura
+        if (ctx.Round.AssessmentOf(ctx.Patient.ID) is null) return StepResult.Running(); // waits for the first reading
         var session = ctx.Session;
         if (ctx.Now < session.NextSelectAt) return StepResult.Running();
         var selection = Select(ctx);
@@ -144,10 +144,10 @@ internal sealed class AcquireStep : IStepHandler
         if (!planned) Escalate(ctx, selection);
         if (selection.Waiting)
         {
-            // Fica com o paciente: a opção melhor (ex.: ventilar de novo) libera em segundos; ir ao armário seria pior.
+            // Stays with the patient: the better option (e.g. ventilating again) frees up in seconds; going to the cabinet would be worse.
             if (!session.Waiting)
             {
-                ctx.Round.Trace.Add(ctx.Medic.ID, ctx.Patient.ID, "aguardando nova dose em vez de ir ao armário");
+                ctx.Round.Trace.Add(ctx.Medic.ID, ctx.Patient.ID, "waiting for redose instead of going to the cabinet");
                 session.WaitingSince = ctx.Now;
             }
             session.Waiting = true;
@@ -157,27 +157,27 @@ internal sealed class AcquireStep : IStepHandler
         session.Waiting = false;
         if (selection.Chosen is not { } chosen)
         {
-            var why = selection.Rejected.Count == 0 ? "nenhum achado" : string.Join("; ", selection.Rejected.Select(r => $"{r.Id}: {r.Reason}").Distinct().Take(4));
+            var why = selection.Rejected.Count == 0 ? "no findings" : string.Join("; ", selection.Rejected.Select(r => $"{r.Id}: {r.Reason}").Distinct().Take(4));
             ctx.Round.Failures.Remember(FailureMemory.NothingActionable(ctx.Medic.ID, ctx.Patient.ID), ctx.Now, FailureMemory.NothingActionableTtlSeconds);
-            // Vale para os outros também, salvo quando a seleção estava restrita ao que ameaça a vida (não-médico em outro).
+            // Applies to the others too, except when the selection was restricted to what threatens life (non-medic on another).
             if (DutyReader.MedicProfileOf(ctx.Medic, ctx.Patient, ctx.Manager) is { LifeSavingOnly: false } profile)
                 ctx.Round.Unactionable.Mark(ctx.Patient.ID, profile.MedicalSkill, ctx.Now, MissingItems(ctx, selection));
-            // Só pede item para ameaça imediata ou urgente: para casos leves a fala viraria ruído.
+            // Only asks for an item for an immediate or urgent threat: for mild cases the speech line would be noise.
             if (ctx.Round.AssessmentOf(ctx.Patient.ID)?.Category is TriageCategory.Immediate or TriageCategory.Urgent
-                && selection.Rejected.FirstOrDefault(r => r.Reason == "sem item").Id is { } missing
+                && selection.Rejected.FirstOrDefault(r => r.Reason == "no item").Id is { } missing
                 && ctx.Round.ActiveCatalog.Interventions.FirstOrDefault(i => i.Id == missing)?.ItemIds.FirstOrDefault() is { } itemId)
                 Speech.MissingItem(ctx.Medic, itemId);
-            return StepResult.Advance(SessionStep.Release, $"nada acionável ({why})");
+            return StepResult.Advance(SessionStep.Release, $"nothing actionable ({why})");
         }
         ctx.Session.Current = chosen;
         session.NextSelectAt = ctx.Now + RecheckSeconds;
-        ctx.Round.Trace.Add(ctx.Medic.ID, ctx.Patient.ID, $"escolha: {chosen.Intervention.Id} em {chosen.Site} com {chosen.Item?.ItemId ?? "nada"} ({chosen.Item?.Source})");
+        ctx.Round.Trace.Add(ctx.Medic.ID, ctx.Patient.ID, $"choice: {chosen.Intervention.Id} on {chosen.Site} with {chosen.Item?.ItemId ?? "nothing"} ({chosen.Item?.Source})");
         return null;
     }
 
     /// <summary>
-    /// Reavaliação durante a busca: ameaça de faixa mais alta, opção bem melhor ou a escolha que deixou de valer
-    /// trocam a busca; senão, <c>null</c> e a busca continua.
+    /// Re-evaluation during the fetch: a higher-band threat, a much better option or a choice that stopped being valid
+    /// switch the fetch; otherwise <c>null</c> and the fetch continues.
     /// </summary>
     private static StepResult? Recheck(StepContext ctx, Candidate chosen)
     {
@@ -185,11 +185,11 @@ internal sealed class AcquireStep : IStepHandler
         if (ctx.Now < session.NextSelectAt) return null;
         session.NextSelectAt = ctx.Now + RecheckSeconds;
         var fresh = Select(ctx);
-        var reason = !fresh.Waiting && fresh.Chosen is { } other && !TreatmentSelector.SameChoice(other, chosen) ? $"reavaliação: {other.Intervention.Id} antes"
-            : !TreatmentSelector.StillViable(fresh, chosen) ? "a escolha deixou de valer" : null;
+        var reason = !fresh.Waiting && fresh.Chosen is { } other && !TreatmentSelector.SameChoice(other, chosen) ? $"re-evaluation: {other.Intervention.Id} first"
+            : !TreatmentSelector.StillViable(fresh, chosen) ? "the choice is no longer valid" : null;
         if (reason is null)
         {
-            // Mesma escolha, conteúdo planejado diferente (o tanque escolhido sumiu ou outro ficou mais perto): segue com o novo.
+            // Same choice, different planned content (the chosen tank vanished or another got closer): proceeds with the new one.
             if ((fresh.Viable ?? fresh.Ranked).FirstOrDefault(c => TreatmentSelector.SameChoice(c, chosen)) is { } same
                 && same.Content?.ItemEntityId != chosen.Content?.ItemEntityId)
             {
@@ -203,54 +203,54 @@ internal sealed class AcquireStep : IStepHandler
         return Reselect(ctx, reason, null);
     }
 
-    /// <summary>O item já tem um conteúdo aceito pela intervenção e ainda utilizável.</summary>
+    /// <summary>The item already has content accepted by the intervention and still usable.</summary>
     private static bool HasUsableContent(Item item, Candidate chosen) =>
         chosen.Intervention.RequiredContent.TryGetValue(item.Prefab.Identifier.Value, out var accepted)
         && item.ContainedItems.Any(i => accepted.Contains(i.Prefab.Identifier.Value) && !ItemFinder.Depleted(i));
 
     /// <summary>
-    /// Prepara o item vazio ou gasto (o Ambu do armário, o tanque vazio, a bateria zerada do AED): busca o conteúdo escolhido pela
-    /// seleção, tira o que estiver gasto (ou não servir) e põe o novo.
+    /// Prepares the empty or depleted item (the cabinet's BVM, the empty tank, the AED's drained battery): fetches the content chosen by
+    /// the selection, removes what is depleted (or unsuitable) and loads the new one.
     /// </summary>
     private static StepResult Load(StepContext ctx, Item item, Candidate chosen, int contentId)
     {
-        if (ItemFinder.Resolve(contentId) is not { Removed: false } content) return Reselect(ctx, "o conteúdo sumiu", null);
-        // Conferido de novo antes de pôr: o tanque pode ter ido para um traje (até o do próprio médico) depois da escolha.
-        if (ItemFinder.InBreathingGear(content)) return Reselect(ctx, $"{content.Name} agora protege a respiração de alguém", content);
-        if (ItemFinder.Depleted(content)) return Reselect(ctx, $"{content.Name} está gasto", content);
+        if (ItemFinder.Resolve(contentId) is not { Removed: false } content) return Reselect(ctx, "the content vanished", null);
+        // Checked again before loading: the tank may have gone into a suit (even the medic's own) after the choice.
+        if (ItemFinder.InBreathingGear(content)) return Reselect(ctx, $"{content.Name} now protects someone's breathing", content);
+        if (ItemFinder.Depleted(content)) return Reselect(ctx, $"{content.Name} is depleted", content);
         if (!ItemFinder.IsWithMedic(ctx.Medic, content))
             return ItemFetch.Fetch(ctx, content, out _) switch
             {
                 FetchResult.Walking => StepResult.Running(),
                 FetchResult.Taken => StepResult.Running(),
-                FetchResult.Reserved => Reselect(ctx, "conteúdo reservado por outro ou inseguro", null),
-                _ => Reselect(ctx, "conteúdo inalcançável", content),
+                FetchResult.Reserved => Reselect(ctx, "content reserved by another or unsafe", null),
+                _ => Reselect(ctx, "content unreachable", content),
             };
-        // O compartimento costuma ter lugar para um só: o gasto (ou o que não serve a esta intervenção) sai para o médico ou para o chão.
+        // The compartment usually has room for only one: the depleted one (or one unsuitable for this intervention) goes to the medic or the floor.
         var accepted = chosen.Intervention.RequiredContent.TryGetValue(item.Prefab.Identifier.Value, out var ids) ? ids : [];
         foreach (var old in item.ContainedItems.Where(i => ItemFinder.Depleted(i) || !accepted.Contains(i.Prefab.Identifier.Value)).ToList())
         {
             if (!ItemFinder.StoreItem(ctx.Medic, old)) old.Drop(ctx.Medic);
-            ctx.Round.Trace.Add(ctx.Medic.ID, ctx.Patient.ID, $"{old.Name} tirado de {item.Name}");
+            ctx.Round.Trace.Add(ctx.Medic.ID, ctx.Patient.ID, $"{old.Name} removed from {item.Name}");
         }
-        if (item.OwnInventory?.TryPutItem(content, ctx.Medic) != true) return Reselect(ctx, $"não coube {content.Name} em {item.Name}", content);
-        ctx.Round.Trace.Add(ctx.Medic.ID, ctx.Patient.ID, $"{content.Name} posto em {item.Name} ({item.Prefab.Identifier})");
+        if (item.OwnInventory?.TryPutItem(content, ctx.Medic) != true) return Reselect(ctx, $"{content.Name} did not fit in {item.Name}", content);
+        ctx.Round.Trace.Add(ctx.Medic.ID, ctx.Patient.ID, $"{content.Name} loaded into {item.Name} ({item.Prefab.Identifier})");
         return StepResult.Running();
     }
 
-    /// <summary>Itens das intervenções recusadas por falta de item: quem carrega um deles não fica excluído pela marca.</summary>
+    /// <summary>Items of the interventions rejected for lack of an item: whoever carries one of them is not excluded by the mark.</summary>
     private static List<string> MissingItems(StepContext ctx, Selection selection) =>
-        [.. selection.Rejected.Where(r => r.Reason == "sem item").SelectMany(r => ctx.Round.ActiveCatalog.Find(r.Id)?.ItemIds ?? []).Distinct()];
+        [.. selection.Rejected.Where(r => r.Reason == "no item").SelectMany(r => ctx.Round.ActiveCatalog.Find(r.Id)?.ItemIds ?? []).Distinct()];
 
     /// <summary>
-    /// Leva junto, do mesmo armário, o que o paciente ainda precisa (as outras opções viáveis, de qualquer faixa): buscar um
-    /// item por viagem custava ~9 s cada, e um ferido com seis sangramentos não espera seis viagens.
+    /// Takes along, from the same cabinet, what the patient still needs (the other viable options, of any band): fetching one
+    /// item per trip cost ~9 s each, and a patient with six bleeds does not wait for six trips.
     /// </summary>
     private static void TakeExtras(StepContext ctx, Item taken, Inventory? shelf)
     {
         if (shelf?.Owner is not Item || !ctx.Round.LastSelection.TryGetValue(ctx.Patient.ID, out var selection)) return;
-        // Quantas aplicações distintas (intervenção, local) cada item cobre, menos o que o médico já carrega (inclusive o que
-        // acabou de pegar): sem descontar, ele enchia o bolso de bandagens a cada viagem.
+        // How many distinct applications (intervention, site) each item covers, minus what the medic already carries (including what
+        // was just picked up): without discounting, the medic filled their pockets with bandages on every trip.
         var need = (selection.Viable ?? selection.Ranked).Where(c => c.Item is { Source: ItemSource.World }).GroupBy(c => c.Item!.ItemId)
             .ToDictionary(g => g.Key, g => g.Any(c => c.Intervention.ReusableItem) ? 1 : g.Select(c => (c.Intervention.Id, c.Site)).Distinct().Count());
         var carried = ctx.Medic.Inventory.AllItems.SelectMany(i => i.ContainedItems.Prepend(i))
@@ -266,10 +266,10 @@ internal sealed class AcquireStep : IStepHandler
             carried[id] = have + 1;
             extras.Add(extra.Name);
         }
-        if (extras.Count > 0) ctx.Round.Trace.Add(ctx.Medic.ID, ctx.Patient.ID, $"levou junto: {string.Join(", ", extras)}");
+        if (extras.Count > 0) ctx.Round.Trace.Add(ctx.Medic.ID, ctx.Patient.ID, $"took along: {string.Join(", ", extras)}");
     }
 
-    /// <summary>Larga a escolha; o item problemático sai das opções deste médico por 30 s.</summary>
+    /// <summary>Drops the choice; the problematic item leaves this medic's options for 30 s.</summary>
     private static StepResult Reselect(StepContext ctx, string reason, Item? badItem)
     {
         if (badItem is not null)
@@ -279,7 +279,7 @@ internal sealed class AcquireStep : IStepHandler
         }
         ctx.Session.Current = null;
         ctx.CancelChildren();
-        ctx.Round.Trace.Add(ctx.Medic.ID, ctx.Patient.ID, $"nova escolha: {reason}");
+        ctx.Round.Trace.Add(ctx.Medic.ID, ctx.Patient.ID, $"new choice: {reason}");
         return StepResult.Running();
     }
 }

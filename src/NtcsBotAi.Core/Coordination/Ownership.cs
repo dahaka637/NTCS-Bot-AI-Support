@@ -1,18 +1,18 @@
 namespace NtcsBotAi.Core;
 
 /// <summary>
-/// Posse de pacientes: no máximo um médico por paciente, com mandato que expira (02 §6.1).
-/// Tempo em segundos de jogo, sempre por parâmetro.
+/// Ownership of patients: at most one medic per patient, with a mandate that expires (02 §6.1).
+/// Time in game seconds, always passed as a parameter.
 /// </summary>
 public sealed class Ownership
 {
-    /// <summary>Ativo sem marco novo por mais que isto → "sem progresso".</summary>
+    /// <summary>Active with no new milestone for longer than this → "no progress".</summary>
     public const double ProgressTimeoutSeconds = 20;
 
-    /// <summary>Suspenso por mais que isto → "graça vencida" (prazo absoluto).</summary>
+    /// <summary>Suspended for longer than this → "grace expired" (absolute deadline).</summary>
     public const double SuspendGraceSeconds = 10;
 
-    /// <summary>Mandato sem tentativa <c>Triggered</c> por mais que isto → "teto".</summary>
+    /// <summary>Mandate with no <c>Triggered</c> attempt for longer than this → "ceiling".</summary>
     public const double TenureWithoutTriggerSeconds = 60;
 
     private sealed class Mandate(AssignmentKey key, double now)
@@ -28,8 +28,8 @@ public sealed class Ownership
     private readonly Dictionary<int, Mandate> byPatient = new();
 
     /// <summary>
-    /// Falha se outro médico for o dono. Se a dupla já for dona (reconstrução do objetivo), devolve verdadeiro
-    /// e preserva o mandato e os marcos.
+    /// Fails if another medic is the owner. If the pair already owns (objective rebuild), returns true
+    /// and preserves the mandate and the milestones.
     /// </summary>
     public bool TryAcquire(AssignmentKey key, double now)
     {
@@ -38,13 +38,13 @@ public sealed class Ownership
         return true;
     }
 
-    /// <summary>Renova o progresso só com marco novo neste mandato; ignorado se suspenso.</summary>
+    /// <summary>Renews progress only with a new milestone in this mandate; ignored if suspended.</summary>
     public void ReportProgress(AssignmentKey key, string milestone, double now)
     {
         if (Active(key) is { } mandate && mandate.Milestones.Add(milestone)) mandate.LastProgress = now;
     }
 
-    /// <summary>Uma tentativa <c>Triggered</c> renova o progresso e o teto do mandato.</summary>
+    /// <summary>A <c>Triggered</c> attempt renews the mandate's progress and ceiling.</summary>
     public void ReportTriggered(AssignmentKey key, double now)
     {
         if (Active(key) is not { } mandate) return;
@@ -52,7 +52,7 @@ public sealed class Ownership
         mandate.TenureStart = now;
     }
 
-    /// <summary>Espera legítima do dono (jogador olhando a cirurgia, anestesia agindo): renova o progresso e o teto.</summary>
+    /// <summary>Legitimate wait by the owner (player watching the surgery, anesthesia taking effect): renews progress and ceiling.</summary>
     public void KeepAlive(AssignmentKey key, double now)
     {
         if (Active(key) is not { } mandate) return;
@@ -67,7 +67,7 @@ public sealed class Ownership
         mandate.SuspendedAt = now;
     }
 
-    /// <summary>Volta a ativo; o relógio de progresso recomeça.</summary>
+    /// <summary>Becomes active again; the progress clock restarts.</summary>
     public void Resume(AssignmentKey key, double now)
     {
         if (!IsOwner(key)) return;
@@ -84,15 +84,15 @@ public sealed class Ownership
 
     public bool IsOwner(AssignmentKey key) => byPatient.TryGetValue(key.PatientId, out var mandate) && mandate.Key == key;
 
-    /// <summary>Mandatos atuais (para diagnóstico).</summary>
+    /// <summary>Current mandates (for diagnostics).</summary>
     public IEnumerable<(AssignmentKey Key, bool Suspended)> Mandates => byPatient.Values.Select(m => (m.Key, m.Suspended));
 
-    /// <summary>Id do médico dono do paciente, ou <c>null</c>.</summary>
+    /// <summary>Id of the medic who owns the patient, or <c>null</c>.</summary>
     public int? OwnerOf(int patientId) => byPatient.TryGetValue(patientId, out var mandate) ? mandate.Key.MedicId : null;
 
     /// <summary>
-    /// Libera os mandatos vencidos e devolve cada um com o motivo de maior precedência:
-    /// "incapaz" → "sem progresso" → "graça vencida" → "teto" → "concluído".
+    /// Releases the expired mandates and returns each with the highest-precedence reason:
+    /// "incapable" → "no progress" → "grace expired" → "ceiling" → "completed".
     /// </summary>
     public IReadOnlyList<(AssignmentKey Key, string Reason)> Expire(double now, Func<int, bool> medicCanAct, Func<AssignmentKey, bool> stillNeeded)
     {
@@ -100,11 +100,11 @@ public sealed class Ownership
         foreach (var mandate in byPatient.Values)
         {
             var reason =
-                !medicCanAct(mandate.Key.MedicId) ? "incapaz" :
-                !mandate.Suspended && now - mandate.LastProgress > ProgressTimeoutSeconds ? "sem progresso" :
-                mandate.Suspended && now - mandate.SuspendedAt > SuspendGraceSeconds ? "graça vencida" :
-                now - mandate.TenureStart > TenureWithoutTriggerSeconds ? "teto" :
-                !stillNeeded(mandate.Key) ? "concluído" :
+                !medicCanAct(mandate.Key.MedicId) ? "incapable" :
+                !mandate.Suspended && now - mandate.LastProgress > ProgressTimeoutSeconds ? "no progress" :
+                mandate.Suspended && now - mandate.SuspendedAt > SuspendGraceSeconds ? "grace expired" :
+                now - mandate.TenureStart > TenureWithoutTriggerSeconds ? "ceiling" :
+                !stillNeeded(mandate.Key) ? "completed" :
                 null;
             if (reason is not null) expired.Add((mandate.Key, reason));
         }

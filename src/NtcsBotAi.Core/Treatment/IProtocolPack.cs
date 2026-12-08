@@ -1,15 +1,15 @@
 namespace NtcsBotAi.Core;
 
-/// <summary>Um pacote de protocolos de um domínio (hemorragia, circulação...): condições e intervenções.</summary>
+/// <summary>A protocol pack for one domain (hemorrhage, circulation...): conditions and interventions.</summary>
 public interface IProtocolPack
 {
     string Id { get; }
     IReadOnlyList<ConditionDef> Conditions { get; }
     IReadOnlyList<InterventionDef> Interventions { get; }
 
-    /// <summary>Cirurgias do pacote (desenho da cirurgia §7.1).</summary>
+    /// <summary>Surgeries of the pack (surgery design §7.1).</summary>
     IReadOnlyList<ProcedureDef> Procedures => [];
 
-    /// <summary>Afecções de etapa cirúrgica: um local com alguma delas está em cirurgia, e os primeiros socorros ficam fora dele.</summary>
+    /// <summary>Surgical-stage afflictions: a site with any of them is in surgery, and first aid stays away from it.</summary>
     IReadOnlyList<string> SurgicalStageIds => [];
 }

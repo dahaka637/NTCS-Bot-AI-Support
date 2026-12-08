@@ -5,8 +5,8 @@ using Microsoft.Xna.Framework;
 namespace NtcsBotAi;
 
 /// <summary>
-/// Atendimento de um paciente por um médico. Delega cada passo a um <see cref="IStepHandler"/> e hospeda os subobjetivos
-/// do jogo que os passos pedem. Só a instância com a geração atual mexe na sessão (02 §6.1).
+/// One medic's treatment of one patient. Delegates each step to an <see cref="IStepHandler"/> and hosts the game
+/// subobjectives that the steps request. Only the instance with the current generation touches the session (02 §6.1).
 /// </summary>
 internal sealed class TreatPatientObjective : AIObjective
 {
@@ -32,7 +32,7 @@ internal sealed class TreatPatientObjective : AIObjective
     public TreatPatientObjective(Character medic, Character patient, AIObjectiveManager manager, RoundCoordinator round, float priorityModifier)
         : base(medic, manager, priorityModifier)
     {
-        // A falha de um filho (ex.: caminho impossível) é tratada pelo passo; sem isto o jogo abandonaria este objetivo.
+        // A child's failure (e.g. impossible path) is handled by the step; without this the game would abandon this objective.
         AbandonWhenCannotCompleteSubObjectives = false;
         this.patient = patient;
         this.round = round;
@@ -44,10 +44,10 @@ internal sealed class TreatPatientObjective : AIObjective
         priority = ComputePriority;
         if (round.Ownership.TryAcquire(key, RoundCoordinator.Now))
         {
-            round.Trace.Add(medic.ID, patient.ID, reattached ? $"reanexado (geração {generation}, passo {session.Step})" : "atendimento iniciado");
+            round.Trace.Add(medic.ID, patient.ID, reattached ? $"reattached (generation {generation}, step {session.Step})" : "treatment started");
             return;
         }
-        round.Trace.Add(medic.ID, patient.ID, "posse de outro");
+        round.Trace.Add(medic.ID, patient.ID, "owned by another");
         Abandon = true;
     }
 
@@ -58,23 +58,23 @@ internal sealed class TreatPatientObjective : AIObjective
     public override void Update(float deltaTime)
     {
         base.Update(deltaTime);
-        Guard.Run("objetivo", updateChecks);
+        Guard.Run("objective", updateChecks);
     }
 
     protected override void Act(float deltaTime)
     {
         context.DeltaTime = deltaTime;
-        Guard.Run("passo", actStep);
+        Guard.Run("step", actStep);
     }
 
     protected override bool CheckObjectiveState() => done;
 
-    protected override float GetPriority() => Guard.Run("prioridade", priority, 0f);
+    protected override float GetPriority() => Guard.Run("priority", priority, 0f);
 
     protected override void OnAbandon()
     {
-        // Sessão encerrada de fora (degradado, desligado, posse perdida): nenhum bot fica segurando o paciente.
-        Guard.Run("abandonar", () =>
+        // Session ended from outside (degraded, disabled, ownership lost): no bot keeps holding the patient.
+        Guard.Run("abandon", () =>
         {
             CancelChildren();
             if (character.SelectedCharacter == patient) character.DeselectCharacter();
@@ -83,7 +83,7 @@ internal sealed class TreatPatientObjective : AIObjective
         base.OnAbandon();
     }
 
-    /// <summary>Cria o subobjetivo uma vez por chave e informa o estado dele. Recria se o jogo o tirou sem concluir (Reset).</summary>
+    /// <summary>Creates the subobjective once per key and reports its state. Recreates it if the game removed it without completing (Reset).</summary>
     internal ChildState RunChild(string childKey, Func<AIObjective> factory)
     {
         if (children.TryGetValue(childKey, out var child) && (child.State != ChildState.Running || subObjectives.Contains(child.Objective)))
@@ -96,13 +96,13 @@ internal sealed class TreatPatientObjective : AIObjective
         return ChildState.Running;
     }
 
-    /// <summary>O bot foi desviado: só a instância atual suspende a sessão; solta a seleção do paciente.</summary>
+    /// <summary>The bot was diverted: only the current instance suspends the session; releases the patient selection.</summary>
     internal void Suspend()
     {
         if (!IsCurrent) return;
         round.Ownership.Suspend(key, RoundCoordinator.Now);
         if (character.SelectedCharacter == patient) character.DeselectCharacter();
-        round.Trace.Add(key.MedicId, key.PatientId, "suspenso: o bot foi para outra tarefa");
+        round.Trace.Add(key.MedicId, key.PatientId, "suspended: the bot went to another task");
     }
 
     internal void CancelChildren()
@@ -117,13 +117,13 @@ internal sealed class TreatPatientObjective : AIObjective
         round.NoteIncapacitated(patient, RoundCoordinator.Now);
         if (!IsCurrent)
         {
-            // Substituída por outra instância ou sessão já encerrada: só larga os próprios filhos.
+            // Replaced by another instance or session already ended: only drops its own children.
             Abandon = true;
             return;
         }
-        var reason = patient.Removed || patient.IsDead ? "paciente morto"
-            : !Runtime.Active ? "NtcsBotAi desligado"
-            : !round.Ownership.IsOwner(key) ? "posse perdida"
+        var reason = patient.Removed || patient.IsDead ? "patient dead"
+            : !Runtime.Active ? "NTCS Bot AI Support disabled"
+            : !round.Ownership.IsOwner(key) ? "ownership lost"
             : null;
         if (reason is not null)
         {
@@ -134,7 +134,7 @@ internal sealed class TreatPatientObjective : AIObjective
         if (session.Step == SessionStep.Approach) ReportDistanceProgress();
     }
 
-    // Só uma faixa de distância menor que a melhor já alcançada vira marco novo (02 §6.1).
+    // Only a distance band smaller than the best already reached becomes a new milestone (02 §6.1).
     private void ReportDistanceProgress()
     {
         var bucket = (int)(Vector2.Distance(character.WorldPosition, patient.WorldPosition) / 100);
@@ -146,14 +146,14 @@ internal sealed class TreatPatientObjective : AIObjective
     private void ActStep()
     {
         if (Abandon || done || !IsCurrent) return;
-        // Primeira execução depois de uma suspensão: o mandato volta a ativo (sem efeito se não estava suspenso).
+        // First run after a suspension: the mandate becomes active again (no effect if it was not suspended).
         round.Ownership.Resume(key, RoundCoordinator.Now);
         var handler = StepRegistry.For(session.Step);
         if (entered != session.Step)
         {
             entered = session.Step;
             session.StepStartedAt = RoundCoordinator.Now;
-            round.Trace.Add(key.MedicId, key.PatientId, $"passo {session.Step}");
+            round.Trace.Add(key.MedicId, key.PatientId, $"step {session.Step}");
             handler.Enter(context);
         }
 

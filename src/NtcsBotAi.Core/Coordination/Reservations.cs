@@ -1,14 +1,14 @@
 namespace NtcsBotAi.Core;
 
-/// <summary>Reserva exclusiva de itens por dupla médico × paciente, com validade (FR-03).</summary>
+/// <summary>Exclusive reservation of items per medic × patient pair, with a validity period (FR-03).</summary>
 public sealed class Reservations
 {
-    /// <summary>Reserva sem renovação vence depois disto.</summary>
+    /// <summary>A reservation without renewal expires after this.</summary>
     public const double TtlSeconds = 60;
 
     private readonly Dictionary<int, (AssignmentKey Owner, double At)> byItem = new();
 
-    /// <summary>Reserva (ou renova) o item; falha se outra dupla tiver uma reserva válida.</summary>
+    /// <summary>Reserves (or renews) the item; fails if another pair has a valid reservation.</summary>
     public bool TryReserve(int itemId, AssignmentKey owner, double now)
     {
         if (IsReservedByOther(itemId, owner, now)) return false;
@@ -29,7 +29,7 @@ public sealed class Reservations
         foreach (var itemId in byItem.Where(kv => kv.Value.Owner == owner).Select(kv => kv.Key).ToList()) byItem.Remove(itemId);
     }
 
-    /// <summary>Id do médico que reservou o item, ou <c>null</c> se livre ou vencido.</summary>
+    /// <summary>Id of the medic who reserved the item, or <c>null</c> if free or expired.</summary>
     public int? ReservedBy(int itemId, double now) => Valid(itemId, now)?.Owner.MedicId;
 
     private (AssignmentKey Owner, double At)? Valid(int itemId, double now) =>

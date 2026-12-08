@@ -3,7 +3,7 @@ using NtcsBotAi.Core;
 
 namespace NtcsBotAi;
 
-/// <summary>Vai até o paciente. O progresso por faixa de distância é reportado no Update do objetivo, que roda todo quadro.</summary>
+/// <summary>Goes to the patient. Progress by distance band is reported in the objective's Update, which runs every frame.</summary>
 internal sealed class ApproachStep : IStepHandler
 {
     private const float CloseEnoughDistance = 100;
@@ -13,15 +13,15 @@ internal sealed class ApproachStep : IStepHandler
     public void Enter(StepContext ctx) { }
 
     public StepResult Tick(StepContext ctx) =>
-        // Autocuidado: o "ir até" do jogo com o próprio bot como alvo nunca termina, e o atendimento ficava parado aqui.
-        ctx.Patient == ctx.Medic ? StepResult.Advance(SessionStep.Acquire, "autocuidado")
+        // Self-care: the game's "go to" with the bot itself as the target never finishes, and the treatment stalled here.
+        ctx.Patient == ctx.Medic ? StepResult.Advance(SessionStep.Acquire, "self-care")
         : ctx.RunChild("goto-patient", () =>
             new AIObjectiveGoTo(ctx.Patient, ctx.Medic, ctx.Manager, repeat: false, getDivingGearIfNeeded: true, ctx.PriorityModifier)
             {
                 CloseEnough = CloseEnoughDistance,
             }) switch
         {
-            ChildState.Completed => StepResult.Advance(SessionStep.Acquire, "chegou"),
+            ChildState.Completed => StepResult.Advance(SessionStep.Acquire, "arrived"),
             ChildState.Failed => Unreachable(ctx),
             _ => StepResult.Running(),
         };
@@ -32,6 +32,6 @@ internal sealed class ApproachStep : IStepHandler
     {
         ctx.Round.Failures.Remember(FailureMemory.Unreachable(ctx.Medic.ID, ctx.Patient.ID), ctx.Now, FailureMemory.TtlSeconds);
         Speech.Unreachable(ctx.Medic, ctx.Patient);
-        return StepResult.Fail("inalcançável");
+        return StepResult.Fail("unreachable");
     }
 }

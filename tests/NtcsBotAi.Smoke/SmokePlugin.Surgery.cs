@@ -4,15 +4,15 @@ using Microsoft.Xna.Framework;
 namespace NtcsBotAi.Smoke;
 
 /// <summary>
-/// Modos de cirurgia (NTCSBOTAI_SMOKE=cirurgia, aguardar ou cirurgiao-caiu). Os pacientes ficam sob anestesia do NT (operáveis
-/// sem choque) e os médicos recebem kit cirúrgico, suturas e implantes.
+/// Surgery modes (NTCSBOTAI_SMOKE=surgery, wait-order or surgeon-down). The patients are under NT anesthesia (operable
+/// without shock) and the medics receive a surgical kit, sutures and implants.
 /// <list type="bullet">
-/// <item><c>cirurgia</c>: fratura de crânio, sangramento interno e corte arterial com torniquete; no fim, tudo curado e fechado.</item>
-/// <item><c>aguardar</c>: tripulante com a ordem Aguardar e sangrando; nenhum outro bot é atribuído a ele em 40 s.</item>
-/// <item><c>cirurgiao-caiu</c>: o cirurgião morre depois da incisão; outro retoma ou fecha, e nada fica aberto.</item>
-/// <item><c>gangrena</c>: perna necrosada (gangrena 60); amputada e fechada.</item>
-/// <item><c>saque</c>: como <c>cirurgiao-caiu</c>, mas o único material de cirurgia do submarino fica no corpo do cirurgião morto;
-/// o próximo pega dele e termina ou fecha.</item>
+/// <item><c>surgery</c>: skull fracture, internal bleeding and an arterial cut with a tourniquet; in the end, everything cured and closed.</item>
+/// <item><c>wait-order</c>: crew member with the Wait order and bleeding; no other bot is assigned to them within 40 s.</item>
+/// <item><c>surgeon-down</c>: the surgeon dies after the incision; another resumes or closes, and nothing is left open.</item>
+/// <item><c>gangrene</c>: necrotic leg (gangrene 60); amputated and closed.</item>
+/// <item><c>loot</c>: like <c>surgeon-down</c>, but the only surgical material in the submarine is on the dead surgeon's body;
+/// the next one takes it from there and finishes or closes.</item>
 /// </list>
 /// </summary>
 public sealed partial class SmokePlugin
@@ -23,15 +23,15 @@ public sealed partial class SmokePlugin
     private const float Anesthesia = 30;
 
     private static readonly string? SurgeryMode =
-        Environment.GetEnvironmentVariable("NTCSBOTAI_SMOKE") is var mode && mode is "cirurgia" or "aguardar" or "cirurgiao-caiu" or "gangrena" or "saque" ? mode : null;
+        Environment.GetEnvironmentVariable("NTCSBOTAI_SMOKE") is var mode && mode is "surgery" or "wait-order" or "surgeon-down" or "gangrene" or "loot" ? mode : null;
 
     private static readonly string[] SurgicalStages = ["surgeryincision", "clampedbleeding", "retractedskin", "drilledbones", "sawedbones"];
 
     private static readonly string[] SurgicalSupplies = ["surgerykit", "suture", "osteosynthesisimplants"];
 
-    private static bool Fallen => SurgeryMode is "cirurgiao-caiu" or "saque";
+    private static bool Fallen => SurgeryMode is "surgeon-down" or "loot";
 
-    /// <summary>Modo saque: o material que estava com o cirurgião morto, para ver com quem terminou.</summary>
+    /// <summary>Loot mode: the material that was with the dead surgeon, to see who ended up with it.</summary>
     private readonly List<ushort> lootIds = [];
     private Character? deadSurgeon;
     private double nextLootProbe;
@@ -47,15 +47,15 @@ public sealed partial class SmokePlugin
     private void StartSurgery(double now)
     {
         var medics = Bots().Where(IsMedic).ToList();
-        var count = SurgeryMode == "cirurgia" ? 3 : 1;
+        var count = SurgeryMode == "surgery" ? 3 : 1;
         var crew = Crew().Take(count).ToList();
-        if (crew.Count < count || SurgeryMode != "aguardar" && medics.Count == 0)
+        if (crew.Count < count || SurgeryMode != "wait-order" && medics.Count == 0)
         {
-            Say($"cirurgia: INCONCLUSIVO, {crew.Count} tripulantes e {medics.Count} médicos");
+            Say($"surgery: INCONCLUSIVE, {crew.Count} crew members and {medics.Count} medics");
             Finish();
             return;
         }
-        if (SurgeryMode != "aguardar")
+        if (SurgeryMode != "wait-order")
             foreach (var medic in medics) GiveSurgeryKit(medic);
         var anchor = medics.FirstOrDefault() ?? Bots().First(b => !crew.Contains(b));
         var hull = Hull.HullList
@@ -63,17 +63,17 @@ public sealed partial class SmokePlugin
             .MaxBy(h => Vector2.Distance(h.WorldPosition, anchor.WorldPosition));
         string[] labels = SurgeryMode switch
         {
-            "cirurgia" => ["crânio", "sangramento interno", "artéria"],
-            "aguardar" => ["aguardar"],
-            "gangrena" => ["gangrena"],
-            _ => ["crânio"],
+            "surgery" => ["skull", "internal bleeding", "artery"],
+            "wait-order" => ["wait-order"],
+            "gangrene" => ["gangrene"],
+            _ => ["skull"],
         };
         for (var i = 0; i < count; i++)
         {
             if (hull is not null) crew[i].TeleportTo(new Vector2(hull.WorldPosition.X + (i - 1) * 80, hull.WorldRect.Y - hull.Rect.Height + 60));
             surgeryPatients.Add((labels[i], crew[i]));
         }
-        Say($"cirurgia: modo {SurgeryMode}; médicos {string.Join(", ", medics.Select(m => $"{m.Name} (medicina {m.GetSkillLevel("medical".ToIdentifier()):0})"))}; pacientes em {hull?.DisplayName}");
+        Say($"surgery: mode {SurgeryMode}; medics {string.Join(", ", medics.Select(m => $"{m.Name} (medical skill {m.GetSkillLevel("medical".ToIdentifier()):0})"))}; patients in {hull?.DisplayName}");
         surgeryAt = now;
         nextSurgeryReport = now + 10;
     }
@@ -82,44 +82,44 @@ public sealed partial class SmokePlugin
     {
         if (surgeryAt < 0) return;
         var t = now - surgeryAt;
-        if (SurgeryMode == "saque" && deadSurgeon is not null && now >= nextLootProbe) ProbeLoot(now);
-        // Fere um segundo depois do teleporte, já no compartimento novo.
+        if (SurgeryMode == "loot" && deadSurgeon is not null && now >= nextLootProbe) ProbeLoot(now);
+        // Injures one second after the teleport, already in the new hull.
         if (!surgeryInjured && t >= 1)
         {
             surgeryInjured = true;
-            foreach (var (label, patient) in surgeryPatients) Say($"cirurgia: {label}: {Injure(label, patient)}");
+            foreach (var (label, patient) in surgeryPatients) Say($"surgery: {label}: {Injure(label, patient)}");
         }
         foreach (var bot in Character.CharacterList.Where(c => c.AIController is HumanAIController))
             foreach (var (label, patient) in surgeryPatients)
                 foreach (var line in FullTrace(bot).Where(l => l.Contains(patient.Name)))
-                    // No saque, o rastro inteiro do cirurgião: a busca do material no corpo é o que se quer ver.
-                    if ((Fallen || line.Contains("cirurgia") || line.Contains("atribuído") || line.Contains("operar") || line.Contains("escolha:") || line.Contains("aplicou")
-                            || line.Contains("veto") || line.Contains("nada acionável")) && seenSurgeryTrace.Add($"{bot.ID}|{line}"))
-                        Say($"cirurgia: [{bot.Name}] {line}");
-        if (SurgeryMode == "aguardar") TrackWaitOrder();
+                    // In loot mode, the surgeon's whole trace: the fetch of the material from the body is what we want to see.
+                    if ((Fallen || line.Contains("surgery") || line.Contains("assigned") || line.Contains("operate") || line.Contains("choice:") || line.Contains("applied")
+                            || line.Contains("veto") || line.Contains("nothing actionable")) && seenSurgeryTrace.Add($"{bot.ID}|{line}"))
+                        Say($"surgery: [{bot.Name}] {line}");
+        if (SurgeryMode == "wait-order") TrackWaitOrder();
         if (Fallen && surgeonKilledAt < 0) KillSurgeonAfterIncision(now);
         if (now >= nextSurgeryReport)
         {
             nextSurgeryReport = now + 10;
-            foreach (var (label, patient) in surgeryPatients) Say($"cirurgia: t={t:0} s: {label}: {SurgeryState(patient)}");
+            foreach (var (label, patient) in surgeryPatients) Say($"surgery: t={t:0} s: {label}: {SurgeryState(patient)}");
         }
 
-        var limit = SurgeryMode switch { "aguardar" => WaitOrderSeconds, "cirurgiao-caiu" or "saque" => FallenSeconds, _ => SurgerySeconds };
-        var settled = SurgeryMode is "cirurgia" or "gangrena" && surgeryInjured && t > 20 && surgeryPatients.All(p => Cured(p.Label, p.Patient) && OpenStages(p.Patient).Count == 0);
+        var limit = SurgeryMode switch { "wait-order" => WaitOrderSeconds, "surgeon-down" or "loot" => FallenSeconds, _ => SurgerySeconds };
+        var settled = SurgeryMode is "surgery" or "gangrene" && surgeryInjured && t > 20 && surgeryPatients.All(p => Cured(p.Label, p.Patient) && OpenStages(p.Patient).Count == 0);
         var fallenSettled = Fallen && surgeonKilledAt >= 0 && now - surgeonKilledAt > 20 && OpenStages(surgeryPatients[0].Patient).Count == 0;
         if (t < limit && !settled && !fallenSettled && surgeryPatients.All(p => !p.Patient.IsDead)) return;
         foreach (var (label, patient) in surgeryPatients)
         {
-            Say($"cirurgia: FIM {label}: {SurgeryState(patient)}; curado {Cured(label, patient)}; etapas abertas {OpenStages(patient).Count}");
-            foreach (var line in NtcsBotAi("PatientLines", patient.Name)) Say($"cirurgia: {label}: {line}");
+            Say($"surgery: END {label}: {SurgeryState(patient)}; cured {Cured(label, patient)}; open stages {OpenStages(patient).Count}");
+            foreach (var line in NtcsBotAi("PatientLines", patient.Name)) Say($"surgery: {label}: {line}");
         }
-        if (SurgeryMode == "aguardar")
-            Say($"cirurgia: FIM aguardar: outros bots atribuídos ao paciente: {(waitIntruders.Count == 0 ? "nenhum" : string.Join(", ", waitIntruders))}");
+        if (SurgeryMode == "wait-order")
+            Say($"surgery: END wait-order: other bots assigned to the patient: {(waitIntruders.Count == 0 ? "none" : string.Join(", ", waitIntruders))}");
         if (Fallen)
-            Say($"cirurgia: FIM cirurgião caído: {(surgeonKilledAt < 0 ? "a incisão não aconteceu" : $"morto {surgeonKilledAt - surgeryAt:0} s depois do início")}");
-        if (SurgeryMode == "saque")
-            Say($"cirurgia: FIM saque: material do corpo: {string.Join(", ", lootIds.Select(id => Entity.FindEntityByID(id) is Item { Removed: false } it
-                ? $"{it.Name} com {(it.GetRootInventoryOwner() as Character)?.Name ?? "ninguém"}" : $"#{id} usado"))}");
+            Say($"surgery: END surgeon down: {(surgeonKilledAt < 0 ? "the incision did not happen" : $"killed {surgeonKilledAt - surgeryAt:0} s after the start")}");
+        if (SurgeryMode == "loot")
+            Say($"surgery: END loot: material from the body: {string.Join(", ", lootIds.Select(id => Entity.FindEntityByID(id) is Item { Removed: false } it
+                ? $"{it.Name} with {(it.GetRootInventoryOwner() as Character)?.Name ?? "nobody"}" : $"#{id} used"))}");
         Finish();
     }
 
@@ -128,52 +128,52 @@ public sealed partial class SmokePlugin
         Apply(patient, LimbType.Torso, "anesthesia", Anesthesia);
         switch (label)
         {
-            case "crânio":
+            case "skull":
                 Apply(patient, LimbType.Head, "fracturedskull", 100);
                 break;
-            case "sangramento interno":
+            case "internal bleeding":
                 Apply(patient, LimbType.Torso, "internalbleeding", 50);
                 break;
-            case "gangrena":
+            case "gangrene":
                 Apply(patient, LimbType.LeftLeg, "gangrene", 60);
                 break;
-            case "artéria":
+            case "artery":
                 Apply(patient, LimbType.RightLeg, "arterialcut", 60);
                 Apply(patient, LimbType.RightLeg, "tourniqueted", 100);
                 break;
-            case "aguardar":
-                // Sem anestesia: um ferido comum, só que com a ordem Aguardar.
+            case "wait-order":
+                // No anesthesia: an ordinary wounded patient, except with the Wait order.
                 patient.CharacterHealth.ReduceAllAfflictionsOnAllLimbs(1000);
                 Apply(patient, LimbType.LeftArm, "bleeding", 30);
                 var order = OrderPrefab.Prefabs["wait"].CreateInstance(OrderPrefab.OrderTargetType.Entity, patient).WithManualPriority(CharacterInfo.HighestManualOrderPriority);
                 patient.SetOrder(order, isNewOrder: true, speak: false, force: true);
-                return $"{patient.Name} sangrando com a ordem Aguardar ({string.Join(", ", patient.CurrentOrders.Select(o => o.Identifier))})";
+                return $"{patient.Name} bleeding with the Wait order ({string.Join(", ", patient.CurrentOrders.Select(o => o.Identifier))})";
         }
-        return $"{patient.Name} sob anestesia {Anesthesia}";
+        return $"{patient.Name} under anesthesia {Anesthesia}";
     }
 
-    /// <summary>Qualquer bot além do próprio paciente atribuído a ele, pelo rastro do despacho.</summary>
+    /// <summary>Any bot other than the patient themselves assigned to them, by the dispatch trace.</summary>
     private void TrackWaitOrder()
     {
         var patient = surgeryPatients[0].Patient;
         foreach (var bot in Bots().Where(b => b != patient))
-            if (FullTrace(bot).Any(l => l.Contains(patient.Name) && l.Contains("atribuído pelo despacho")) && waitIntruders.Add(bot.ID))
-                Say($"cirurgia: aguardar: {bot.Name} foi atribuído ao paciente com Aguardar");
+            if (FullTrace(bot).Any(l => l.Contains(patient.Name) && l.Contains("assigned by dispatch")) && waitIntruders.Add(bot.ID))
+                Say($"surgery: wait-order: {bot.Name} was assigned to the patient with the Wait order");
     }
 
-    /// <summary>Mata quem fez a incisão no paciente, logo depois dela.</summary>
+    /// <summary>Kills whoever made the incision on the patient, right after it.</summary>
     private void KillSurgeonAfterIncision(double now)
     {
         var patient = surgeryPatients[0].Patient;
         if (!OpenStages(patient).Any(s => s.StartsWith("surgeryincision", StringComparison.Ordinal))) return;
-        var surgeon = Bots().FirstOrDefault(b => FullTrace(b).Any(l => l.Contains(patient.Name) && l.Contains("cirurgia: incise")));
+        var surgeon = Bots().FirstOrDefault(b => FullTrace(b).Any(l => l.Contains(patient.Name) && l.Contains("surgery: incise")));
         if (surgeon is null) return;
         surgeon.Kill(CauseOfDeathType.Unknown, null);
         surgeonKilledAt = now;
         deadSurgeon = surgeon;
-        Say($"cirurgia: cirurgião {surgeon.Name} morto depois da incisão; etapas abertas: {string.Join(", ", OpenStages(patient))}");
-        if (SurgeryMode != "saque") return;
-        // Só o corpo fica com material: o dos outros médicos e o dos armários sai do jogo.
+        Say($"surgery: surgeon {surgeon.Name} killed after the incision; open stages: {string.Join(", ", OpenStages(patient))}");
+        if (SurgeryMode != "loot") return;
+        // Only the body keeps material: that of the other medics and of the cabinets is removed from the game.
         var removed = 0;
         foreach (var item in Item.ItemList.Where(i => SurgicalSupplies.Contains(i.Prefab.Identifier.Value)).ToList())
         {
@@ -184,12 +184,12 @@ public sealed partial class SmokePlugin
                 removed++;
             }
         }
-        Say($"cirurgia: saque: {removed} itens de cirurgia retirados; no corpo de {surgeon.Name}: {lootIds.Count}");
+        Say($"surgery: loot: {removed} surgery items removed; on the body of {surgeon.Name}: {lootIds.Count}");
     }
 
     /// <summary>
-    /// Diagnóstico do saque: para cada médico vivo, as condições que o jogo exige para pegar um item do inventário do corpo
-    /// (Character.CanInteractWith(Item) → CanAccessInventory → IsInventoryAccessibleTo e CanInteractWith(corpo)).
+    /// Loot diagnostic: for each living medic, the conditions the game requires to take an item from the body's inventory
+    /// (Character.CanInteractWith(Item) → CanAccessInventory → IsInventoryAccessibleTo and CanInteractWith(corpse)).
     /// </summary>
     private void ProbeLoot(double now)
     {
@@ -198,27 +198,27 @@ public sealed partial class SmokePlugin
         var loot = lootIds.Select(id => Entity.FindEntityByID(id)).OfType<Item>().FirstOrDefault(i => !i.Removed && i.GetRootInventoryOwner() == corpse);
         if (loot is null) return;
         foreach (var medic in Bots().Where(IsMedic))
-            Say($"cirurgia: sonda: {medic.Name} a {Vector2.Distance(medic.WorldPosition, corpse.WorldPosition) / 100:0.0} m do corpo; item {loot.Name} "
-                + $"(oculto {loot.IsHidden}, interagível {loot.IsInteractable(medic)}); inventário travado {corpse.Inventory.Locked}; "
-                + $"acessível {corpse.IsInventoryAccessibleTo(medic)}; corpo selecionável {corpse.CanBeSelected}; "
-                + $"interage com o corpo {medic.CanInteractWith(corpse)}; interage com o item {medic.CanInteractWith(loot)}; pode interagir {medic.CanInteract}");
+            Say($"surgery: probe: {medic.Name} {Vector2.Distance(medic.WorldPosition, corpse.WorldPosition) / 100:0.0} m from the corpse; item {loot.Name} "
+                + $"(hidden {loot.IsHidden}, interactable {loot.IsInteractable(medic)}); inventory locked {corpse.Inventory.Locked}; "
+                + $"accessible {corpse.IsInventoryAccessibleTo(medic)}; corpse selectable {corpse.CanBeSelected}; "
+                + $"can interact with the corpse {medic.CanInteractWith(corpse)}; can interact with the item {medic.CanInteractWith(loot)}; can interact {medic.CanInteract}");
     }
 
     private static bool Cured(string label, Character patient) => label switch
     {
-        "crânio" => Strength(patient, "fracturedskull") <= 0,
-        "sangramento interno" => Strength(patient, "internalbleeding") < 20,
-        "artéria" => Strength(patient, "arterialcut") <= 0 && Strength(patient, "tourniqueted") <= 0,
-        "gangrena" => Strength(patient, "amputation_nt") > 0 && Strength(patient, "gangrene") < 50,
+        "skull" => Strength(patient, "fracturedskull") <= 0,
+        "internal bleeding" => Strength(patient, "internalbleeding") < 20,
+        "artery" => Strength(patient, "arterialcut") <= 0 && Strength(patient, "tourniqueted") <= 0,
+        "gangrene" => Strength(patient, "amputation_nt") > 0 && Strength(patient, "gangrene") < 50,
         _ => true,
     };
 
     private static string SurgeryState(Character patient) =>
-        $"{patient.Name} {(patient.IsDead ? "MORTO" : "vivo")}, consciente {!patient.IsUnconscious}, crânio {Strength(patient, "fracturedskull"):0}, "
-        + $"sangramento interno {Strength(patient, "internalbleeding"):0}, artéria {Strength(patient, "arterialcut"):0}, torniquete {Strength(patient, "tourniqueted"):0}, "
-        + $"gangrena {Strength(patient, "gangrene"):0}, amputado {Strength(patient, "amputation_nt") > 0}, "
-        + $"anestesia {Strength(patient, "anesthesia"):0}, choque {Strength(patient, "traumaticshock"):0}, perda de sangue {Strength(patient, "bloodloss"):0}; "
-        + $"etapas [{string.Join(", ", OpenStages(patient))}]";
+        $"{patient.Name} {(patient.IsDead ? "DEAD" : "alive")}, conscious {!patient.IsUnconscious}, skull {Strength(patient, "fracturedskull"):0}, "
+        + $"internal bleeding {Strength(patient, "internalbleeding"):0}, artery {Strength(patient, "arterialcut"):0}, tourniquet {Strength(patient, "tourniqueted"):0}, "
+        + $"gangrene {Strength(patient, "gangrene"):0}, amputated {Strength(patient, "amputation_nt") > 0}, "
+        + $"anesthesia {Strength(patient, "anesthesia"):0}, shock {Strength(patient, "traumaticshock"):0}, blood loss {Strength(patient, "bloodloss"):0}; "
+        + $"stages [{string.Join(", ", OpenStages(patient))}]";
 
     private static List<string> OpenStages(Character patient) =>
         patient.CharacterHealth.GetAllAfflictions(a => SurgicalStages.Contains(a.Identifier.Value) && a.Strength > 0)

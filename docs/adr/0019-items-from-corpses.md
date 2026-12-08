@@ -1,11 +1,11 @@
-# ADR-0019 — Itens do corpo de um morto
-- **Status:** Aceita (2026-12-08)
-- **Contexto (pedido do usuário):** o FR-04 proibia pegar item do inventário de qualquer outro personagem. A intenção era proteger o equipamento do jogador e o que um tripulante vivo está usando, mas a regra pegou também o corpo de quem morreu. Exemplo: o cirurgião morre com o kit e as suturas, e o próximo médico não pode usá-los; sem outro kit no submarino, só fecha a incisão. O usuário: "numa situação de vida ou morte, não vejo problema em pegar o item do corpo morto para ajudar a salvar uma vida". O próprio jogo deixa abrir o inventário de quem está caído ou morto (`Character.IsInventoryAccessibleTo`).
-- **Decisão:** o item de um personagem morto conta como item do submarino: o médico pode buscá-lo, com as mesmas checagens (reserva, condição, alcance, conferência antes de pegar). Personagem **vivo**, jogador ou bot, mesmo desmaiado, continua intocável. Vale para toda busca de item (primeiros socorros, cirurgia, tanque de oxigênio).
-- **Alternativas consideradas:**
-  - Só em emergência (paciente imediato ou urgente, ou cirurgia): mais regra para pouco ganho; o morto não precisa de nada, e o custo de ir até o corpo já entra na escolha como distância.
-  - Pegar também de vivo desmaiado: o item pode ser o que mantém aquele paciente vivo (torniquete, tanque do traje); fica de fora.
-- **Consequências:**
-  - (+) O material de quem morreu continua salvando vidas; o cirurgião que cai não leva o kit junto.
-  - (−) No multiplayer, o equipamento médico de um jogador morto pode ser usado por um bot antes de o jogador voltar para buscá-lo.
-- **Referências:** [01 FR-04](../01-visao-e-requisitos.md#4-requisitos-funcionais); `src/NtcsBotAi.Plugin/Game/ItemFinder.cs` (`IsSafeToTake`); smoke `NTCSBOTAI_SMOKE=saque`.
+# ADR-0019 — Items from a dead character's body
+- **Status:** Accepted (2026-12-08)
+- **Context (user request):** FR-04 forbade taking an item from the inventory of any other character. The intent was to protect the player's equipment and what a living crew member is using, but the rule also caught the body of someone who had died. Example: the surgeon dies with the kit and the sutures, and the next medic cannot use them; with no other kit in the sub, they can only close the incision. The user: "in a life-or-death situation, I see no problem in taking the item from the dead body to help save a life". The game itself lets you open the inventory of someone downed or dead (`Character.IsInventoryAccessibleTo`).
+- **Decision:** a dead character's item counts as a submarine item: the medic may fetch it, with the same checks (reservation, condition, reach, verification before picking up). A **living** character, player or bot, even unconscious, remains untouchable. This applies to every item fetch (first aid, surgery, oxygen tank).
+- **Alternatives considered:**
+  - Only in an emergency (immediate or urgent patient, or surgery): more rules for little gain; the dead need nothing, and the cost of going to the body already enters the choice as distance.
+  - Also taking from the living unconscious: the item may be what keeps that patient alive (tourniquet, suit tank); left out.
+- **Consequences:**
+  - (+) The dead person's supplies keep saving lives; the surgeon who goes down does not take the kit with them.
+  - (−) In multiplayer, a dead player's medical equipment may be used by a bot before the player returns to get it.
+- **References:** [01 FR-04](../01-vision-and-requirements.md#4-functional-requirements); `src/NtcsBotAi.Plugin/Game/ItemFinder.cs` (`IsSafeToTake`); smoke `NTCSBOTAI_SMOKE=loot`.

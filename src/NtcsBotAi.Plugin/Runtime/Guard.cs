@@ -3,8 +3,8 @@ using NtcsBotAi.Core;
 namespace NtcsBotAi;
 
 /// <summary>
-/// Protege todo ponto de entrada chamado pelo jogo: captura, registra e conta as exceções.
-/// Mais de 20 exceções em 60 s degradam o NtcsBotAi (02 §9).
+/// Protects every entry point called by the game: catches, logs and counts exceptions.
+/// More than 20 exceptions in 60 s degrade NtcsBotAi (02 §9).
 /// </summary>
 internal static class Guard
 {
@@ -42,9 +42,9 @@ internal static class Guard
 
     private static void OnException(string where, Exception ex)
     {
-        // O log é limitado por área; a contagem do disjuntor não.
-        Log.Error(where, "exceção capturada", ex);
+        // The log is throttled per area; the circuit breaker count is not.
+        Log.Error(where, "exception caught", ex);
         if (breaker.RecordFailure(Runtime.RealTime))
-            Runtime.Degrade($"mais de {BreakerLimit} exceções em {BreakerWindowSeconds} s (a última em \"{where}\")");
+            Runtime.Degrade($"more than {BreakerLimit} exceptions in {BreakerWindowSeconds} s (the last in \"{where}\")");
     }
 }

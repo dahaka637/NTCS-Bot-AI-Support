@@ -14,7 +14,7 @@ public static class SelectorTests
 
     public static void LifeSavingOnly_DoesNotFallBackToMinorWork()
     {
-        // Sem torniquete: o médico faz o que dá (luxação); o leigo socorrendo outro só cuida do que ameaça a vida.
+        // Without a tourniquet: the medic does what they can (dislocation); the layperson rescuing another only handles what threatens life.
         var s = Snap.Patient().With("arterialcut", BodySite.LeftArm, 20).With("dislocation", BodySite.RightArm, 50).WithBody("analgesia", 10).At();
         Check.True(Sel(s, Fx.Medic(), Fx.InHand("wrench")).Chosen?.Intervention.Id.StartsWith("wrench") == true);
         Check.True(Sel(s, Fx.Medic(isMedic: false) with { LifeSavingOnly = true }, Fx.InHand("wrench")).Chosen is null);
@@ -23,7 +23,7 @@ public static class SelectorTests
 
     public static void TreatedBleeding_OtherSiteGoesFirst()
     {
-        // Curativo eficaz há 1 s na perna esquerda: a direita, ainda sem curativo, vem antes de um segundo curativo na esquerda.
+        // Effective dressing 1 s ago on the left leg: the right, still without a dressing, comes before a second dressing on the left.
         var h = new DoseHistory();
         h.MarkTriggered(h.Record(1, 1, "bandage", BodySite.LeftLeg, 0, 2, 0).Id, 0);
         var s = Snap.Patient().With("bleeding", BodySite.LeftLeg, 60).With("bleeding", BodySite.RightLeg, 40).At(1);
@@ -33,7 +33,7 @@ public static class SelectorTests
 
     public static void WaitsForVentilation_InsteadOfFarTrip()
     {
-        // Parada respiratória, Ambu na mão usado há 1 s (nova dose em 2 s): esperar é melhor que ir buscar sangue longe.
+        // Respiratory arrest, BVM in hand used 1 s ago (redose in 2 s): waiting is better than going to fetch blood far away.
         var h = new DoseHistory();
         h.MarkTriggered(h.Record(1, 1, "bvm_oxygen", BodySite.Body, 0, 2, 0).Id, 0);
         var s = Snap.Patient().WithBody("respiratoryarrest", 100).WithBody("bloodloss", 60).Unconscious().At(1);
@@ -54,13 +54,13 @@ public static class SelectorTests
 
     public static void WaitsForReusableToolCooldown()
     {
-        // O Ambu do NT zera a condição por ~1 s depois do uso: é espera curta, não motivo para ir ao armário.
+        // The NT BVM resets the condition for ~1 s after use: it is a short wait, not a reason to go to the cabinet.
         var s = Snap.Patient().WithBody("respiratoryarrest", 100).With("burn", BodySite.LeftArm, 20).Unconscious().At(1);
         var bvm = Fx.InHand("bvm", 100, ["oxygentank"]) with { Ready = false };
         var a = Assessor.Assess(s, Fx.Nt.Conditions, null);
         var r = TreatmentSelector.Select(a, Fx.Medic(), [bvm, Fx.InWorld("ointment", 14, 201)], new DoseHistory(), 1, null, Fx.Nt);
         Check.True(r.Chosen is null && r.Waiting);
-        // Passado o teto da espera, segue com o que dá.
+        // Once the wait ceiling is passed, proceeds with what is available.
         Check.Equal("ointment", TreatmentSelector.Select(a, Fx.Medic(), [bvm, Fx.InWorld("ointment", 14, 201)], new DoseHistory(), 1, null, Fx.Nt, allowWait: false).Chosen?.Intervention.Id);
     }
 
@@ -74,7 +74,7 @@ public static class SelectorTests
 
     public static void DoesNotWait_ForLongLockout()
     {
-        // Adrenalina dada há 1 s (nova dose em 60 s): não espera; segue com o que dá.
+        // Adrenaline given 1 s ago (redose in 60 s): does not wait; proceeds with what is available.
         var h = new DoseHistory();
         h.MarkTriggered(h.Record(1, 1, "adrenaline", BodySite.Body, 0, 2, 0).Id, 0);
         var s = Snap.Patient().WithBody("cardiacarrest", 100).Unconscious().At(1);
@@ -115,9 +115,9 @@ public static class SelectorTests
     {
         var a = Assessor.Assess(Snap.Patient().With("bleeding", BodySite.LeftArm, 30).At(), Fx.Nt.Conditions, null);
         Selection Pick(Candidate? cur, params ItemOption[] it) => TreatmentSelector.Select(a, Fx.Medic(), it, new DoseHistory(), 1, cur, Fx.Nt);
-        var current = Pick(null, Fx.InWorld("antibleeding1", 3)).Chosen!;                                                                     // 0,45 / (1+3+2)
-        Check.Equal("bandage", Pick(current, Fx.InWorld("antibleeding1", 3), Fx.InWorld("antibleeding2", 5, 201)).Chosen!.Intervention.Id); // 0,6/8 → 1,0× → mantém
-        Check.Equal("plastiseal", Pick(current, Fx.InWorld("antibleeding1", 3), Fx.InHand("antibleeding2", 201)).Chosen!.Intervention.Id);  // 0,6/3 → 2,7× → troca
+        var current = Pick(null, Fx.InWorld("antibleeding1", 3)).Chosen!;                                                                     // 0.45 / (1+3+2)
+        Check.Equal("bandage", Pick(current, Fx.InWorld("antibleeding1", 3), Fx.InWorld("antibleeding2", 5, 201)).Chosen!.Intervention.Id); // 0.6/8 → 1.0× → keeps
+        Check.Equal("plastiseal", Pick(current, Fx.InWorld("antibleeding1", 3), Fx.InHand("antibleeding2", 201)).Chosen!.Intervention.Id);  // 0.6/3 → 2.7× → switches
     }
 
     public static void HigherBandFinding_PreemptsCurrentWithoutMargin()
@@ -145,7 +145,7 @@ public static class SelectorTests
     private static Selection Fresh(PatientSnapshot s, Candidate current, params ItemOption[] items) =>
         TreatmentSelector.Select(Assessor.Assess(s, Fx.Nt.Conditions, null), Fx.Medic(), items, new DoseHistory(), 0, current, Fx.Nt);
 
-    // outro resolveu o pneumotórax enquanto este médico chegava; a agulha não pode entrar.
+    // Another resolved the pneumothorax while this medic was arriving; the needle must not go in.
     public static void Needle_IndicationResolvedBeforeApply_NotViable()
     {
         var needle = Fx.InHand("needle");
@@ -155,7 +155,7 @@ public static class SelectorTests
         Check.True(TreatmentSelector.StillViable(Fresh(Snap.Patient().WithBody("pneumothorax", 40).Unconscious().At(), chosen, needle), chosen));
     }
 
-    // buscando gesso longe, o paciente para; a reavaliação troca pela reversão.
+    // Fetching a cast from far away, the patient arrests; the reassessment switches to the reversal.
     public static void FetchingCast_NewArrest_Preempts()
     {
         var cast = Fx.InWorld("gypsum", 10);
@@ -165,7 +165,7 @@ public static class SelectorTests
         Check.True(fresh.Chosen is { } other && !TreatmentSelector.SameChoice(other, chosen));
     }
 
-    // a cobertura de uma ameaça imediata só reordena entre emergências; nunca a põe atrás de um gesso.
+    // The cover of an immediate threat only reorders among emergencies; it never puts it behind a cast.
     public static void RespiratoryArrest_JustVentilated_StillBeatsFracture()
     {
         var h = new DoseHistory();
@@ -177,7 +177,7 @@ public static class SelectorTests
         Check.Equal("bvm_oxygen", r.Chosen?.Intervention.Id);
     }
 
-    // na hora de aplicar, preparo pendente (o Ambu que perdeu o tanque) não conta como pronto.
+    // At the time of applying, pending preparation (the BVM that lost its tank) does not count as ready.
     public static void StillViable_ForApply_RequiresNoPendingPreparation()
     {
         var arrest = Snap.Patient().WithBody("respiratoryarrest", 100).Unconscious().At();

@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Perfil do Neurotrauma CS: só o Core e a BCL (02 §3.2). O plugin compila estes mesmos fontes dentro da DLL dele. -->
+  <!-- Neurotrauma CS profile: only the Core and the BCL (02 §3.2). The plugin compiles these same sources into its own DLL. -->
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
     <RootNamespace>NtcsBotAi.Profiles.Neurotrauma</RootNamespace>

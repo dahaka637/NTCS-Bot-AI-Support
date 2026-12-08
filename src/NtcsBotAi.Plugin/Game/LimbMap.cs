@@ -3,10 +3,10 @@ using NtcsBotAi.Core;
 
 namespace NtcsBotAi;
 
-/// <summary>Converte entre membros do jogo e locais do corpo do Core.</summary>
+/// <summary>Converts between game limbs and the Core's body sites.</summary>
 internal static class LimbMap
 {
-    /// <summary>Mãos e antebraços contam como o braço; coxas e pés, como a perna; mandíbula, como a cabeça.</summary>
+    /// <summary>Hands and forearms count as the arm; thighs and feet, as the leg; jaw, as the head.</summary>
     internal static BodySite ToSite(LimbType type) => type switch
     {
         LimbType.Head or LimbType.Jaw => BodySite.Head,
@@ -18,9 +18,9 @@ internal static class LimbMap
     };
 
     /// <summary>
-    /// O membro que a interface de saúde do jogo passa ao tratar o local: o primeiro da mesma região de saúde, decepado ou não
-    /// (a coxa, na perna); para o corpo inteiro, o torso. O <c>GetLimb</c> do jogo pula membro decepado, e a explosão arranca a perna
-    /// abaixo do joelho: o bot passava nulo e o handler do NT falhava sem aplicar nada.
+    /// The limb the game's health interface passes when treating the site: the first of the same health region, severed or not
+    /// (the thigh, for the leg); for the whole body, the torso. The game's <c>GetLimb</c> skips a severed limb, and the explosion tears the leg off
+    /// below the knee: the bot passed null and NT's handler failed without applying anything.
     /// </summary>
     internal static Limb? FindLimb(Character character, BodySite site)
     {

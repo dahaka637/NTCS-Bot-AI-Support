@@ -1,17 +1,17 @@
-# ADR-0007 — Tentativas com três eixos e evidência por marcador
-- **Status:** Aceita (2026-12-05)
-- **Contexto:**
-  - O NT engole exceções dos handlers, então "retornou" não prova nada.
-  - Drogas entram ao longo de até 30 s, e o NT atualiza a cada 2 s (configurável), então reler logo depois de aplicar leva a dose dupla.
-  - Jogadores e a própria progressão mexem nas mesmas afflictions.
-  - O AED zera a fibrilação, mas reverte a parada só por chance.
-- **Decisão:**
-  - Cada tentativa tem **execução** (`Recorded` antes de aplicar → `Triggered`/`ExecutionFailed`/`Uncertain`), **entrega** (exposição até gatilho + duração + intervalo) e **desfecho** (observado nos achados, não na tentativa).
-  - A execução é provada por **marcadores específicos** (`tourniqueted`, `bandaged`, `plastercast`, `needlec`, níveis `af*`, bateria).
-  - `Uncertain` mantém lockout conservador: max(nova dose; entrega + 2 intervalos; 30 s).
-  - O histórico é por paciente; o estado observado vale antes do histórico.
-- **Alternativas consideradas:** verificar por queda de sintoma (delta genérico) foi rejeitado: é estocástico e sofre interferência de outros efeitos.
-- **Consequências:**
-  - (+) Sem dose dupla por leitura precipitada; falha real é distinguida de incerteza.
-  - (−) Doses de jogadores ainda entrando continuam invisíveis (limitação declarada).
-- **Referências:** [02 §6.3](../02-arquitetura.md#63-tentativas-e-exposição); [03 §6](../03-modelo-clinico.md#6-evidência-de-execução); debate rodadas 1–3.
+# ADR-0007 — Attempts on three axes and evidence by marker
+- **Status:** Accepted (2026-12-05)
+- **Context:**
+  - NT swallows exceptions from the handlers, so "returned" proves nothing.
+  - Drugs enter over up to 30 s, and NT updates every 2 s (configurable), so rereading right after applying leads to a double dose.
+  - Players and the progression itself touch the same afflictions.
+  - The AED clears fibrillation, but reverts arrest only by chance.
+- **Decision:**
+  - Each attempt has **execution** (`Recorded` before applying → `Triggered`/`ExecutionFailed`/`Uncertain`), **delivery** (exposure up to trigger + duration + interval) and **outcome** (observed in the findings, not in the attempt).
+  - Execution is proven by **specific markers** (`tourniqueted`, `bandaged`, `plastercast`, `needlec`, `af*` levels, battery).
+  - `Uncertain` keeps a conservative lockout: max(redose; delivery + 2 intervals; 30 s).
+  - The history is per patient; the observed state takes precedence over the history.
+- **Alternatives considered:** verifying by symptom drop (a generic delta) was rejected: it is stochastic and suffers interference from other effects.
+- **Consequences:**
+  - (+) No double dose from a hasty reading; a real failure is told apart from uncertainty.
+  - (−) Player doses still entering remain invisible (a declared limitation).
+- **References:** [02 §6.3](../02-architecture.md#63-attempts-and-exposure); [03 §6](../03-clinical-model.md#6-execution-evidence).

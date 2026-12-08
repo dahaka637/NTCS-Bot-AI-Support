@@ -5,8 +5,8 @@ using Microsoft.Xna.Framework;
 namespace NtcsBotAi;
 
 /// <summary>
-/// Log no console do jogo, no formato <c>[área] mensagem</c> (o jogo antepõe <c>[NtcsBotAi] [NtcsBotAi]</c>).
-/// No máximo uma mensagem por área a cada 5 s; a seguinte informa quantas foram contidas (05 §3).
+/// Log to the game console, in the format <c>[area] message</c> (the game prepends <c>[NtcsBotAi] [NtcsBotAi]</c>).
+/// At most one message per area every 5 s; the next one reports how many were suppressed (05 §3).
 /// </summary>
 internal static class Log
 {
@@ -33,6 +33,6 @@ internal static class Log
     private static void Write(string area, string message, Color? color)
     {
         if (console is null || !throttle.TryPass(area, Runtime.RealTime, out var suppressed)) return;
-        console.NewMessage(suppressed > 0 ? $"[{area}] {message} (+{suppressed} contidas)" : $"[{area}] {message}", color);
+        console.NewMessage(suppressed > 0 ? $"[{area}] {message} (+{suppressed} suppressed)" : $"[{area}] {message}", color);
     }
 }

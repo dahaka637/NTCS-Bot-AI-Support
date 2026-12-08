@@ -1,65 +1,64 @@
-# 02 — Arquitetura
+# 02 — Architecture
 
-> **Normativo.** Define a estrutura, os contratos e as invariantes do NtcsBotAi.
-> - "**Deve**" e "**nunca**" são obrigatórios.
-> - "**Pode**" é opcional.
-> - Valores clínicos (ameaças, habilidades, tempos de cada intervenção) estão em [03-modelo-clinico.md](03-modelo-clinico.md).
-> - As razões de cada decisão estão nos [ADRs](adr/README.md).
-> - Os fatos do jogo e do NT citados aqui estão provados em [pesquisa/](pesquisa/), com referências de arquivo e linha.
+> **Normative.** Defines the structure, contracts and invariants of NTCS Bot AI Support.
+> - "**Must**" and "**never**" are mandatory.
+> - "**May**" is optional.
+> - Clinical values (threats, skills, timings of each intervention) are in [03-clinical-model.md](03-clinical-model.md).
+> - The reasons behind each decision are in the [ADRs](adr/README.md).
 
-## 1. Contexto
+## 1. Context
 
 ```
-            ┌──────────────────────────── Processo do jogo (cliente SP ou DedicatedServer) ────────────────────────────┐
+            ┌──────────────────────────── Game process (SP client or DedicatedServer) ─────────────────────────────────┐
             │                                                                                                         │
             │  ┌─────────────── Barotrauma v1.15.34.1 ───────────────┐      ┌────── Neurotrauma CS 2.0.15 ──────┐     │
-            │  │ IA dos bots (AIObjectiveManager, objetivos)          │      │ (carregado pelo LuaCs)            │     │
-            │  │ Saúde (CharacterHealth, afflictions)                 │◄─────┤ estado clínico = afflictions      │     │
-            │  │ Itens (Item.ApplyTreatment, inventários)             │◄─────┤ prefix em Item.ApplyTreatment     │     │
-            │  │ Conteúdo (pacotes, filelist, dependências)           │      │ registro NTHuman, NTConfig        │     │
-            │  │ Plugins oficiais (factories, hooks, serviços)        │      └───────────────▲───────────────────┘     │
-            │  └───────────────▲──────────────────────────────────────┘                      │ leitura (reflexão,   │
-            │                  │ API pública / herança                                       │ só na sonda)         │
+            │  │ Bot AI (AIObjectiveManager, objectives)              │      │ (loaded by LuaCs)                 │     │
+            │  │ Health (CharacterHealth, afflictions)                │◄─────┤ clinical state = afflictions      │     │
+            │  │ Items (Item.ApplyTreatment, inventories)             │◄─────┤ prefix on Item.ApplyTreatment     │     │
+            │  │ Content (packages, filelist, dependencies)           │      │ NTHuman registry, NTConfig        │     │
+            │  │ Official plugins (factories, hooks, services)        │      └───────────────▲───────────────────┘     │
+            │  └───────────────▲──────────────────────────────────────┘                      │ read (reflection,    │
+            │                  │ public API / inheritance                                    │ probe only)          │
             │  ┌───────────────┴──────────────────────── NtcsBotAi ────────────────────────────┴───────────────────┐  │
-            │  │ factory da ordem "rescue" · objetivos próprios · leitura de afflictions · ApplyTreatment          │  │
+            │  │ "rescue" order factory · own objectives · affliction reading · ApplyTreatment                     │  │
             │  └───────────────────────────────────────────────────────────────────────────────────────────────────┘  │
             └─────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-**Pontos de contato permitidos** (e só estes; ver NFR-02):
+**Allowed points of contact** (and only these; see NFR-02):
 
-| Com quem | Como | Para quê |
+| With whom | How | What for |
 |---|---|---|
-| IA do jogo | `IAIObjectiveRegistrar` (factory da ordem `rescue`); herança de `AIObjectiveRescueAll` e `AIObjective`; subobjetivos públicos (`AIObjectiveGoTo`, `AIObjectiveGetItem`, `AIObjectiveContainItem`) | Entrar no comportamento médico de todos os bots |
-| Saúde | `CharacterHealth` (leitura de afflictions, por membro) | Percepção |
-| Itens | `Item.ApplyTreatment(user, alvo, limb)`; inventários; `Item.ItemList` | Tratar; obter suprimentos |
-| Plugin oficial | `ISimpleHookService`, `IDebugConsole`, `ISettingsService`, `IAIObjectiveRegistrar` | Ciclo de vida, diagnóstico, configuração |
-| Neurotrauma | IDs de afflictions e itens (dados); reflexão **só de leitura** no registro `NTHuman.NTHumans` e no `NTConfig` (sonda) | Protocolos; prontidão |
+| Game AI | `IAIObjectiveRegistrar` (factory of the `rescue` order); inheritance from `AIObjectiveRescueAll` and `AIObjective`; public subobjectives (`AIObjectiveGoTo`, `AIObjectiveGetItem`, `AIObjectiveContainItem`) | Enter the medical behavior of every bot |
+| Health | `CharacterHealth` (affliction reading, per limb) | Perception |
+| Items | `Item.ApplyTreatment(user, target, limb)`; inventories; `Item.ItemList` | Treat; obtain supplies |
+| Official plugin | `ISimpleHookService`, `IDebugConsole`, `ISettingsService`, `IAIObjectiveRegistrar` | Lifecycle, diagnostics, configuration |
+| Neurotrauma | Affliction and item IDs (data); **read-only** reflection on the `NTHuman.NTHumans` registry and on `NTConfig` (probe) | Protocols; readiness |
 
-## 2. Princípios
+## 2. Principles
 
-| # | Princípio | Consequência prática | ADR |
+| # | Principle | Practical consequence | ADR |
 |---|---|---|---|
-| P1 | **Fatos compartilhados, execução com autoridade local** | Um coordenador por rodada guarda avaliações, posses, reservas e doses; cada bot só executa o próprio atendimento, revalidando ao vivo. | [0003](adr/0003-fatos-compartilhados-execucao-local.md) |
-| P2 | **Núcleo puro** | Toda regra clínica e de coordenação vive em C# sem tipos do jogo, testável fora dele. | [0004](adr/0004-nucleo-puro-e-modulos.md) |
-| P3 | **Integração sem patch** | Só API pública ou herança; nada de Harmony, LuaCs, nem escrita em prefabs ou configuração alheia. | [0001](adr/0001-plugin-oficial-addon-separado.md), [0002](adr/0002-entrada-pela-factory-rescue.md) |
-| P4 | **Conhecimento isolado por perfil** | Tudo o que é específico do Neurotrauma fica no módulo de perfil; o núcleo é agnóstico ao mod médico. | [0005](adr/0005-protocolos-tipados-por-perfil.md) |
-| P5 | **Falha segura e explícita** | Cada ponto de entrada é protegido; falhas degradam com aviso; incerteza nunca vira "sucesso". | [0011](adr/0011-sonda-do-nt-e-modo-restrito.md) |
-| P6 | **Observável por padrão** | Toda decisão deixa rastro explicável (`ntcsbotai why`). | — |
-| P7 | **Estado com dono e escopo** | Estado mutável só existe no escopo do plugin (`Runtime`) ou da rodada (`RoundCoordinator`); nada estático solto. | — |
-| P8 | **Aberto para extensão, fechado para modificação** | Pacotes de protocolos, perfis médicos e passos de execução entram por pontos de extensão (§8). | [0013](adr/0013-passos-como-handlers.md) |
+| P1 | **Shared facts, execution under local authority** | One coordinator per round holds assessments, ownership, reservations and doses; each bot only executes its own treatment, revalidating live. | [0003](adr/0003-shared-facts-local-execution.md) |
+| P2 | **Pure core** | Every clinical and coordination rule lives in C# with no game types, testable outside the game. | [0004](adr/0004-pure-core-and-modules.md) |
+| P3 | **Integration without patching** | Public API or inheritance only; no Harmony, no LuaCs, no writes to other mods' prefabs or configuration. | [0001](adr/0001-official-plugin-separate-addon.md), [0002](adr/0002-entry-through-rescue-factory.md) |
+| P4 | **Knowledge isolated per profile** | Everything specific to Neurotrauma lives in the profile module; the core is agnostic to the medical mod. | [0005](adr/0005-typed-protocols-per-profile.md) |
+| P5 | **Safe and explicit failure** | Every entry point is guarded; failures degrade with a warning; uncertainty never becomes "success". | [0011](adr/0011-nt-probe-and-restricted-mode.md) |
+| P6 | **Observable by default** | Every decision leaves an explainable trace (`ntcsbotai why`). | — |
+| P7 | **State with an owner and a scope** | Mutable state exists only in the plugin scope (`Runtime`) or the round scope (`RoundCoordinator`); no loose statics. | — |
+| P8 | **Open for extension, closed for modification** | Protocol packs, medical profiles and execution steps enter through extension points (§8). | [0013](adr/0013-steps-as-handlers.md) |
 
-## 3. Módulos e dependências
+## 3. Modules and dependencies
 
-### 3.1 Projetos
+### 3.1 Projects
 
-| Projeto | Tipo | Conteúdo | Pode depender de |
+| Project | Type | Contents | May depend on |
 |---|---|---|---|
-| `NtcsBotAi.Core` | biblioteca `net8.0` | Domínio: modelo do paciente, avaliação clínica, seleção de tratamento, doses, coordenação, política | **só** BCL (`System.*`) |
-| `NtcsBotAi.Profiles.Neurotrauma` | biblioteca `net8.0` | Perfil do NT: IDs (`NtIds`), metadados (`NeurotraumaProfile`), pacotes de protocolos (`Packs/*`) | `NtcsBotAi.Core` + BCL |
-| `NtcsBotAi.Plugin` | **pasta de código** (sem csproj) | Adaptador do jogo: runtime, integração com o NT, percepção, IA, diagnóstico, configuração | Core, Profiles, DLLs do jogo |
-| `NtcsBotAi.Client` / `NtcsBotAi.Server` | csproj de build | Compilam Core + Profiles + Plugin numa **única DLL por lado**, contra `Barotrauma.dll` ou `DedicatedServer.dll` | — |
-| `NtcsBotAi.Tests` | console `net8.0` | Runner próprio e testes do Core, dos perfis e de arquitetura | Core, Profiles |
+| `NtcsBotAi.Core` | `net8.0` library | Domain: patient model, clinical assessment, treatment selection, doses, coordination, policy | **only** the BCL (`System.*`) |
+| `NtcsBotAi.Profiles.Neurotrauma` | `net8.0` library | NT profile: IDs (`NtIds`), metadata (`NeurotraumaProfile`), protocol packs (`Packs/*`) | `NtcsBotAi.Core` + BCL |
+| `NtcsBotAi.Plugin` | **code folder** (no csproj) | Game adapter: runtime, NT integration, perception, AI, diagnostics, configuration | Core, Profiles, game DLLs |
+| `NtcsBotAi.Client` / `NtcsBotAi.Server` | build csproj | Compile Core + Profiles + Plugin into a **single DLL per side**, against `Barotrauma.dll` or `DedicatedServer.dll` | — |
+| `NtcsBotAi.Tests` | `net8.0` console | Own runner and tests for the Core, the profiles and the architecture | Core, Profiles |
 
 ```
    NtcsBotAi.Core  ◄──────────  NtcsBotAi.Profiles.Neurotrauma
@@ -67,37 +66,37 @@
         │                               │
         └──────────  NtcsBotAi.Plugin  ──┘──────►  Barotrauma.dll / DedicatedServer.dll, BarotraumaCore.dll, XNATypes.dll
                             ▲
-              compilado por NtcsBotAi.Client / NtcsBotAi.Server (uma DLL por lado)
+              compiled by NtcsBotAi.Client / NtcsBotAi.Server (one DLL per side)
 ```
 
-**Por que fontes compiladas juntas, e não várias DLLs?** O loader oficial aceita assemblies extras, mas uma DLL por lado elimina riscos de resolução entre load contexts. As fronteiras continuam garantidas porque Core e Profiles **também** compilam isoladamente, nos próprios csproj, usados pelos testes. Ver [ADR-0004](adr/0004-nucleo-puro-e-modulos.md).
+**Why sources compiled together instead of several DLLs?** The official loader accepts extra assemblies, but one DLL per side removes resolution risks between load contexts. The boundaries are still enforced because Core and Profiles **also** compile in isolation, in their own csproj files, which the tests use. See [ADR-0004](adr/0004-pure-core-and-modules.md).
 
-### 3.2 Regras de dependência (verificadas)
-1. `NtcsBotAi.Core` **nunca** referencia o jogo, o NT, um perfil, Harmony ou LuaCs. Verificado pelo teste `ArchitectureTests.Core_ReferencesOnlyBcl`.
-2. Um perfil referencia **só** o Core e a BCL. Verificado por `ArchitectureTests.Profiles_ReferenceOnlyCoreAndBcl`.
-3. O Plugin é o **único** lugar que toca o jogo, e a pasta `Integration/<Perfil>/` é o **único** lugar do Plugin que conhece detalhes de runtime de um mod médico.
-4. A DLL publicada **nunca** referencia `0Harmony`, `MoonSharp` ou LuaCs. Verificado no `tools/deploy.sh`.
-5. Dentro do Core, as dependências seguem `Model ← Clinical ← Treatment`, `Model ← Doses ← Treatment`, `Treatment ← Profile` e `Clinical ← Policy ← Coordination`, sem ciclos. O `Assessor` recebe a lista de condições, nunca o `Catalog`.
+### 3.2 Dependency rules (verified)
+1. `NtcsBotAi.Core` **never** references the game, NT, a profile, Harmony or LuaCs. Verified by the test `ArchitectureTests.Core_ReferencesOnlyBcl`.
+2. A profile references **only** the Core and the BCL. Verified by `ArchitectureTests.Profiles_ReferenceOnlyCoreAndBcl`.
+3. The Plugin is the **only** place that touches the game, and the `Integration/<Profile>/` folder is the **only** place in the Plugin that knows runtime details of a medical mod.
+4. The published DLL **never** references `0Harmony`, `MoonSharp` or LuaCs. Verified in `tools/deploy.sh`.
+5. Inside the Core, dependencies follow `Model ← Clinical ← Treatment`, `Model ← Doses ← Treatment`, `Treatment ← Profile` and `Clinical ← Policy ← Coordination`, with no cycles. The `Assessor` receives the list of conditions, never the `Catalog`.
 
-### 3.3 Mapa de pastas e namespaces
+### 3.3 Folder and namespace map
 
 ```
 src/NtcsBotAi.Core/                         namespace NtcsBotAi.Core
-  Model/        BodySite, AfflictionReading, Vitals, PatientSnapshot, BloodGroup/Blood (só compatibilidade)
+  Model/        BodySite, AfflictionReading, Vitals, PatientSnapshot, BloodGroup/Blood (compatibility only)
   Clinical/     Tier, TriageCategory, Finding, ClinicalContext, ConditionDef, Assessment, Assessor
   Treatment/    SkillFormula/SkillMath, InterventionDef (+ BlockerContext, EtrContext), EvidenceInput/ExecutionSignal,
                 IProtocolPack, Catalog, ValidationReport, ItemOption, MedicProfile, Candidate/Selection, TreatmentSelector
-  Profile/      IMedicalProfile (contrato que cada perfil médico implementa)
+  Profile/      IMedicalProfile (contract that each medical profile implements)
   Doses/        ExecutionState, Attempt, DoseHistory
   Policy/       Mandate, DutyState, NtcsBotAiOptions, MandatePolicy, PriorityInput, PriorityPolicy
   Coordination/ AssignmentKey, Ownership, Reservations, FailureMemory, Dispatcher (+ PatientSlot, HelperSlot)
-  Resilience/   CircuitBreaker, Throttle (lógica pura do Guard e do Log, testada no runner)
+  Resilience/   CircuitBreaker, Throttle (pure logic of Guard and Log, tested in the runner)
 src/NtcsBotAi.Profiles.Neurotrauma/        namespace NtcsBotAi.Profiles.Neurotrauma
-  NtIds.cs, NeurotraumaProfile.cs (implementa IMedicalProfile: metadados, pacotes, sangue, contaminação)
-  Packs/        HemorrhagePack, CirculationPack (com as funções de ETR do NT), AirwayPack, OperationalPack, MaintenancePack
+  NtIds.cs, NeurotraumaProfile.cs (implements IMedicalProfile: metadata, packs, blood, contamination)
+  Packs/        HemorrhagePack, CirculationPack (with the NT's ETR functions), AirwayPack, OperationalPack, MaintenancePack
 src/NtcsBotAi.Plugin/                       namespace NtcsBotAi
-  NtcsBotAiPlugin.cs                        raiz de composição
-  Runtime/      Runtime, RoundCoordinator, Guard (usa o CircuitBreaker do Core), Readiness, Unloader
+  NtcsBotAiPlugin.cs                        composition root
+  Runtime/      Runtime, RoundCoordinator, Guard (uses the Core's CircuitBreaker), Readiness, Unloader
   Integration/  IMedicalRuntimeProbe, IItemInspector;  Neurotrauma/NtProbe, Neurotrauma/NtItemInspector
   Game/         LimbMap, PatientReader, DutyReader, ItemFinder
   AI/           RescueFactory, MedicRescueAllObjective, TreatPatientObjective, TreatmentSession
@@ -107,365 +106,365 @@ src/NtcsBotAi.Plugin/                       namespace NtcsBotAi
   Settings/     Settings
 ```
 
-## 4. Componentes
+## 4. Components
 
 ### 4.1 Core
 
-| Componente | Responsabilidade | Estado |
+| Component | Responsibility | State |
 |---|---|---|
-| `PatientSnapshot` | Foto imutável do paciente: leituras por local, sinais vitais, tipo sanguíneo | imutável |
-| `Assessor` | Converte o snapshot em achados (tier, ameaça) e categoria de triagem. **Única** definição de "crítico" | sem estado |
-| `IProtocolPack` / `Catalog` | Reúne as condições e intervenções dos pacotes; valida IDs contra o conteúdo carregado e desativa só o que falta | imutável depois de validado |
-| `IMedicalProfile` | Contrato de um perfil médico: metadados, pacotes, mapeamento de tipo sanguíneo e de contaminação, e o id da condição de parada (continuidade pós-parada). O Core não conhece IDs de nenhum mod | — |
-| `TreatmentSelector` | Escolhe a próxima intervenção: filtros rígidos → faixas → pontuação/ETR → desempate → histerese ([03 §4](03-modelo-clinico.md#4-algoritmo-de-seleção)) | sem estado |
-| `DoseHistory` | Tentativas com três eixos (execução, entrega, desfecho); lockouts; contagem para a vivacidade do NT | por rodada |
-| `Ownership` | Posse exclusiva por atribuição, com mandatos, marcos, suspensão e precedência de expiração | por rodada |
-| `Reservations` | Reserva exclusiva de itens por atribuição, com TTL | por rodada |
-| `FailureMemory` | Memórias com escopo e TTL: paciente inalcançável, item inalcançável e atribuição expirada (penalidade no despacho) | por rodada |
-| `Dispatcher` | Atribuição gulosa paciente → ajudante, com permanência | sem estado |
-| `MandatePolicy` / `PriorityPolicy` | O que cada bot pode fazer e com que prioridade de jogo | sem estado |
-| `ProcedureDef` / `ProcedurePlanner` | Receita de cirurgia e a próxima etapa pelo estado do paciente (qualquer cirurgião retoma); efeito de uma ação | imutável / sem estado |
-| `ProcedureSelector` / `SurgeonPolicy` / `AnesthesiaPlan` / `SurgeryHold` | Que cirurgia e quando; quem pode operar; preparo de anestesia; o que fazer quando o paciente fica intocável no meio ([ADR-0018](adr/0018-cirurgia-pelos-bots.md)) | sem estado |
-| `ISurgeryProfile` | Fatos da cirurgia do mod: kit, anestésico, analgésico, quando opera, anestesia segura, choque | — |
+| `PatientSnapshot` | Immutable snapshot of the patient: readings per site, vital signs, blood type | immutable |
+| `Assessor` | Converts the snapshot into findings (tier, threat) and a triage category. **Sole** definition of "critical" | stateless |
+| `IProtocolPack` / `Catalog` | Gathers the conditions and interventions of the packs; validates IDs against the loaded content and disables only what is missing | immutable once validated |
+| `IMedicalProfile` | Contract of a medical profile: metadata, packs, blood type and contamination mapping, and the id of the arrest condition (post-arrest continuity). The Core knows no mod's IDs | — |
+| `TreatmentSelector` | Chooses the next intervention: hard filters → bands → scoring/ETR → tie-break → hysteresis ([03 §4](03-clinical-model.md#4-selection-algorithm)) | stateless |
+| `DoseHistory` | Attempts on three axes (execution, delivery, outcome); lockouts; count for the NT liveness check | per round |
+| `Ownership` | Exclusive ownership per assignment, with mandates, marks, suspension and expiry precedence | per round |
+| `Reservations` | Exclusive item reservation per assignment, with TTL | per round |
+| `FailureMemory` | Memories with scope and TTL: unreachable patient, unreachable item and expired assignment (dispatch penalty) | per round |
+| `Dispatcher` | Greedy patient → helper assignment, with tenure | stateless |
+| `MandatePolicy` / `PriorityPolicy` | What each bot may do and with what game priority | stateless |
+| `ProcedureDef` / `ProcedurePlanner` | Surgery recipe and the next stage from the patient's state (any surgeon can resume); effect of an action | immutable / stateless |
+| `ProcedureSelector` / `SurgeonPolicy` / `AnesthesiaPlan` / `SurgeryHold` | Which surgery and when; who may operate; anesthesia preparation; what to do when the patient becomes untouchable midway ([ADR-0018](adr/0018-surgery-by-bots.md)) | stateless |
+| `ISurgeryProfile` | Surgery facts of the mod: kit, anesthetic, analgesic, when to operate, safe anesthesia, shock | — |
 
-### 4.2 Perfil do Neurotrauma
+### 4.2 Neurotrauma profile
 
-| Componente | Responsabilidade |
+| Component | Responsibility |
 |---|---|
-| `NtIds` | Todas as strings de afflictions e itens do NT usadas pelo NtcsBotAi (fonte única) |
-| `NeurotraumaProfile` | Implementa `IMedicalProfile`: metadados (nome do pacote, Workshop ID, versões suportadas), lista de pacotes, mapeamento de tipo sanguíneo e tags de contaminação |
-| `SurgeryPack` / `NtSurgeryProfile` | Achados cirúrgicos e procedimentos ([03 §13](03-modelo-clinico.md#13-cirurgia)); fatos de cirurgia do NT |
-| `Packs/*` | Cada um implementa `IProtocolPack` com as condições e intervenções de um domínio ([03 §7–8](03-modelo-clinico.md#7-catálogo-de-condições)); o `CirculationPack` define as funções de ETR com a mecânica do NT |
+| `NtIds` | All NT affliction and item strings used by NTCS Bot AI Support (single source) |
+| `NeurotraumaProfile` | Implements `IMedicalProfile`: metadata (package name, Workshop ID, supported versions), list of packs, blood type mapping and contamination tags |
+| `SurgeryPack` / `NtSurgeryProfile` | Surgical findings and procedures ([03 §13](03-clinical-model.md#13-surgery)); NT surgery facts |
+| `Packs/*` | Each implements `IProtocolPack` with the conditions and interventions of one domain ([03 §7–8](03-clinical-model.md#7-condition-catalog)); the `CirculationPack` defines the ETR functions using the NT's mechanics |
 
 ### 4.3 Plugin
 
-| Componente | Responsabilidade | Escopo |
+| Component | Responsibility | Scope |
 |---|---|---|
-| `NtcsBotAiPlugin` | Raiz de composição. **Único** lugar que chama `PluginServiceProvider.GetService`. Registra factory, hooks, comandos e configurações; monta o catálogo do perfil; faz o descarregamento | plugin |
-| `Runtime` | Estado do plugin: `Enabled`, `Degraded`, `Profile` (`IMedicalProfile`), `Probe`, `Inspector`, `Options`, catálogo montado, `Round` | plugin |
-| `RoundCoordinator` | Fatos compartilhados da rodada: catálogo validado e ativo, quadro de pacientes (com refresh prioritário), `Ownership`, `Reservations`, `DoseHistory`, `FailureMemory`, sessões, despacho, expirações, vivacidade, trace | rodada |
-| `Guard` / `CircuitBreaker` | Executa todo código de entrada protegido; conta falhas; leva ao modo degradado | plugin |
-| `Readiness` | Pacote do perfil ativo e a versão dele | sem estado |
-| `IMedicalRuntimeProbe` / `NtProbe` | Sonda só-leitura do runtime do mod médico (registro, configuração, prontidão de personagem, incluindo a heurística do perfil); modos reflexão ou heurístico (= restrito) | plugin |
-| `NtSurgeryPort` | Ferramentas do kit cirúrgico pela rotina dos botões do NT (reflexão sobre tipos públicos, com as checagens do servidor do NT); indisponível desliga a cirurgia | plugin |
-| `SurgeryReader` / `ItemFetch` | Contexto da escolha de cirurgia (quem opera, material, anestesia); busca segura de item (reservar, caminhar, reconferir, pegar), usada pela escolha de tratamento e pela cirurgia | sem estado |
-| `IItemInspector` / `NtItemInspector` | Detalhes de itens específicos do mod: prontidão, carga do AED por tipo de bateria, conteúdo, sangue e contaminação (via perfil) | sem estado |
-| `PatientReader` / `LimbMap` | Jogo → `PatientSnapshot`; membro ↔ `BodySite` | sem estado |
-| `DutyReader` | Jogo → `DutyState` (médico, ordens, combate, perigo, proteção) | sem estado |
-| `ItemFinder` | Opções de itens para o seletor (tempos até a mão, memória de itens inalcançáveis, detalhes via `IItemInspector`); checagens de segurança antes de obter, pegar e aplicar | sem estado |
-| `RescueFactory` | Responde à ordem `rescue` com `MedicRescueAllObjective` (ou `null`) | plugin |
-| `MedicRescueAllObjective` | Entrada de cada bot: alvos = atribuições do despacho + autocuidado; prioridade; instância canônica; suspensão | objetivo do bot |
-| `TreatPatientObjective` | Executa uma sessão: autoridade (geração), cancelamento, filhos; delega cada passo ao handler | objetivo do bot |
-| `TreatmentSession` | Estado de um atendimento por atribuição | rodada |
-| `IStepHandler` + `Steps/*` | Um handler por passo; contrato em §6.6 | sem estado |
-| `Log` / `Trace` / `Commands` / `Speech` | Logs com limite de frequência; rastro de decisões; console; falas com cooldown | plugin / rodada |
-| `Settings` | Configurações registradas via `ISettingsService` | plugin |
+| `NtcsBotAiPlugin` | Composition root. **Sole** place that calls `PluginServiceProvider.GetService`. Registers factory, hooks, commands and settings; builds the profile catalog; handles unloading | plugin |
+| `Runtime` | Plugin state: `Enabled`, `Degraded`, `Profile` (`IMedicalProfile`), `Probe`, `Inspector`, `Options`, built catalog, `Round` | plugin |
+| `RoundCoordinator` | Shared facts of the round: validated and active catalog, patient board (with priority refresh), `Ownership`, `Reservations`, `DoseHistory`, `FailureMemory`, sessions, dispatch, expirations, liveness, trace | round |
+| `Guard` / `CircuitBreaker` | Runs all guarded entry code; counts failures; leads to degraded mode | plugin |
+| `Readiness` | Package of the active profile and its version | stateless |
+| `IMedicalRuntimeProbe` / `NtProbe` | Read-only probe of the medical mod's runtime (registry, configuration, character readiness, including the profile's heuristic); reflection or heuristic (= restricted) modes | plugin |
+| `NtSurgeryPort` | Tools of the surgical kit through the NT's button routine (reflection over public types, with the NT's server checks); unavailable turns surgery off | plugin |
+| `SurgeryReader` / `ItemFetch` | Context of the surgery choice (who operates, material, anesthesia); safe item fetch (reserve, walk, recheck, pick up), used by treatment choice and by surgery | stateless |
+| `IItemInspector` / `NtItemInspector` | Mod-specific item details: readiness, AED charge by battery type, contents, blood and contamination (via the profile) | stateless |
+| `PatientReader` / `LimbMap` | Game → `PatientSnapshot`; limb ↔ `BodySite` | stateless |
+| `DutyReader` | Game → `DutyState` (medic, orders, combat, danger, protection) | stateless |
+| `ItemFinder` | Item options for the selector (times to hand, memory of unreachable items, details via `IItemInspector`); safety checks before obtaining, picking up and applying | stateless |
+| `RescueFactory` | Answers the `rescue` order with `MedicRescueAllObjective` (or `null`) | plugin |
+| `MedicRescueAllObjective` | Entry point of each bot: targets = dispatch assignments + self-care; priority; canonical instance; suspension | bot objective |
+| `TreatPatientObjective` | Runs one session: authority (generation), cancellation, children; delegates each step to its handler | bot objective |
+| `TreatmentSession` | State of one treatment per assignment | round |
+| `IStepHandler` + `Steps/*` | One handler per step; contract in §6.6 | stateless |
+| `Log` / `Trace` / `Commands` / `Speech` | Rate-limited logs; decision trace; console; speech with cooldown | plugin / round |
+| `Settings` | Settings registered via `ISettingsService` | plugin |
 
-## 5. Fluxos principais
+## 5. Main flows
 
-### 5.1 Inicialização do plugin
-1. `NtcsBotAiPlugin.Init` obtém os serviços oficiais e cria o `NtProbe`.
-2. Cria o perfil (`NeurotraumaProfile`) e o inspetor de itens, monta `Catalog.From(perfil.Packs)` e registra factory, hooks, comandos e configurações.
-3. Se algo falhar → `Runtime.Degrade(motivo)`. O plugin continua carregado, mas inerte.
+### 5.1 Plugin initialization
+1. `NtcsBotAiPlugin.Init` obtains the official services and creates the `NtProbe`.
+2. Creates the profile (`NeurotraumaProfile`) and the item inspector, builds `Catalog.From(profile.Packs)` and registers factory, hooks, commands and settings.
+3. If anything fails → `Runtime.Degrade(reason)`. The plugin stays loaded but inert.
 
-### 5.2 Rodada
+### 5.2 Round
 - **`RoundStarted`:**
-  - cria o `RoundCoordinator`;
-  - valida o catálogo contra `AfflictionPrefab.Prefabs`/`ItemPrefab.Prefabs` e guarda o catálogo ativo da rodada;
-  - checa a versão do perfil;
-  - chama `Probe.RetryIfHeuristic`.
-- **`RoundEnded`:** descarta o `RoundCoordinator` e todo o estado da rodada.
+  - creates the `RoundCoordinator`;
+  - validates the catalog against `AfflictionPrefab.Prefabs`/`ItemPrefab.Prefabs` and keeps the round's active catalog;
+  - checks the profile version;
+  - calls `Probe.RetryIfHeuristic`.
+- **`RoundEnded`:** discards the `RoundCoordinator` and all round state.
 
-### 5.3 Tick do coordenador (hook `PreUpdate`; só sem rede ou no servidor)
-
-```
-a cada frame  ─► percepção em fatias (≤ 4 pacientes/frame; refresh prioritário primeiro; cada um ≤ a cada 0,5 s) ─► Assessor → quadro
-a cada 0,25 s ─► Ownership.Expire (precedência §6.1) ─► penalidade na FailureMemory
-a cada 1 s    ─► Dispatcher.Assign ─► reatribuições explícitas ─► refresh do loop dos médicos afetados
-a cada 1 s    ─► DoseHistory.ExpireUnresolved ─► vivacidade do NT (§6.2)
-a cada 30 s   ─► Probe.RetryIfHeuristic (só em modo heurístico)
-```
-
-### 5.4 Um atendimento
+### 5.3 Coordinator tick (`PreUpdate` hook; only without network or on the server)
 
 ```
-Dispatcher atribui P ao médico M
+every frame   ─► sliced perception (≤ 4 patients/frame; priority refresh first; each ≤ every 0.5 s) ─► Assessor → board
+every 0.25 s  ─► Ownership.Expire (precedence §6.1) ─► penalty in FailureMemory
+every 1 s     ─► Dispatcher.Assign ─► explicit reassignments ─► refresh of the affected medics' loop
+every 1 s     ─► DoseHistory.ExpireUnresolved ─► NT liveness (§6.2)
+every 30 s    ─► Probe.RetryIfHeuristic (heuristic mode only)
+```
+
+### 5.4 A treatment session
+
+```
+Dispatcher assigns P to medic M
   └► MedicRescueAllObjective(M).IsValidTarget(P) = true ─► ObjectiveConstructor(P) ─► TreatPatientObjective
-        └► Attach(M,P) → sessão + geração ─► Ownership.TryAcquire
-              └► Act (folha): StepRegistry.For(sessão.Passo).Tick(ctx)
+        └► Attach(M,P) → session + generation ─► Ownership.TryAcquire
+              └► Act (leaf): StepRegistry.For(session.Step).Tick(ctx)
                     Approach → [Secure] → Acquire → Position → Apply → Verify ─┐
-                         ▲                                                    │ próxima intervenção
+                         ▲                                                    │ next intervention
                          └─────────────────────────────────────────────────────┘
-                    Cpr (contínuo enquanto for a escolha)        Release → Done
-                    Acquire → Surgery (procedimento inteiro; ameaça imediata no meio vai ao Acquire e volta)
+                    Cpr (continuous while it is the choice)        Release → Done
+                    Acquire → Surgery (whole procedure; an immediate threat midway goes to Acquire and back)
 ```
 
-### 5.5 Aplicação e verificação
-1. **`AcquireStep`:** `TreatmentSelector.Select` → reserva → checagens → `AIObjectiveGetItem(Item exato)` → nova checagem **imediatamente antes de pegar**.
-2. **`PositionStep`:** alcance de 100 unidades do paciente.
-3. **`ApplyStep`:** revalida (paciente vivo, posse, item, prontidão dos dois) → `SelectCharacter` → tempo de aplicação → **revalida de novo** → `DoseHistory.Record` → `ApplyTreatment(médico, paciente, limb real)` → solta a seleção → pede refresh prioritário do paciente.
-4. **`VerifyStep`:** lê o snapshot do quadro (sem ler o jogo a cada frame) e procura o marcador de evidência → `Triggered`, `ExecutionFailed` ou, no limite (contado do registro), `Uncertain` ([03 §6](03-modelo-clinico.md#6-evidência-de-execução)).
+### 5.5 Application and verification
+1. **`AcquireStep`:** `TreatmentSelector.Select` → reservation → checks → `AIObjectiveGetItem(exact Item)` → new check **immediately before picking up**.
+2. **`PositionStep`:** reach of 100 units from the patient.
+3. **`ApplyStep`:** revalidates (patient alive, ownership, item, readiness of both) → `SelectCharacter` → application time → **revalidates again** → `DoseHistory.Record` → `ApplyTreatment(medic, patient, real limb)` → releases the selection → requests a priority refresh of the patient.
+4. **`VerifyStep`:** reads the board snapshot (without reading the game every frame) and looks for the evidence marker → `Triggered`, `ExecutionFailed` or, at the limit (counted from the record), `Uncertain` ([03 §6](03-clinical-model.md#6-evidence-of-execution)).
 
-### 5.6 Descarregamento
+### 5.6 Unloading
 `Dispose`:
 1. `Enabled = false`.
-2. `Unloader.RemoveOurObjectives()`: remove só objetivos dos nossos tipos de `Objectives`, `CurrentOrders` e `DelayedObjectives` (público; para a corrotina com `CoroutineManager.StopCoroutines`, como o próprio jogo faz), solta seleções e libera reservas.
-3. Limpa todo o estado estático.
+2. `Unloader.RemoveOurObjectives()`: removes only objectives of our types from `Objectives`, `CurrentOrders` and `DelayedObjectives` (public; stops the coroutine with `CoroutineManager.StopCoroutines`, as the game itself does), releases selections and frees reservations.
+3. Clears all static state.
 
-Não reconstrói os objetivos alheios (ADR-0006).
+It does not rebuild other mods' objectives (ADR-0006).
 
-## 6. Contratos normativos
+## 6. Normative contracts
 
-### 6.1 Ciclo de vida, posse e sessões
+### 6.1 Lifecycle, ownership and sessions
 
-| Tópico | Contrato |
+| Topic | Contract |
 |---|---|
-| **Identidade** | A chave de um atendimento é `AssignmentKey(MedicId, PatientId)`. Posse, sessão, reservas e tentativas usam essa chave, **nunca** a instância do objetivo (o jogo recria filhos depois de `Reset`). |
-| **Instância canônica** | Se o bot tem a instância de **ordem** `rescue` (`objectiveManager.GetOrder<MedicRescueAllObjective>()`), a instância autônoma devolve prioridade 0 e não aceita alvos. |
-| **Aquisição** | `Ownership.TryAcquire(chave)` falha se outro médico for o dono. Se a própria chave já for dona (reconstrução), devolve `true` e **preserva** o mandato e os marcos. |
-| **Progresso** | Só **marcos novos** renovam o progresso, cada um uma vez por mandato: `acquire:{itemId}`, `pickup:{itemId}`, `dist:{faixa de 1 m}` (só faixa menor), `cpr:{bomba}`. Uma tentativa `Triggered` chama `ReportTriggered`. |
-| **Expiração** (decidida pelo coordenador a cada 0,25 s, nesta ordem) | 1) médico morto, removido, inconsciente, incapacitado ou atordoado → `"incapaz"`; 2) ativo sem progresso há > 20 s → `"sem progresso"`; 3) suspenso há > 10 s (prazo absoluto; evidência tardia **não** renova) → `"graça vencida"`; 4) > 60 s sem `Triggered` → `"teto"`; 5) sem achado acionável para este médico → `"concluído"`. |
-| **Penalidade pós-expiração** | Expiração por 2, 3 ou 4 grava `FailureMemory.Expired(médico, paciente)` por 30 s. O despacho **penaliza** a dupla (+5000 de custo): outro ajudante elegível assume; se não houver nenhum, o mesmo médico pode voltar. Isso quebra o ciclo "expira e retoma" sem deixar paciente sem atendimento. |
-| **Reatribuição** | Quando o despacho troca o médico de um paciente, o coordenador libera a posse antiga explicitamente e zera o `targetUpdateTimer` dos dois médicos. |
-| **Autoridade (geração)** | `Attach(chave)` incrementa a geração da sessão. Cada `TreatPatientObjective` guarda a sua. Liberar reservas, suspender ou encerrar a sessão **só** vale se `IsCurrent(chave, geração)`. Uma instância substituída só limpa os **próprios** filhos. |
-| **Reset** | `MedicRescueAllObjective.Reset()` faz `Objectives.Clear()` e depois `base.Reset()`; `ResetWhenClearingIgnoreList => false`; `IgnoreListClearInterval => 10 s`. As exclusões vêm da `FailureMemory`. |
-| **Cancelamento** | Checado em `Update` (todo frame, barato, porque roda mesmo sem estar selecionado), antes de obter o item, **imediatamente antes de pegar** e **imediatamente antes de aplicar**. Gatilhos: paciente morto ou removido, posse perdida, rodada acabando, addon degradado. |
-| **Limpeza** | Idempotente: soltar a seleção (se for o nosso paciente), liberar as reservas da atribuição (com autoridade), abandonar os filhos, registrar o desfecho. |
-| **Desfechos** | `Completed`, `Failed(motivo)`, `Cancelled(motivo)`, `Suspended`: distintos no trace e na `FailureMemory`. |
-| **Suspensão** | Só o objetivo de topo recebe `OnDeselected`; ele repassa a cada filho vivo **da própria instância**, que suspende a sessão só se tiver a geração atual e solta a seleção do seu paciente. |
+| **Identity** | The key of a treatment is `AssignmentKey(MedicId, PatientId)`. Ownership, session, reservations and attempts use this key, **never** the objective instance (the game recreates children after `Reset`). |
+| **Canonical instance** | If the bot has the `rescue` **order** instance (`objectiveManager.GetOrder<MedicRescueAllObjective>()`), the autonomous instance returns priority 0 and accepts no targets. |
+| **Acquisition** | `Ownership.TryAcquire(key)` fails if another medic is the owner. If the key itself already owns (rebuild), it returns `true` and **preserves** the mandate and the marks. |
+| **Progress** | Only **new marks** renew progress, each once per mandate: `acquire:{itemId}`, `pickup:{itemId}`, `dist:{1 m band}` (smaller band only), `cpr:{compression}`. A `Triggered` attempt calls `ReportTriggered`. |
+| **Expiry** (decided by the coordinator every 0.25 s, in this order) | 1) medic dead, removed, unconscious, incapacitated or stunned → `"incapable"`; 2) active with no progress for > 20 s → `"no progress"`; 3) suspended for > 10 s (absolute deadline; late evidence does **not** renew) → `"grace expired"`; 4) > 60 s without `Triggered` → `"ceiling"`; 5) no actionable finding for this medic → `"completed"`. |
+| **Post-expiry penalty** | Expiry by 2, 3 or 4 writes `FailureMemory.Expired(medic, patient)` for 30 s. Dispatch **penalizes** the pair (+5000 cost): another eligible helper takes over; if there is none, the same medic may come back. This breaks the "expires and resumes" cycle without leaving a patient unattended. |
+| **Reassignment** | When dispatch swaps a patient's medic, the coordinator explicitly releases the old ownership and zeroes the `targetUpdateTimer` of both medics. |
+| **Authority (generation)** | `Attach(key)` increments the session generation. Each `TreatPatientObjective` keeps its own. Releasing reservations, suspending or ending the session **only** counts if `IsCurrent(key, generation)`. A replaced instance only cleans up its **own** children. |
+| **Reset** | `MedicRescueAllObjective.Reset()` does `Objectives.Clear()` and then `base.Reset()`; `ResetWhenClearingIgnoreList => false`; `IgnoreListClearInterval => 10 s`. Exclusions come from the `FailureMemory`. |
+| **Cancellation** | Checked in `Update` (every frame, cheap, because it runs even when not selected), before obtaining the item, **immediately before picking up** and **immediately before applying**. Triggers: patient dead or removed, ownership lost, round ending, addon degraded. |
+| **Cleanup** | Idempotent: release the selection (if it is our patient), free the assignment's reservations (with authority), abandon the children, record the outcome. |
+| **Outcomes** | `Completed`, `Failed(reason)`, `Cancelled(reason)`, `Suspended`: distinct in the trace and in the `FailureMemory`. |
+| **Suspension** | Only the top objective receives `OnDeselected`; it forwards to each live child **of its own instance**, which suspends the session only if it holds the current generation and releases the selection of its patient. |
 
-### 6.2 Prontidão, modos e perfil de runtime
+### 6.2 Readiness, modes and runtime profile
 
-| Situação | Comportamento |
+| Situation | Behavior |
 |---|---|
-| **Conteúdo do perfil ausente** (IDs exigidos não existem) | Só as entradas afetadas são desativadas (`ValidationReport`); aviso no `ntcsbotai status`. |
-| **Versão do perfil não suportada** | Aviso uma vez por rodada; segue funcionando (a validação de IDs é a proteção real). |
-| **Sonda em modo reflexão** | `IsRegistered(personagem)` vem do registro do NT; configuração lida (`NT_Calculations`, `NT_vanillaSkillCheck`, `NT_UpdateInterval_High`). |
-| **Sonda em modo heurístico** (falha de reflexão) | "Registrado" ≈ `luabotomy` + ≥ 2 s desde o spawn; **modo restrito**: intervenções com `NeedsModProcessing` desativadas; gate de risco com a fórmula de skill mais pessimista; nova tentativa da sonda a cada rodada e a cada 30 s. |
-| **`NT_Calculations` desligado** | Modo restrito (a fisiologia não roda, mas os handlers dos itens sim). |
-| **Vivacidade** | 3 tentativas `Uncertain` seguidas de intervenções com `UsesProfileHandler`, em pacientes distintos → NT "sem resposta": essas intervenções são desativadas, com aviso. |
-| **Personagem pronto** | Paciente **e** socorrista registrados. Sem isso, a intervenção do NT não é tentada. |
-| **Modo degradado** | Circuit breaker (> 20 exceções em 60 s) ou falha de inicialização: a factory devolve `null`, as sessões ativas são canceladas com limpeza e o `status` mostra o motivo. **Não há promessa de fallback.** |
+| **Profile content missing** (required IDs do not exist) | Only the affected entries are disabled (`ValidationReport`); warning in `ntcsbotai status`. |
+| **Unsupported profile version** | Warns once per round; keeps working (ID validation is the real protection). |
+| **Probe in reflection mode** | `IsRegistered(character)` comes from the NT registry; configuration is read (`NT_Calculations`, `NT_vanillaSkillCheck`, `NT_UpdateInterval_High`). |
+| **Probe in heuristic mode** (reflection failure) | "Registered" ≈ `luabotomy` + ≥ 2 s since spawn; **restricted mode**: interventions with `NeedsModProcessing` are disabled; risk gate with the most pessimistic skill formula; the probe is retried every round and every 30 s. |
+| **`NT_Calculations` off** | Restricted mode (the physiology does not run, but the item handlers do). |
+| **Liveness** | 3 consecutive `Uncertain` attempts of interventions with `UsesProfileHandler`, on distinct patients → NT "unresponsive": those interventions are disabled, with a warning. |
+| **Character ready** | Patient **and** rescuer registered. Without this, the NT intervention is not attempted. |
+| **Degraded mode** | Circuit breaker (> 20 exceptions in 60 s) or initialization failure: the factory returns `null`, active sessions are canceled with cleanup and `status` shows the reason. **No fallback is promised.** |
 
-**Contrato `IMedicalRuntimeProbe`:**
+**`IMedicalRuntimeProbe` contract:**
 - `Mode`, `ProcessingKnown`, `VanillaSkillCheck`;
-- `UpdateIntervalSeconds`: intervalo de atualização do mod, com o padrão do mod quando não dá para ler (2 s no NT);
-- `DiagnosticLines()`: linhas de diagnóstico para o `ntcsbotai status` (ex.: valores lidos da configuração do mod);
-- `IsCharacterReady(personagem, agora, spawns)`: com reflexão, o registro do mod; sem ela, a heurística do perfil, que mora na implementação da sonda;
-- `RetryIfHeuristic(agora)`.
+- `UpdateIntervalSeconds`: the mod's update interval, with the mod's default when it cannot be read (2 s in the NT);
+- `DiagnosticLines()`: diagnostic lines for `ntcsbotai status` (e.g. values read from the mod's configuration);
+- `IsCharacterReady(character, now, spawns)`: with reflection, the mod's registry; without it, the profile's heuristic, which lives in the probe implementation;
+- `RetryIfHeuristic(now)`.
 
-### 6.3 Tentativas e exposição
-- **Execução:** `Recorded` (registrado **antes** de `ApplyTreatment`) → `Triggered` | `ExecutionFailed` | `Uncertain` (sem sinal no limite).
-- **Entrega:** `DeliveryEndsAt = gatilho + duração da entrega + 1 intervalo do NT`. Ver o marcador subir **não** encerra a entrega.
-- **Desfecho:** não é estado da tentativa; aparece nos achados das avaliações seguintes.
-- **Lockout:** exposição pendente; ou `Triggered` dentro da janela de nova dose; ou `Uncertain` até `registro + max(janela; entrega + 2 intervalos; 30 s)`.
-- O histórico é **por paciente**, a rodada inteira; estado observado no paciente (níveis `af*`, `needlec`) vale **antes** do histórico.
-- Doses de jogadores ainda entrando não são detectáveis, e isso é uma limitação declarada.
+### 6.3 Attempts and exposure
+- **Execution:** `Recorded` (recorded **before** `ApplyTreatment`) → `Triggered` | `ExecutionFailed` | `Uncertain` (no signal at the limit).
+- **Delivery:** `DeliveryEndsAt = trigger + delivery duration + 1 NT interval`. Seeing the marker rise does **not** end delivery.
+- **Outcome:** not an attempt state; it shows up in the findings of subsequent assessments.
+- **Lockout:** pending exposure; or `Triggered` within the redose window; or `Uncertain` until `record + max(window; delivery + 2 intervals; 30 s)`.
+- The history is **per patient**, for the whole round; state observed on the patient (`af*` levels, `needlec`) counts **before** the history.
+- Doses from players still entering are not detectable, and this is a declared limitation.
 
-### 6.4 Arbitragem e prioridades
-Uma única política (`PriorityPolicy`), usada pela instância autônoma e pela de ordem. Valores fixos na v1:
+### 6.4 Arbitration and priorities
+A single policy (`PriorityPolicy`), used by both the autonomous instance and the order instance. Fixed values in v1:
 
-| Situação | Prioridade |
+| Situation | Priority |
 |---|---|
-| Sem trabalho executável, instância não canônica, ou socorrista fora do sub sem proteção | 0 |
-| Autocuidado com ameaça à vida | 90 |
-| Autocuidado urgente / operacional | 65 / 45 (autocuidado de manutenção: 0) |
-| Outro paciente com ameaça à vida, socorrista médico ou com ordem | 85 (acima do `FindSafety` 80 fora do sub; abaixo do perigo real, 100) |
-| Outro paciente com ameaça à vida, não-médico (só dentro do sub) | 75 |
-| Urgente (médico ou ordem) | 65 |
-| Operacional (médico ou ordem) | 45 |
-| Manutenção (mandato `Full`: médico ou com ordem; cabe apenas quando ocioso) | 20 |
-| Dono com o paciente aberto em cirurgia | pelo menos 80 (acima das ordens, abaixo do perigo real) |
-| Instância de ordem | `max(valor acima, GetOrderPriority)` |
+| No executable work, non-canonical instance, or rescuer outside the sub without protection | 0 |
+| Self-care with a life threat | 90 |
+| Urgent / operational self-care | 65 / 45 (maintenance self-care: 0) |
+| Other patient with a life threat, rescuer is a medic or has an order | 85 (above `FindSafety` 80 outside the sub; below real danger, 100) |
+| Other patient with a life threat, non-medic (inside the sub only) | 75 |
+| Urgent (medic or order) | 65 |
+| Operational (medic or order) | 45 |
+| Maintenance (`Full` mandate: medic or with an order; fits only when idle) | 20 |
+| Owner with the patient open in surgery | at least 80 (above orders, below real danger) |
+| Order instance | `max(value above, GetOrderPriority)` |
 
-**Checagens de segurança do `IsValidTarget`**, replicadas do jogo base com API pública. Ele **nunca** chama o base:
-1. humano, vivo, do mesmo time;
-2. paciente **fora** do sub (`CurrentHull == null`) → só com mandato `Full` e traje com oxigênio;
-3. paciente dentro de um hull e médico num sub → `médico.Submarine.IsEntityFoundOnThisSub(alvo.CurrentHull, includingConnectedSubs: true, ...)`; médico fora e paciente dentro → permitido (o médico volta);
-4. sem ordem `rescue`, paciente em `UnsafeHulls` → só com mandato `Full` e proteção;
-5. paciente-bot sem combate nem busca de segurança ativos;
-6. nenhum hostil ativo no hull do paciente;
-7. sem combate do socorrista contra o paciente; `GetDamageDoneByAttacker(alvo) ≤ 0` só vale com o paciente de pé ([ADR-0015](adr/0015-medico-primeiro.md): no jogo base, um acidente bastava para recusar socorro pelo resto da rodada).
+**Safety checks of `IsValidTarget`**, replicated from the base game with public API. It **never** calls the base:
+1. human, alive, same team;
+2. patient **outside** the sub (`CurrentHull == null`) → only with a `Full` mandate and an oxygen suit;
+3. patient inside a hull and medic in a sub → `medic.Submarine.IsEntityFoundOnThisSub(target.CurrentHull, includingConnectedSubs: true, ...)`; medic outside and patient inside → allowed (the medic comes back);
+4. without a `rescue` order, patient in `UnsafeHulls` → only with a `Full` mandate and protection;
+5. bot patient with no active combat or safety-seeking;
+6. no active hostile in the patient's hull;
+7. no combat by the rescuer against the patient; `GetDamageDoneByAttacker(target) ≤ 0` only counts with the patient standing ([ADR-0015](adr/0015-medic-first.md): in the base game, a single accident was enough to refuse aid for the rest of the round).
 
-### 6.5 Coordenação
-- **Despacho** a 1 Hz:
-  1. Primeiro, o dono no meio de uma aplicação (Secure, Apply, Verify) fica com o paciente dele. Depois, os pacientes na ordem de triagem (03 §2.6): `Immediate` recuperável → `Urgent` → `Immediate` expectante → `Delayed` → `Minor`; dentro do grupo, maior ameaça e depois menor tempo até a morte.
-  2. Custo = |dx| + 3·|dy| + 20 × max(0; 50 − skill médica).
-  3. O próprio paciente como ajudante custa 1000. Quem é paciente `Immediate` não socorre outro nem conta como médico livre: cuida de si primeiro.
-  4. `LifeSavingOnly` só aceita `Immediate` de outro, e só se nenhum ajudante `Full` estiver livre para esse paciente ([ADR-0015](adr/0015-medico-primeiro.md)). Nesse caso, a seleção só considera achados com ameaça ≥ 0,8. `SelfOnly` só a si mesmo.
-  5. O dono fica, salvo se estiver indisponível ou se outro custar < 50% **e** o dono ainda estiver na aproximação. Depois dela (busca, posição, aplicação), a distância não tira o paciente do dono. Um dono `Full` nunca cede para quem não é `Full`; um dono não-`Full` sai quando um `Full` fica livre. O dono que está arrastando ou aplicando (passos Secure, Apply e Verify) fica até terminar, mesmo que o mandato dele não cubra mais o paciente; por exemplo, depois do torniquete o paciente cai para `Minor`. O prazo "sem progresso" continua valendo.
-  6. Pares `UnreachablePatient` ficam excluídos; pares `ExpiredAssignment` recebem +5000 de custo.
-  7. Para assegurar (arrasto, traje) e para o mandato, "incapacitado" vale por 5 s depois do último instante incapacitado (anotado a cada quadro pelo atendimento e a cada leitura) e sempre que o perfil disser que o paciente está inconsciente pela fisiologia (`IMedicalProfile.Unconscious`; no NT: parada cardíaca, dano neurológico > 100, hipoxemia > 80, overdose de opioide > 60). Sob o NT, a vitalidade de quem está em parada oscila em torno de 0, e o jogo base às vezes diz "acordado". Antes de arrastar, o médico entra no compartimento do paciente. Para quem está desacordado e sem traje, água no chão (≥ 10%), cabeça na água ou compartimento que enche por natureza (lastro, porão, eclusa) é perigo; o destino, até 5 conexões, precisa ser seco. O local é conferido de novo a cada 15 s, inclusive durante a RCP ([ADR-0017](adr/0017-assegurar-desacordado.md)). No arrasto, o destino que fica perigoso no caminho é trocado, e o destino sem caminho (porta trancada) dá lugar ao próximo seguro; sem nenhum, o compartimento do paciente fica.
-  8. Só pares da mesma equipe (`TeamID`): o objetivo do bot só enumera os da equipe dele, e um médico atribuído a um paciente de outra equipe (posto avançado, inimigo) ficava preso sem atender ninguém. Ao trocar o socorrista, a sessão antiga termina (`Cancelled: reatribuído`) e libera as reservas dela. Bot fugindo ou em combate (objetivo atual `FindSafety` ou `Combat`) não entra no despacho.
-  9. "Nada acionável" de um socorrista sem restrição exclui o paciente por 30 s para todo ajudante com skill médica até 10 pontos acima da dele (`NothingActionableBoard`): a falta de item é do submarino. **Exceção:** quem carrega um dos itens que faltaram não é excluído (o item com outro vivo é invisível para quem marcou). A marca cai quando o paciente muda (piora, desmaia, troca de compartimento seguro/perigoso).
-  10. **Cirurgia** ([ADR-0018](adr/0018-cirurgia-pelos-bots.md)):
-      - **Intocável** (`HandsOff`; só o próprio paciente pode se tratar):
-        - bot com a ordem Aguardar, **salvo na emergência que ele não resolve sozinho** (`WaitOrderPolicy`, [ADR-0020](adr/0020-ressuscitacao-continua-e-emergencia.md)): incapacitado, com ameaça imediata e sem jogador mexendo nele há 10 s. Nesse caso o atendimento é só o que salva a vida (`LifeSavingOnly`) e nunca cirurgia;
-        - etapa cirúrgica aberta sem cirurgia nossa, com um jogador mexendo no paciente há menos de 60 s (cirurgia de jogador);
-        - paciente que um jogador selecionou há menos de 10 s, para quem ainda não começou a atendê-lo.
-      - **Trava:** o dono com o paciente aberto (`OwnerOperating`) fica com ele mesmo com outro mais perto, e o seletor recusa primeiros socorros no local aberto, para todos. Esperas legítimas do dono (jogador olhando, anestesia agindo) renovam a posse (`Ownership.KeepAlive`).
-      - **Quem opera:**
-        - nunca com jogador médico capaz na equipe;
-        - médico bot;
-        - não-médico só sem médico bot vivo e consciente e com medicina ≥ 60, ou com mais medicina que o melhor médico bot;
-        - ninguém em si mesmo.
-      - **Paciente aberto que este bot não pode seguir:** se ele for `Full` e tiver sutura, fecha (emergência).
-- **Médico substituto** ([ADR-0014](adr/0014-medico-substituto.md)): antes de cada despacho, por equipe, se nenhum bot médico pela profissão estiver vivo e consciente, o bot com mais skill médica age como médico (mandato `Full`, prioridade de médico). O posto só troca para quem tiver mais de 10 pontos de skill a mais e acaba quando um médico volta. Sem `ntcsbotai.nonmedic`, não há substituto.
-- **Reservas:** de `Item` exato, TTL de 60 s. Antes de criar a busca, de pegar e de aplicar, confere-se:
-  - o dono na raiz não é outro personagem vivo (o corpo de um morto pode, [ADR-0019](adr/0019-itens-de-corpos.md); a busca vai até o corpo, porque a posição do item guardado não acompanha o portador);
+### 6.5 Coordination
+- **Dispatch** at 1 Hz:
+  1. First, the owner in the middle of an application (Secure, Apply, Verify) keeps their patient. Then, patients in triage order (03 §2.6): recoverable `Immediate` → `Urgent` → expectant `Immediate` → `Delayed` → `Minor`; within the group, higher threat and then shorter time to death.
+  2. Cost = |dx| + 3·|dy| + 20 × max(0; 50 − medical skill).
+  3. The patient themself as helper costs 1000. An `Immediate` patient does not rescue another nor count as a free medic: they look after themself first.
+  4. `LifeSavingOnly` only accepts another's `Immediate`, and only if no `Full` helper is free for that patient ([ADR-0015](adr/0015-medic-first.md)). In that case, selection only considers findings with threat ≥ 0.8. `SelfOnly` only themself.
+  5. The owner stays, unless unavailable or another costs < 50% **and** the owner is still in the approach. After it (fetch, position, application), distance does not take the patient away from the owner. A `Full` owner never yields to someone who is not `Full`; a non-`Full` owner leaves when a `Full` becomes free. The owner who is dragging or applying (steps Secure, Apply and Verify) stays until finished, even if their mandate no longer covers the patient; for example, after the tourniquet the patient drops to `Minor`. The "no progress" deadline still applies.
+  6. `UnreachablePatient` pairs are excluded; `ExpiredAssignment` pairs get +5000 cost.
+  7. For securing (dragging, suit) and for the mandate, "incapacitated" holds for 5 s after the last incapacitated instant (noted every frame by the treatment and on every reading) and whenever the profile says the patient is unconscious by physiology (`IMedicalProfile.Unconscious`; in the NT: cardiac arrest, neurological damage > 100, hypoxemia > 80, opioid overdose > 60). Under the NT, the vitality of someone in arrest oscillates around 0, and the base game sometimes says "awake". Before dragging, the medic enters the patient's hull. For someone unconscious and without a suit, water on the floor (≥ 10%), head in the water or a hull that floods by nature (ballast, bilge, airlock) is a hazard; the destination, up to 5 connections away, must be dry. The place is rechecked every 15 s, including during CPR ([ADR-0017](adr/0017-secure-the-incapacitated.md)). While dragging, a destination that becomes hazardous along the way is replaced, and a destination with no path (locked door) gives way to the next safe one; with none, the patient's hull stays.
+  8. Only pairs from the same team (`TeamID`): the bot's objective only enumerates those of its own team, and a medic assigned to a patient of another team (outpost, enemy) used to get stuck attending no one. When the rescuer changes, the old session ends (`Cancelled: reassigned`) and frees its reservations. A bot fleeing or in combat (current objective `FindSafety` or `Combat`) does not enter dispatch.
+  9. "Nothing actionable" from an unrestricted rescuer excludes the patient for 30 s for every helper with medical skill up to 10 points above theirs (`NothingActionableBoard`): the missing item is the submarine's. **Exception:** whoever carries one of the missing items is not excluded (the item held by another living character is invisible to whoever set the mark). The mark drops when the patient changes (worsens, passes out, changes between safe/hazardous hull).
+  10. **Surgery** ([ADR-0018](adr/0018-surgery-by-bots.md)):
+      - **Untouchable** (`HandsOff`; only the patient themself may treat themself):
+        - bot with the Wait order, **except in the emergency it cannot resolve alone** (`WaitOrderPolicy`, [ADR-0020](adr/0020-continuous-resuscitation-and-emergency.md)): incapacitated, with an immediate threat and with no player working on them for 10 s. In that case the treatment is only what saves life (`LifeSavingOnly`) and never surgery;
+        - open surgical stage without a surgery of ours, with a player working on the patient less than 60 s ago (player surgery);
+        - patient whom a player selected less than 10 s ago, for anyone who has not yet started attending them.
+      - **Lock:** the owner with the patient open (`OwnerOperating`) keeps them even with another medic closer, and the selector refuses first aid at the open site, for everyone. Legitimate waits by the owner (player watching, anesthesia taking effect) renew ownership (`Ownership.KeepAlive`).
+      - **Who operates:**
+        - never with a capable player medic on the team;
+        - bot medic;
+        - non-medic only with no living, conscious bot medic and with medicine ≥ 60, or with more medicine than the best bot medic;
+        - nobody on themself.
+      - **Open patient that this bot cannot follow:** if it is `Full` and has a suture, it closes (emergency).
+- **Acting medic** ([ADR-0014](adr/0014-acting-medic.md)): before each dispatch, per team, if no bot medic by profession is alive and conscious, the bot with the most medical skill acts as the medic (`Full` mandate, medic priority). The post only changes hands to someone with more than 10 points of extra skill and ends when a medic returns. Without `ntcsbotai.nonmedic`, there is no acting medic.
+- **Reservations:** of an exact `Item`, TTL of 60 s. Before creating the fetch, picking up and applying, the following is checked:
+  - the root owner is not another living character (a dead one's corpse may be, [ADR-0019](adr/0019-items-from-corpses.md); the fetch goes to the corpse, because the position of the stored item does not follow the carrier);
   - `CanInteractWith`;
-  - condição e conteúdo (bateria);
-  - posse da reserva.
+  - condition and contents (battery);
+  - ownership of the reservation.
 - **`FailureMemory`:**
 
-  | Tipo | Escopo | TTL | Quem lê |
+  | Type | Scope | TTL | Read by |
   |---|---|---|---|
-  | `UnreachablePatient` | médico, paciente | 30 s; 5 s para veto passageiro (paciente fugindo ou em combate, hostil por perto) | `IsValidTarget` e despacho (exclui) |
-  | `UnreachableItem` | médico, item | 30 s | `ItemFinder` (o item some das opções daquele médico) |
-  | `ExpiredAssignment` | médico, paciente | 30 s | despacho (penalidade de +5000) |
-  | `FailedProcedure` | paciente, procedimento | 120 s; a rodada inteira quando o mod fechou sem curar | escolha da cirurgia (recusa "falhou há pouco"): faltou material ou anestesia, ou não conseguiu fechar |
+  | `UnreachablePatient` | medic, patient | 30 s; 5 s for a transient veto (patient fleeing or in combat, hostile nearby) | `IsValidTarget` and dispatch (excludes) |
+  | `UnreachableItem` | medic, item | 30 s | `ItemFinder` (the item disappears from that medic's options) |
+  | `ExpiredAssignment` | medic, patient | 30 s | dispatch (+5000 penalty) |
+  | `FailedProcedure` | patient, procedure | 120 s; the whole round when the mod closed without curing | surgery choice (refuses "failed recently"): material or anesthesia was missing, or it could not close |
 
-  Falhas de **intervenção** não ficam aqui: o backoff (≥ 2 falhas em 60 s) vem de `DoseHistory.RecentFailures`.
+  **Intervention** failures are not kept here: the backoff (≥ 2 failures in 60 s) comes from `DoseHistory.RecentFailures`.
 
-### 6.6 Passos de execução
-Cada `SessionStep` tem um handler:
+### 6.6 Execution steps
+Each `SessionStep` has a handler:
 
 ```csharp
 internal interface IStepHandler {
     SessionStep Step { get; }
-    void Enter(StepContext ctx);        // idempotente: pode rodar de novo depois de uma reconstrução
-    StepResult Tick(StepContext ctx);   // chamado no Act enquanto o passo estiver ativo
-    void Exit(StepContext ctx);         // idempotente: solta o que o passo segura
+    void Enter(StepContext ctx);        // idempotent: may run again after a rebuild
+    StepResult Tick(StepContext ctx);   // called in Act while the step is active
+    void Exit(StepContext ctx);         // idempotent: releases whatever the step holds
 }
 ```
 
-- `StepContext` expõe: médico, paciente, sessão, coordenador, gerenciador de objetivos, `PriorityModifier`, `now`, `deltaTime`, `IsCurrent` (autoridade) e o host de filhos:
-  - `ChildState RunChild(string chave, Func<AIObjective> fábrica)` cria o subobjetivo **uma vez por instância** e devolve `Running`, `Completed` ou `Failed`;
+- `StepContext` exposes: medic, patient, session, coordinator, objective manager, `PriorityModifier`, `now`, `deltaTime`, `IsCurrent` (authority) and the child host:
+  - `ChildState RunChild(string key, Func<AIObjective> factory)` creates the subobjective **once per instance** and returns `Running`, `Completed` or `Failed`;
   - `CancelChildren()`.
-- `StepResult`: `Running`, `Advance(próximo, motivo)`, `Done(motivo)`, `Fail(motivo)`, `Cancel(motivo)`.
-- Handlers **nunca** chamam APIs protegidas do `AIObjective` diretamente. Também não guardam estado próprio: o estado fica na sessão.
-- Todo handler reporta marcos (§6.1) e escreve no trace a decisão que tomou.
+- `StepResult`: `Running`, `Advance(next, reason)`, `Done(reason)`, `Fail(reason)`, `Cancel(reason)`.
+- Handlers **never** call protected `AIObjective` APIs directly. Nor do they keep state of their own: the state lives in the session.
+- Every handler reports marks (§6.1) and writes the decision it made to the trace.
 
-## 7. Invariantes do sistema
+## 7. System invariants
 
-| ID | Invariante | Garantido por | Verificado por |
+| ID | Invariant | Guaranteed by | Verified by |
 |---|---|---|---|
-| I-01 | No máximo um dono por paciente | `Ownership` | `OwnershipTests` |
-| I-02 | Item reservado nunca é obtido ou aplicado por outra atribuição | `Reservations` + checagens do `ItemFinder` | `ReservationsTests`, CEN-04 |
-| I-03 | Nenhuma aplicação em paciente morto ou removido | `ApplyStep` + `Assessor` | `SelectorTests.DeadPatient_YieldsNothing`, CEN-03 |
-| I-04 | Nenhuma aplicação durante lockout | `DoseHistory` + `TreatmentSelector` | `DoseHistoryTests`, `SelectorTests` |
-| I-05 | Nunca pegar item cujo dono na raiz seja outro personagem vivo | `ItemFinder.IsSafeToTake` | CEN-02 |
-| I-06 | Sessão encerrada sempre solta a seleção e libera as reservas | limpeza idempotente | CEN-03, CEN-06 |
-| I-07 | Instância de geração antiga nunca altera sessão, posse ou reservas | autoridade por geração | CEN-10 |
-| I-08 | Nenhuma exceção do NtcsBotAi escapa para o jogo | `Guard` em todo ponto de entrada | CEN-15 |
-| I-09 | Nunca chamar `AIObjectiveRescueAll.IsValidTarget` (base ou estático); nunca escrever em prefabs ou configuração do NT | revisão + regra de padrões | revisão |
-| I-10 | Core e perfis sem referência ao jogo, ao NT, a Harmony ou a LuaCs | regras §3.2 | `ArchitectureTests`, deploy |
-| I-11 | Em modo restrito, nenhuma intervenção `NeedsModProcessing` é escolhida | `TreatmentSelector` | `FluidTests.Restricted_*` |
-| I-12 | Socorrista sem proteção nunca tem prioridade > 0 para paciente fora do sub | `PriorityPolicy` + veto | `PriorityTests`, CEN-11 |
-| I-13 | Faixa de ameaça mais alta com candidato viável sempre vence faixas menores | `TreatmentSelector` | `SelectorTests`, `OperationalTests` |
-| I-14 | Toda decisão do bot é explicável pelo trace | handlers + `Trace` | CEN-01 a CEN-13 |
+| I-01 | At most one owner per patient | `Ownership` | `OwnershipTests` |
+| I-02 | A reserved item is never obtained or applied by another assignment | `Reservations` + `ItemFinder` checks | `ReservationsTests`, CEN-04 |
+| I-03 | No application on a dead or removed patient | `ApplyStep` + `Assessor` | `SelectorTests.DeadPatient_YieldsNothing`, CEN-03 |
+| I-04 | No application during lockout | `DoseHistory` + `TreatmentSelector` | `DoseHistoryTests`, `SelectorTests` |
+| I-05 | Never pick up an item whose root owner is another living character | `ItemFinder.IsSafeToTake` | CEN-02 |
+| I-06 | An ended session always releases the selection and frees the reservations | idempotent cleanup | CEN-03, CEN-06 |
+| I-07 | An old-generation instance never alters session, ownership or reservations | authority by generation | CEN-10 |
+| I-08 | No NTCS Bot AI Support exception escapes into the game | `Guard` at every entry point | CEN-15 |
+| I-09 | Never call `AIObjectiveRescueAll.IsValidTarget` (base or static); never write to NT prefabs or configuration | review + standards rule | review |
+| I-10 | Core and profiles without reference to the game, NT, Harmony or LuaCs | §3.2 rules | `ArchitectureTests`, deploy |
+| I-11 | In restricted mode, no `NeedsModProcessing` intervention is chosen | `TreatmentSelector` | `FluidTests.Restricted_*` |
+| I-12 | A rescuer without protection never has priority > 0 for a patient outside the sub | `PriorityPolicy` + veto | `PriorityTests`, CEN-11 |
+| I-13 | The highest threat band with a viable candidate always beats lower bands | `TreatmentSelector` | `SelectorTests`, `OperationalTests` |
+| I-14 | Every bot decision is explainable by the trace | handlers + `Trace` | CEN-01 to CEN-13 |
 
-## 8. Pontos de extensão
+## 8. Extension points
 
-| ID | Ponto | Contrato | Estado |
+| ID | Point | Contract | Status |
 |---|---|---|---|
-| E-01 | **Pacote de protocolos** | `IProtocolPack { string Id; IReadOnlyList<ConditionDef> Conditions; IReadOnlyList<InterventionDef> Interventions; }`, registrado na lista `Packs` do perfil | v1 (5 pacotes) |
-| E-02 | **Perfil médico** | Projeto `NtcsBotAi.Profiles.<Mod>` com uma classe que implementa `IMedicalProfile` (IDs, metadados, pacotes, sangue, contaminação) + `Integration/<Mod>/` com `IMedicalRuntimeProbe` e `IItemInspector` + seleção na raiz de composição pelo pacote ativo (nunca por `<Conditional>` no `plugin.xml`: [ADR-0010](adr/0010-pacote-so-servidor.md)) | v1 (Neurotrauma) |
-| E-03 | **Passo de execução** | Novo valor de `SessionStep` + `IStepHandler` registrado no `StepRegistry` (§6.6). O passo `Surgery` executa os procedimentos ([ADR-0018](adr/0018-cirurgia-pelos-bots.md)) | 9 passos |
-| E-09 | **Procedimento cirúrgico** | `ProcedureDef` na lista `Procedures` de um pacote, com `SurgicalStageIds`; o perfil implementa `ISurgeryProfile` | 10 procedimentos (NT) |
-| E-04 | **Política de percepção** | Filtro entre `PatientReader` e `Assessor` que esconde o que o bot ainda não diagnosticou | planejado (diagnóstico) |
-| E-05 | **Papéis na coordenação** | Mais de um ajudante por paciente com papéis explícitos (ressuscitação, hemorragia) | planejado |
-| E-06 | **Comando de diagnóstico** | Subcomando na tabela de `Commands` | v1 |
-| E-07 | **Configuração** | `BooleanSetting` em `Settings` + campo em `NtcsBotAiOptions` | v1 |
-| E-08 | **Falas** | Chave + textos por idioma na tabela de `Speech` | v1 |
+| E-01 | **Protocol pack** | `IProtocolPack { string Id; IReadOnlyList<ConditionDef> Conditions; IReadOnlyList<InterventionDef> Interventions; }`, registered in the profile's `Packs` list | v1 (5 packs) |
+| E-02 | **Medical profile** | Project `NtcsBotAi.Profiles.<Mod>` with a class implementing `IMedicalProfile` (IDs, metadata, packs, blood, contamination) + `Integration/<Mod>/` with `IMedicalRuntimeProbe` and `IItemInspector` + selection in the composition root by the active package (never by `<Conditional>` in `plugin.xml`: [ADR-0010](adr/0010-server-only-package.md)) | v1 (Neurotrauma) |
+| E-03 | **Execution step** | New `SessionStep` value + `IStepHandler` registered in the `StepRegistry` (§6.6). The `Surgery` step executes the procedures ([ADR-0018](adr/0018-surgery-by-bots.md)) | 9 steps |
+| E-09 | **Surgical procedure** | `ProcedureDef` in the `Procedures` list of a pack, with `SurgicalStageIds`; the profile implements `ISurgeryProfile` | 10 procedures (NT) |
+| E-04 | **Perception policy** | Filter between `PatientReader` and `Assessor` that hides what the bot has not yet diagnosed | planned (diagnosis) |
+| E-05 | **Coordination roles** | More than one helper per patient with explicit roles (resuscitation, hemorrhage) | planned |
+| E-06 | **Diagnostic command** | Subcommand in the `Commands` table | v1 |
+| E-07 | **Configuration** | `BooleanSetting` in `Settings` + field in `NtcsBotAiOptions` | v1 |
+| E-08 | **Speech** | Key + per-language texts in the `Speech` table | v1 |
 
-As receitas passo a passo estão em [04-guia-de-extensao.md](04-guia-de-extensao.md).
+The step-by-step recipes are in [04-extension-guide.md](04-extension-guide.md).
 
-## 9. Resiliência e erros
+## 9. Resilience and errors
 
-- **`Guard.Run(área, ação)`** envolve **todo** ponto em que o jogo chama nosso código: overrides de objetivos, factory, hooks e comandos. Em caso de exceção:
-  - log com limite de 1 mensagem a cada 5 s por área;
-  - fallback seguro (`false`, 0 ou lista vazia);
-  - contagem no circuit breaker.
-- **Circuit breaker:** mais de 20 exceções em 60 s → `Runtime.Degrade(motivo)`.
-- **Proibido** engolir exceção fora do `Guard`. Erros esperados (item sumiu, paciente morreu) não são exceções: são resultados (`StepResult.Fail/Cancel`).
-- **Log:** formato `[área] mensagem`; o jogo antepõe `[NtcsBotAi] [NtcsBotAi]` (nomes do pacote e do assembly) a toda mensagem de plugin. Níveis: info (eventos de ciclo de vida), aviso (degradação, IDs ausentes, versão) e erro (exceções capturadas).
+- **`Guard.Run(area, action)`** wraps **every** point where the game calls our code: objective overrides, factory, hooks and commands. On an exception:
+  - log limited to 1 message every 5 s per area;
+  - safe fallback (`false`, 0 or an empty list);
+  - count in the circuit breaker.
+- **Circuit breaker:** more than 20 exceptions in 60 s → `Runtime.Degrade(reason)`.
+- **Forbidden** to swallow an exception outside the `Guard`. Expected errors (item vanished, patient died) are not exceptions: they are results (`StepResult.Fail/Cancel`).
+- **Log:** format `[area] message`; the game prepends `[NtcsBotAi] [NtcsBotAi]` (package and assembly names) to every plugin message. Levels: info (lifecycle events), warning (degradation, missing IDs, version) and error (caught exceptions).
 
-## 10. Estado e escopos
+## 10. State and scopes
 
-| Escopo | Dono | Conteúdo | Fim |
+| Scope | Owner | Contents | End |
 |---|---|---|---|
-| Plugin | `Runtime` e a infraestrutura do plugin (`Log`, `Guard`, serviços oficiais) | flags, perfil, sonda, inspetor, opções, catálogo montado, limitador de log, circuit breaker | `Dispose` |
-| Rodada | `RoundCoordinator` | catálogo validado e ativo, quadro de pacientes, posses, reservas, doses, falhas, sessões, trace, horários de spawn | `RoundEnded` |
-| Atendimento | `TreatmentSession` (dentro do coordenador) | passo, escolha atual, tentativa, item reservado, cronômetros, geração | `EndSession` |
-| Instância de objetivo | `TreatPatientObjective` | geração recebida, filhos criados por chave | descartada pelo jogo |
+| Plugin | `Runtime` and the plugin infrastructure (`Log`, `Guard`, official services) | flags, profile, probe, inspector, options, built catalog, log limiter, circuit breaker | `Dispose` |
+| Round | `RoundCoordinator` | validated and active catalog, patient board, ownership, reservations, doses, failures, sessions, trace, spawn times | `RoundEnded` |
+| Treatment | `TreatmentSession` (inside the coordinator) | step, current choice, attempt, reserved item, timers, generation | `EndSession` |
+| Objective instance | `TreatPatientObjective` | received generation, children created by key | discarded by the game |
 
-Nenhum outro estado mutável estático é permitido.
+No other mutable static state is allowed.
 
-## 11. Tempo e concorrência
-- Uma única thread, a do jogo. **Proibido** `Task`, `Thread` e timers do sistema.
-- O tempo vem de `Timing.TotalTime` no Plugin; no Core e nos perfis, o tempo **sempre** entra por parâmetro (`now`).
+## 11. Time and concurrency
+- A single thread, the game's. `Task`, `Thread` and system timers are **forbidden**.
+- Time comes from `Timing.TotalTime` in the Plugin; in the Core and the profiles, time **always** enters as a parameter (`now`).
 
-## 12. Desempenho
-- **Orçamento:** tick médio do coordenador < 0,3 ms com 16 bots, medido e exibido no `ntcsbotai status`.
-- **Técnicas:**
-  - percepção em fatias, com **orçamento de alocação** de até 4 snapshots por frame (o único caminho de frame que aloca);
-  - avaliação uma vez por paciente, compartilhada; o `VerifyStep` lê o quadro, e não o jogo;
-  - despacho a 1 Hz; cache curto de itens;
-  - fora disso, sem LINQ nem alocação em caminho de frame.
-- Um índice global de itens só entra se a medição mostrar necessidade.
+## 12. Performance
+- **Budget:** average coordinator tick < 0.3 ms with 16 bots, measured and shown in `ntcsbotai status`.
+- **Techniques:**
+  - sliced perception, with an **allocation budget** of up to 4 snapshots per frame (the only frame path that allocates);
+  - one assessment per patient, shared; the `VerifyStep` reads the board, not the game;
+  - dispatch at 1 Hz; short item cache;
+  - apart from that, no LINQ or allocation in frame paths.
+- A global item index only comes in if measurement shows it is needed.
 
-## 13. Empacotamento, implantação e multiplayer
+## 13. Packaging, deployment and multiplayer
 
 ```
-LocalMods/NtcsBotAi-dev/   (repositório; ignorado pelo jogo por não ter filelist.xml)
-LocalMods/NtcsBotAi/       (gerado por tools/deploy.sh; é o que vai para o Workshop)
+LocalMods/NtcsBotAi-dev/   (repository; ignored by the game because it has no filelist.xml)
+LocalMods/NtcsBotAi/       (generated by tools/deploy.sh; this is what goes to the Workshop)
   filelist.xml    <Dependency identifier="ntcs" names="Neurotrauma CS" ids="3744761298" order="Above" />
-  plugin.xml      <PluginInfo notSyncedInMultiplayer="true"> + MainAssemblyInfo Client/Server, sem <Conditional> (ADR-0010)
+  plugin.xml      <PluginInfo notSyncedInMultiplayer="true"> + MainAssemblyInfo Client/Server, no <Conditional> (ADR-0010)
   bin/Client/NtcsBotAi.dll   bin/Server/NtcsBotAi.dll
 ```
 
-- **Singleplayer:** build Client.
-- **Multiplayer:** sempre build Server, inclusive host pelo menu.
-- **Clientes não precisam do NtcsBotAi:** não há conteúdo sincronizado, e o `PluginInfo` é marcado como não sincronizado.
-- Falas são texto já resolvido no servidor, no idioma do servidor.
+- **Singleplayer:** Client build.
+- **Multiplayer:** always the Server build, including a host started from the menu.
+- **Clients do not need NTCS Bot AI Support:** there is no synchronized content, and the `PluginInfo` is marked as not synchronized.
+- Speech is text already resolved on the server, in the server's language.
 
-## 14. Versionamento e compatibilidade
-- **NtcsBotAi:** SemVer. `0.x` até a v1 completa; `CHANGELOG.md` no formato *Keep a Changelog*.
-- **Compatibilidade declarada em `NeurotraumaProfile.SupportedVersions`.** Fora dela: aviso, com validação de IDs e sonda como proteção real.
-- `AssemblyMetadata GameVersion` acompanha a versão do jogo usada na compilação.
+## 14. Versioning and compatibility
+- **NTCS Bot AI Support:** SemVer. `0.x` until the complete v1; `CHANGELOG.md` in *Keep a Changelog* format.
+- **Compatibility declared in `NeurotraumaProfile.SupportedVersions`.** Outside it: warning, with ID validation and the probe as the real protection.
+- `AssemblyMetadata GameVersion` follows the game version used for compilation.
 
-## 15. Limitações conhecidas
+## 15. Known limitations
 
-| Limitação | Origem | Tratamento |
+| Limitation | Origin | Handling |
 |---|---|---|
-| RCP e arrasto não funcionam com simple physics | jogo base | `FullPhysics`: os limites de física simplificada são do próprio personagem; o socorrista os recebe no infinito enquanto arrasta ou faz RCP, e eles voltam depois ([ADR-0017](adr/0017-assegurar-desacordado.md)) |
-| Doses de jogadores ainda entrando não são visíveis | NT (timers em C#) | Guardas por nível `af*`; documentado |
-| API de plugins é recente | jogo base | Compilar contra a versão-alvo; `Guard` captura `MissingMethodException` |
-| Sonda depende de nomes internos do NT | NT | Fallback heurístico + modo restrito |
-| Cirurgia depende da rotina dos botões do NT | NT | O `NtSurgeryPort` confere a forma a cada rodada; sem ela, a cirurgia fica desligada com o motivo no `ntcsbotai status` |
+| CPR and dragging do not work with simple physics | base game | `FullPhysics`: the simplified-physics limits belong to the character itself; the rescuer gets them set to infinity while dragging or doing CPR, and they are restored afterwards ([ADR-0017](adr/0017-secure-the-incapacitated.md)) |
+| Doses from players still entering are not visible | NT (timers in C#) | Guards by `af*` level; documented |
+| The plugin API is recent | base game | Compile against the target version; `Guard` catches `MissingMethodException` |
+| The probe depends on NT internal names | NT | Heuristic fallback + restricted mode |
+| Surgery depends on the NT's button routine | NT | `NtSurgeryPort` checks the shape every round; without it, surgery stays off with the reason in `ntcsbotai status` |
 
-## 16. Rastreabilidade
+## 16. Traceability
 
-| Requisito | Componentes | Tarefas do plano |
-|---|---|---|
-| FR-01 | `PatientReader`, quadro do coordenador, `MedicRescueAllObjective` | 6, 11 |
-| FR-02 | `Assessor`, `TreatmentSelector` | 9, 10 |
-| FR-03 | `TreatmentSelector`, `InterventionDef`, pacotes | 8, 10, 13–16 |
-| FR-04 | `ItemFinder`, `Reservations`, `AcquireStep` | 4, 11 |
-| FR-05 | `ApplyStep`, `VerifyStep`, `DoseHistory` | 9, 11 |
-| FR-06 | `TreatmentSelector` (ETR), `CprStep`, `CirculationPack` | 13 |
-| FR-07 | `Dispatcher`, `Ownership` | 4, 12 |
-| FR-08 | `MandatePolicy`, `Dispatcher` | 5, 12, 18 |
-| FR-09 | arbitragem do `MedicRescueAllObjective`, `PriorityPolicy`, `DutyReader` | 5, 7 |
-| FR-10 | `MaintenancePack`, `Selection.Escalation` | 16, 20 |
-| FR-11 | `SecureStep` | 17 |
-| FR-12 | `Trace`, `Commands` | 1, 2, 6, 11, 19 |
-| FR-13 | `Speech` | 20 |
-| FR-14 | `Settings` | 18 |
-| NFR-01/02/08/10 | regras §3.2, `ArchitectureTests`, deploy | 1, 3, 8 |
-| NFR-03 | `plugin.xml`, `filelist.xml` | 1, 20 |
-| NFR-04/09 | `Guard`, `CircuitBreaker`, `Unloader` | 2, 19 |
-| NFR-05 | `Catalog.Validate`, `NtProbe`, modo restrito | 2, 8, 11 |
-| NFR-06 | fatias do coordenador, medição | 11, 19 |
-| NFR-07 | Core + perfis puros, runner | 3 em diante |
+| Requirement | Components |
+|---|---|
+| FR-01 | `PatientReader`, coordinator board, `MedicRescueAllObjective` |
+| FR-02 | `Assessor`, `TreatmentSelector` |
+| FR-03 | `TreatmentSelector`, `InterventionDef`, packs |
+| FR-04 | `ItemFinder`, `Reservations`, `AcquireStep` |
+| FR-05 | `ApplyStep`, `VerifyStep`, `DoseHistory` |
+| FR-06 | `TreatmentSelector` (ETR), `CprStep`, `CirculationPack` |
+| FR-07 | `Dispatcher`, `Ownership` |
+| FR-08 | `MandatePolicy`, `Dispatcher` |
+| FR-09 | arbitration in `MedicRescueAllObjective`, `PriorityPolicy`, `DutyReader` |
+| FR-10 | `MaintenancePack`, `Selection.Escalation` |
+| FR-11 | `SecureStep` |
+| FR-12 | `Trace`, `Commands` |
+| FR-13 | `Speech` |
+| FR-14 | `Settings` |
+| NFR-01/02/08/10 | §3.2 rules, `ArchitectureTests`, deploy |
+| NFR-03 | `plugin.xml`, `filelist.xml` |
+| NFR-04/09 | `Guard`, `CircuitBreaker`, `Unloader` |
+| NFR-05 | `Catalog.Validate`, `NtProbe`, restricted mode |
+| NFR-06 | coordinator slices, measurement |
+| NFR-07 | pure Core + profiles, runner |

@@ -1,5 +1,5 @@
 <Project>
-  <!-- Comum às builds Client e Server: o mesmo código, compilado contra a DLL de cada lado do jogo. -->
+  <!-- Shared by the Client and Server builds: the same code, compiled against each game side's DLL. -->
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
     <AssemblyName>NtcsBotAi</AssemblyName>
@@ -7,7 +7,7 @@
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <GenerateDependencyFile>false</GenerateDependencyFile>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
-    <!-- O carregador de plugins recusa o assembly sem Company não vazio e sem GameVersion. -->
+    <!-- The plugin loader rejects an assembly without a non-empty Company and without GameVersion. -->
     <Company>NTCS Bot AI Support</Company>
     <Version>1.0.0</Version>
     <GameDir>$(MSBuildThisFileDirectory)../../..</GameDir>
@@ -16,7 +16,7 @@
     <AssemblyMetadata Include="GameVersion" Value="1.15.34.1" />
     <Compile Include="$(MSBuildThisFileDirectory)NtcsBotAi.Core/**/*.cs;$(MSBuildThisFileDirectory)NtcsBotAi.Profiles.Neurotrauma/**/*.cs;$(MSBuildThisFileDirectory)NtcsBotAi.Plugin/**/*.cs"
              Exclude="$(MSBuildThisFileDirectory)**/obj/**;$(MSBuildThisFileDirectory)**/bin/**" />
-    <!-- Private=false: usa as DLLs que o jogo já carrega, sem copiá-las para o mod. -->
+    <!-- Private=false: uses the DLLs the game already loads, without copying them into the mod. -->
     <Reference Include="$(GameDir)/$(GameAssembly)" Private="false" />
     <Reference Include="$(GameDir)/BarotraumaCore.dll" Private="false" />
     <Reference Include="$(GameDir)/XNATypes.dll" Private="false" />

@@ -4,20 +4,20 @@ using Barotrauma.Plugins;
 namespace NtcsBotAi;
 
 /// <summary>
-/// Entrada da IA (ADR-0002): a ordem <c>rescue</c>, dada ou autônoma, vira o objetivo de resgate do NtcsBotAi.
-/// Fora das condições devolve <c>null</c>, e o jogo segue com o objetivo dele.
+/// AI entry point (ADR-0002): the <c>rescue</c> order, given or autonomous, becomes the rescue objective of NTCS Bot AI Support.
+/// Outside the conditions it returns <c>null</c>, and the game proceeds with its own objective.
 /// </summary>
 internal sealed class RescueFactory : IOrderObjectiveFactory
 {
     private static readonly Identifier Rescue = "rescue".ToIdentifier();
 
-    // O jogo consulta as factories antes do próprio switch: uma exceção aqui subiria para a IA dele.
+    // The game queries the factories before its own switch: an exception here would propagate into its AI.
     public AIObjective? CreateObjectiveFromOrder(AIObjectiveManager objectiveManager, Order order, Character character, float priorityModifier) =>
         Guard.Run<AIObjective?>("factory", () => Create(objectiveManager, order, character, priorityModifier), null);
 
     private static AIObjective? Create(AIObjectiveManager objectiveManager, Order order, Character character, float priorityModifier)
     {
-        // Só a composição decide (Enabled), não a configuração: o objetivo fica no bot e obedece ao liga/desliga na hora.
+        // Only the composition decides (Enabled), not the settings: the objective stays on the bot and obeys the on/off switch immediately.
         if (order.Identifier != Rescue || !character.IsHuman || !Runtime.Enabled || Runtime.IsMultiplayerClient) return null;
         Runtime.FactoryHits++;
         Runtime.InjectedBots.Add(character.Name);

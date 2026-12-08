@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Harness de teste do servidor dedicado (tools/smoke-server.sh). Nunca entra no pacote do NtcsBotAi. -->
+  <!-- Test harness for the dedicated server (tools/smoke-server.sh). Never goes into the NtcsBotAi package. -->
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
     <AssemblyName>NtcsBotAiSmoke</AssemblyName>
@@ -7,8 +7,8 @@
     <GenerateDependencyFile>false</GenerateDependencyFile>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <OutputPath>../../build/Smoke/</OutputPath>
-    <!-- O carregador de plugins exige Company e GameVersion. -->
-    <Company>NtcsBotAi (teste)</Company>
+    <!-- The plugin loader requires Company and GameVersion. -->
+    <Company>NtcsBotAi (test)</Company>
     <Version>0.1.0</Version>
     <GameDir>$(MSBuildThisFileDirectory)../../../..</GameDir>
   </PropertyGroup>

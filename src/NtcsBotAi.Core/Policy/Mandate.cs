@@ -1,16 +1,16 @@
 namespace NtcsBotAi.Core;
 
-/// <summary>Quem o bot pode atender: ninguém, só a si, só ameaças à vida dos outros, ou tudo.</summary>
+/// <summary>Whom the bot may attend: nobody, only itself, only life threats of others, or everything.</summary>
 public enum Mandate { None, SelfOnly, LifeSavingOnly, Full }
 
-/// <summary>Situação do bot que decide o mandato.</summary>
+/// <summary>Bot situation that decides the mandate.</summary>
 public readonly record struct DutyState(bool IsMedic, bool HasRescueOrder, bool HasWaitOrder, bool InCombat, bool InDanger,
     bool Conscious, bool OutsideSub, bool HasDivingProtection);
 
-/// <summary>Configurações do NtcsBotAi que a política lê; o plugin as traz do menu do jogo.</summary>
+/// <summary>NtcsBotAi settings that the policy reads; the plugin brings them from the game menu.</summary>
 public sealed record NtcsBotAiOptions(bool NonMedicLifeSaving = true, bool SelfCare = true);
 
-/// <summary>Regra única do mandato (02 §6.3).</summary>
+/// <summary>Single rule for the mandate (02 §6.3).</summary>
 public static class MandatePolicy
 {
     public static Mandate For(DutyState duty, NtcsBotAiOptions options)
@@ -25,7 +25,7 @@ public static class MandatePolicy
         duty.HasRescueOrder ? Mandate.Full :
         duty.HasWaitOrder ? Mandate.SelfOnly :
         duty.IsMedic ? Mandate.Full :
-        // Ajuda de não-médicos só dentro do sub (02 §6.4).
+        // Help from non-medics only inside the sub (02 §6.4).
         duty.OutsideSub ? Mandate.None :
         duty.InCombat ? Mandate.SelfOnly :
         options.NonMedicLifeSaving ? Mandate.LifeSavingOnly : Mandate.SelfOnly;

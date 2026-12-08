@@ -13,7 +13,7 @@ public static class ProcedurePlannerTests
         Done = done, Ready = ready ?? ((_, _) => true), Repeat = repeat, ShockSeconds = shock,
     };
 
-    // Receita fictícia: abrir (incisão → pinça → afastar), reparar e fechar com a sutura.
+    // Fictional recipe: open (incision → hemostat → retract), repair and close with the suture.
     private static readonly ProcedureDef Repair = new()
     {
         Id = "repair", Treats = ["cut"], Site = f => f.Site, RequiredAfflictionIds = [],
@@ -21,18 +21,18 @@ public static class ProcedurePlannerTests
         Open = (p, s) => p.Get("incision", s) > 0 || p.Get("clamp", s) > 0 || p.Get("retract", s) > 0,
         Steps =
         [
-            S("incisao", (p, s) => p.Get("incision", s) >= 1),
-            S("pinca", (p, s) => p.Get("clamp", s) >= 1, (p, s) => p.Get("incision", s) >= 99),
-            S("afastar", (p, s) => p.Get("retract", s) >= 1, (p, s) => p.Get("clamp", s) >= 99, shock: 10),
-            S("sutura", (_, _) => false, (p, s) => p.Get("retract", s) >= 99),
+            S("incise", (p, s) => p.Get("incision", s) >= 1),
+            S("clamp", (p, s) => p.Get("clamp", s) >= 1, (p, s) => p.Get("incision", s) >= 99),
+            S("retract", (p, s) => p.Get("retract", s) >= 1, (p, s) => p.Get("clamp", s) >= 99, shock: 10),
+            S("suture", (_, _) => false, (p, s) => p.Get("retract", s) >= 99),
         ],
     };
 
-    // A serra repete até o osso chegar a 100.
+    // The saw repeats until the bone reaches 100.
     private static readonly ProcedureDef Saw = Repair with
     {
         Id = "saw",
-        Steps = [S("serra", (p, s) => p.Get("sawed", s) >= 100, repeat: true, shock: 10), S("sutura", (_, _) => false)],
+        Steps = [S("saw", (p, s) => p.Get("sawed", s) >= 100, repeat: true, shock: 10), S("suture", (_, _) => false)],
     };
 
     private static PlanState Plan(ProcedureDef procedure, Snap patient) => ProcedurePlanner.Next(procedure, patient.At(), Arm);
@@ -41,36 +41,36 @@ public static class ProcedurePlannerTests
         Check.Equal(PlanKind.Done, Plan(Repair, Snap.Patient()).Kind);
 
     public static void FreshPatient_FirstStep() =>
-        Check.Equal("incisao", Plan(Repair, Snap.Patient().With("cut", Arm, 50)).Step?.Id);
+        Check.Equal("incise", Plan(Repair, Snap.Patient().With("cut", Arm, 50)).Step?.Id);
 
     public static void PreviousStageNotMature_Maturing()
     {
         var state = Plan(Repair, Snap.Patient().With("cut", Arm, 50).With("incision", Arm, 40));
         Check.Equal(PlanKind.Maturing, state.Kind);
-        Check.Equal("pinca", state.Step?.Id);
+        Check.Equal("clamp", state.Step?.Id);
     }
 
     public static void MidProcedure_ResumesWhereLeft()
     {
-        // Outro cirurgião encontra a incisão e a pinça prontas: segue pela terceira etapa.
+        // Another surgeon finds the incision and the hemostat ready: continues with the third step.
         var state = Plan(Repair, Snap.Patient().With("cut", Arm, 50).With("incision", Arm, 100).With("clamp", Arm, 100));
         Check.Equal(PlanKind.Step, state.Kind);
-        Check.Equal("afastar", state.Step?.Id);
+        Check.Equal("retract", state.Step?.Id);
     }
 
     public static void RepeatStep_StaysUntilDone() =>
-        Check.Equal("serra", Plan(Saw, Snap.Patient().With("cut", Arm, 50).With("sawed", Arm, 60)).Step?.Id);
+        Check.Equal("saw", Plan(Saw, Snap.Patient().With("cut", Arm, 50).With("sawed", Arm, 60)).Step?.Id);
 
     public static void ResolvedButOpen_Closes()
     {
         var state = Plan(Repair, Snap.Patient().With("incision", Arm, 100).With("retract", Arm, 100));
         Check.Equal(PlanKind.Step, state.Kind);
-        Check.Equal("sutura", state.Step?.Id);
+        Check.Equal("suture", state.Step?.Id);
     }
 
     private static readonly ProcedureDef SawWithProgress = Saw with
     {
-        Steps = [S("serra", (p, s) => p.Get("sawed", s) >= 100, repeat: true, shock: 10) with { Progress = (p, s) => p.Get("sawed", s) }, S("sutura", (_, _) => false)],
+        Steps = [S("saw", (p, s) => p.Get("sawed", s) >= 100, repeat: true, shock: 10) with { Progress = (p, s) => p.Get("sawed", s) }, S("suture", (_, _) => false)],
     };
 
     public static void TookEffect_PlanMovedOn()
@@ -89,11 +89,11 @@ public static class ProcedurePlannerTests
 
     public static void TookEffect_RepeatStepProgressed()
     {
-        // A serra soma a cada uso: a mesma etapa de novo, mas mais adiante, é efeito.
+        // The saw adds with each use: the same step again, but further along, counts as an effect.
         var acted = SawWithProgress.Steps[0];
         var after = Snap.Patient().With("cut", Arm, 50).With("sawed", Arm, 62).At();
         var plan = ProcedurePlanner.Next(SawWithProgress, after, Arm);
-        Check.Equal("serra", plan.Step?.Id);
+        Check.Equal("saw", plan.Step?.Id);
         Check.True(ProcedurePlanner.TookEffect(acted, 31, plan, after, Arm));
         Check.False(ProcedurePlanner.TookEffect(acted, 62, plan, after, Arm));
     }
@@ -110,5 +110,5 @@ public static class ProcedurePlannerTests
     public static void ShockLoad_SumsShockSeconds() =>
         Check.Near(34, (Repair with { Steps = [S("a", (_, _) => false, shock: 10), S("b", (_, _) => false, shock: 7)] }).ShockLoad);
 
-    public static void Close_IsTheLastStep() => Check.Equal("sutura", ProcedurePlanner.Close(Repair).Id);
+    public static void Close_IsTheLastStep() => Check.Equal("suture", ProcedurePlanner.Close(Repair).Id);
 }

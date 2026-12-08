@@ -1,45 +1,44 @@
 # 07 — Roadmap
 
-> Para onde o NtcsBotAi vai, e **por qual ponto de extensão** cada evolução entra ([02 §8](02-arquitetura.md#8-pontos-de-extensão)). Itens futuros não são compromisso de data; a ordem reflete valor e risco.
+> Where NTCS Bot AI Support is going, and **through which extension point** each evolution enters ([02 §8](02-architecture.md#8-extension-points)). Future items are not date commitments; the order reflects value and risk.
 
-## v1 — Primeiros socorros (em plano)
-Plano detalhado: [plano/2026-12-05-plano-v1.md](plano/2026-12-05-plano-v1.md).
+## v1 — First aid (planned)
 
-| Fase | Entrega | Tarefas |
+| Phase | Deliverable | Tasks |
 |---|---|---|
-| 0. Fundação segura | Builds Client/Server, pacote só-servidor, injeção, sonda do NT, modos degradado e restrito, descarregamento | 1–2 |
-| 1. Ciclo de vida e arbitragem | Core inicial, posse, sessões com geração, passos como handlers, instância canônica, veto de segurança, trace | 3–7 |
-| 2. Fatia de hemorragia | Catálogo tipado, avaliação, doses, seletor, obtenção segura, aplicação com evidência | 8–11 |
-| 3. Coordenação | Despacho com permanência e autocuidado | 12 |
-| 4. Protocolos da v1 | Ressuscitação (ETR), sangue, fluidos, via aérea, operacional, manutenção, assegurar o paciente | 13–17 |
-| 5. Política | Não-médicos, configurações, manutenção só quando ocioso | 18 |
-| 6. Endurecimento | Guard total, degradação, vivacidade, desempenho, descarregamento | 19 |
-| 7. Polimento | Falas, README, matriz final | 20 |
+| 0. Safe foundation | Client/Server builds, server-only package, injection, NT probe, degraded and restricted modes, unloading | 1–2 |
+| 1. Lifecycle and arbitration | Initial Core, ownership, sessions with generation, steps as handlers, canonical instance, safety veto, trace | 3–7 |
+| 2. Hemorrhage slice | Typed catalog, assessment, doses, selector, safe fetch, application with evidence | 8–11 |
+| 3. Coordination | Dispatch with tenure and self-care | 12 |
+| 4. v1 protocols | Resuscitation (ETR), blood, fluids, airway, operational, maintenance, securing the patient | 13–17 |
+| 5. Policy | Non-medics, settings, maintenance only when idle | 18 |
+| 6. Hardening | Full guard, degradation, liveness, performance, unloading | 19 |
+| 7. Polish | Speech, README, final matrix | 20 |
 
-## v1.x — Melhorias previstas
+## v1.x — Planned improvements
 
-| Melhoria | Valor | Entrada |
+| Improvement | Value | Entry |
 |---|---|---|
-| Ajuste fino de pesos e limiares com dados de jogo | Decisões mais naturais | R9 (ADR + 03) |
-| Kit pessoal do médico: reabastecer torniquetes, bandagens e O− quando ocioso | Resposta mais rápida, parece "preparado" | novo passo (R5) + política |
-| Paciente-bot espera o médico: encontro curto e seguro, nunca em combate ou fuga | Menos perseguição | novo passo (R5) + coordenação |
-| Itens adicionais: `autocpr`, `liquidoxygenite`, `mannitol` | Cobertura clínica | R1 |
-| Levar o paciente estabilizado para a enfermaria ou a maca | Continuidade | novo passo (R5) |
-| Overlay visual no singleplayer (`why` na tela) | Depuração e diversão | Diagnostics (E-06) |
+| Fine-tuning of weights and thresholds with gameplay data | More natural decisions | R9 (ADR + 03) |
+| Medic's personal kit: restock tourniquets, bandages and O− when idle | Faster response, looks "prepared" | new step (R5) + policy |
+| Bot patient waits for the medic: short, safe meeting, never in combat or flight | Less chasing | new step (R5) + coordination |
+| Additional items: `autocpr`, `liquidoxygenite`, `mannitol` | Clinical coverage | R1 |
+| Take the stabilized patient to the infirmary or the gurney | Continuity | new step (R5) |
+| Visual overlay in singleplayer (`why` on screen) | Debugging and fun | Diagnostics (E-06) |
 
-## v2 — Expansões maiores
+## v2 — Larger expansions
 
-| Expansão | Descrição | Entrada | Pré-requisito |
+| Expansion | Description | Entry | Prerequisite |
 |---|---|---|---|
-| **Cirurgia, fase C** | Transplante de órgão destruído com órgão doador já no submarino e prótese depois da amputação. As fases A e B (reparos, drenos, osteossíntese, implante espinhal, amputação) já existem ([ADR-0018](adr/0018-cirurgia-pelos-bots.md)) | procedimentos novos no pacote `surgery` (E-09) | Pesquisa de compatibilidade de órgão, imunossupressor e próteses no NT |
-| **Diagnóstico** | O bot só "sabe" o que examinou (scanner, sinais visíveis) | política de percepção (E-04) | Avaliar o custo do scanner no NT (radiação) |
-| **Papéis na equipe** | Dois socorristas no mesmo paciente (ressuscitação + hemorragia) | coordenação (E-05) + ADR | Medir ganho real na v1 |
-| **Perfil do jogo base** | Funcionar sem o NT, com a medicina padrão | perfil novo (R4) | — |
-| **Perfil do overhaul próprio** | O NtcsBotAi como IA médica do overhaul planejado pelo autor ([`IDEIA-overhaul-medico.md`](../../IDEIA-overhaul-medico.md)) | perfil novo (R4) | Overhaul com estado clínico em afflictions e tratamentos via `ApplyTreatment` |
+| **Surgery, phase C** | Transplant of a destroyed organ with a donor organ already in the submarine, and a prosthesis after amputation. Phases A and B (repairs, drains, osteosynthesis, spinal implant, amputation) already exist ([ADR-0018](adr/0018-surgery-by-bots.md)) | new procedures in the `surgery` package (E-09) | Research on organ compatibility, immunosuppressant and prostheses in NT |
+| **Diagnosis** | The bot only "knows" what it has examined (scanner, visible signs) | perception policy (E-04) | Assess the scanner's cost in NT (radiation) |
+| **Team roles** | Two rescuers on the same patient (resuscitation + hemorrhage) | coordination (E-05) + ADR | Measure the real gain in v1 |
+| **Base-game profile** | Work without NT, with the standard medicine | new profile (R4) | — |
+| **Own-overhaul profile** | NTCS Bot AI Support as the medical AI of the overhaul planned by the author | new profile (R4) | Overhaul with clinical state in afflictions and treatments via `ApplyTreatment` |
 
-## Perguntas em aberto
-1. Quanto o RCP feito por bots realmente reverte paradas no NT? A ponte LuaCs dos hooks de RCP precisa ser validada no jogo (Task 13).
-2. O pacote só-servidor se comporta como esperado na prática? (CEN-14, Task 1.)
-3. Os pesos de tier e os limiares de ameaça produzem comportamento natural? Calibrar depois da fatia de hemorragia.
-4. Vale um índice global de itens? Só se a medição de desempenho mostrar necessidade (NFR-06).
-5. Nome definitivo do mod, licença e autor (`Company` no assembly): decisão do autor antes do primeiro release.
+## Open questions
+1. How much does CPR performed by bots actually reverse arrests in NT? The LuaCs bridge of the CPR hooks needs to be validated in the game (Task 13).
+2. Does the server-only package behave as expected in practice? (CEN-14, Task 1.)
+3. Do the tier weights and threat thresholds produce natural behavior? Calibrate after the hemorrhage slice.
+4. Is a global item index worth it? Only if performance measurement shows the need (NFR-06).
+5. Final mod name, license and author (`Company` in the assembly): the author's decision before the first release.

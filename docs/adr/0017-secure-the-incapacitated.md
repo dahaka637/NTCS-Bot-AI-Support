@@ -1,22 +1,22 @@
-# ADR-0017 — Assegurar o paciente desacordado: local seco, física completa e equipamento
-- **Status:** Aceita (2026-12-08)
-- **Contexto (teste do usuário no jogo):** os bots raramente levavam um paciente desacordado para um local seco e seguro, por exemplo de dentro de um tanque de lastro. Causas no código:
-  - o perigo era a fórmula do jogo base, feita para quem está acordado e nada até a superfície: meio compartimento de água contava como seguro, e o tanque de lastro em si não contava;
-  - médico sem traje caía no veto do jogo base ("compartimento perigoso sem proteção") e não ia;
-  - o local era conferido uma vez por atendimento; a água que subia depois passava despercebida;
-  - longe de qualquer jogador, o socorrista fica em física simplificada, sem arrasto e sem RCP.
-- **Decisão:**
-  - Para o paciente desacordado sem traje com oxigênio, é perigo: cabeça na água, água no chão (≥ 10%) ou compartimento que enche por natureza (lastro, porão, eclusa). O destino (até 5 conexões) precisa ser seco e não ser desses compartimentos.
-  - Médico ou substituto sem traje não é vetado num compartimento perigoso: o "ir até" do jogo busca o equipamento de mergulho quando o caminho exige. Fogo, e não-médico sem ordem, continuam vetados.
-  - O local é conferido de novo a cada 15 s, inclusive durante a RCP.
-  - Inconsciente pela fisiologia do mod (`IMedicalProfile.Unconscious`): sob o NT, o paciente em parada "acorda" e "desmaia" a cada atualização do jogo base. O passo de assegurar e o mandato usam o perfil, e o paciente em parada não tenta mais se tratar sozinho.
-  - Traje sem oxigênio é socorrido também com o paciente acordado, se ele estiver sufocando (oxigênio < 50): em fibrilação, o NT deixa o paciente "acordado" para o jogo base, mas ele não tira o traje sozinho. O arrasto continua exigindo o paciente desacordado (o jogo não arrasta quem está de pé).
-  - `FullPhysics`: os limites de distância da física simplificada são do próprio personagem. Enquanto arrasta ou faz RCP, o socorrista os recebe no infinito; ao sair do passo, abandonar o atendimento, começar outra rodada ou descarregar o mod, eles voltam ao valor dele.
-- **Alternativas consideradas:**
-  - Desligar a física simplificada de todos (como o harness faz): custo de CPU em todos os bots.
-  - Manter o veto do jogo base: o paciente afogando ficava sem ninguém até alguém dar a ordem de resgate.
-- **Consequências:**
-  - (+) O paciente desacordado sai da água e de tanques que enchem, mesmo longe dos jogadores.
-  - (+) A RCP passa a funcionar longe dos jogadores.
-  - (−) O médico pode demorar buscando o equipamento; sem equipamento no submarino, o caminho falha e o par fica excluído por 30 s.
-- **Referências:** [02 §6.5](../02-arquitetura.md#65-coordenação); `src/NtcsBotAi.Plugin/AI/Steps/SecureStep.cs`; `src/NtcsBotAi.Plugin/Game/FullPhysics.cs`.
+# ADR-0017 — Securing the incapacitated patient: dry place, full physics and equipment
+- **Status:** Accepted (2026-12-08)
+- **Context (user's in-game test):** bots rarely carried an incapacitated patient to a dry, safe place, for example out of a ballast tank. Causes in the code:
+  - danger was the base game's formula, made for someone awake who swims to the surface: a hull half full of water counted as safe, and the ballast tank itself did not count;
+  - a medic without a suit fell under the base game's veto ("dangerous hull without protection") and did not go;
+  - the place was checked once per treatment; water that rose later went unnoticed;
+  - far from any player, the rescuer stays in simplified physics, with no dragging and no CPR.
+- **Decision:**
+  - For an incapacitated patient without an oxygen suit, danger is: head in water, water on the floor (≥ 10%) or a hull that fills by nature (ballast, bilge, airlock). The destination (up to 5 connections) must be dry and not one of those hulls.
+  - A medic or acting medic without a suit is not vetoed in a dangerous hull: the game's "go to" fetches diving gear when the path requires it. Fire, and a non-medic without an order, remain vetoed.
+  - The place is checked again every 15 s, including during CPR.
+  - Unconscious according to the mod's physiology (`IMedicalProfile.Unconscious`): under NT, a patient in arrest "wakes up" and "passes out" at every base game update. The secure step and the mandate use the profile, and a patient in arrest no longer tries to treat themselves.
+  - A patient in a suit without oxygen is also rescued while awake, if suffocating (oxygen < 50): in fibrillation, NT leaves the patient "awake" for the base game, but they do not take the suit off on their own. Dragging still requires the patient to be incapacitated (the game does not drag someone who is standing).
+  - `FullPhysics`: the distance limits of simplified physics belong to the character itself. While dragging or doing CPR, the rescuer gets them set to infinity; on leaving the step, abandoning the treatment, starting another round or unloading the mod, they go back to the character's own value.
+- **Alternatives considered:**
+  - Turning off simplified physics for everyone (as the harness does): CPU cost on every bot.
+  - Keeping the base game's veto: the drowning patient was left with nobody until someone gave the rescue order.
+- **Consequences:**
+  - (+) The incapacitated patient leaves the water and the tanks that fill, even far from players.
+  - (+) CPR now works far from players.
+  - (−) The medic may take long fetching the equipment; with no equipment in the sub, the path fails and the pair is excluded for 30 s.
+- **References:** [02 §6.5](../02-architecture.md#65-coordination); `src/NtcsBotAi.Plugin/AI/Steps/SecureStep.cs`; `src/NtcsBotAi.Plugin/Game/FullPhysics.cs`.

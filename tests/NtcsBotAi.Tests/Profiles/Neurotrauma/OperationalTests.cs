@@ -15,7 +15,7 @@ public static class OperationalTests
 
     public static void Dislocation_WithoutAnalgesia_GivesMorphineFirst()
     {
-        // Sem skill para a redução a frio: o analgésico vem antes e libera a chave (no jogo, as luxações ficavam para sempre).
+        // Without the skill for cold reduction: the analgesic comes first and unlocks the wrench (in game, dislocations stayed forever).
         var cold = Snap.Patient().With("dislocation", BodySite.RightArm, 50).At();
         Check.Equal("morphine", Sel(cold, Fx.Medic(skill: 45), Fx.InHand("wrench"), Fx.InHand("antidama1", 101)).Chosen?.Intervention.Id);
         var warm = Snap.Patient().With("dislocation", BodySite.RightArm, 50).WithBody("analgesia", 10).At();
@@ -44,7 +44,7 @@ public static class OperationalTests
 
     public static void Tweezers_OnlyWhenStable()
     {
-        // paciente Urgent (sangramento 40 sem bandagem disponível): nenhuma opção na faixa alta, e a pinça é rejeitada pela categoria
+        // Urgent patient (bleeding 40 with no bandage available): no option in the high band, and the tweezers are rejected by the category
         var s = Snap.Patient().With("foreignbody", BodySite.LeftArm, 20).With("gunshotwound", BodySite.LeftArm, 10).With("bleeding", BodySite.RightLeg, 40).At();
         var r = Sel(s, Fx.Medic(), Fx.InHand("tweezers"));
         Check.True(r.Rejected.Any(x => x.Id == "tweezers"));
@@ -54,7 +54,7 @@ public static class OperationalTests
     public static void Burn_ChoosesOintment() =>
         Check.Equal("ointment", Sel(Snap.Patient().With("burn", BodySite.RightArm, 20).At(), Fx.Medic(), Fx.InHand("ointment")).Chosen!.Intervention.Id);
 
-    // cada extração soma choque 5; acima de 30 vem parada respiratória. Com choque ≥ 20, a pinça espera.
+    // Each extraction adds 5 shock; above 30 respiratory arrest follows. With shock ≥ 20, the tweezers wait.
     public static void Tweezers_Shock20Blocked()
     {
         var wound = Snap.Patient().With("foreignbody", BodySite.LeftArm, 20).With("gunshotwound", BodySite.LeftArm, 10);

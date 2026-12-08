@@ -1,22 +1,22 @@
 namespace NtcsBotAi.Core;
 
-/// <summary>O que um bloqueio pode ver para recusar uma intervenção.</summary>
+/// <summary>What a blocker can see to refuse an intervention.</summary>
 public readonly record struct BlockerContext(PatientSnapshot Patient, BodySite Site, ItemOption? Item, MedicProfile Medic);
 
 /// <summary>
-/// O que o cálculo de tempo esperado até a reversão pode ver (o <c>Finding</c> diz se é parada ou fibrilação). <c>LockedOut</c> diz se
-/// uma intervenção (por id) está na janela de nova dose: uma alternativa só conta se der para usá-la agora.
+/// What the calculation of expected time to reversal can see (the <c>Finding</c> says whether it is arrest or fibrillation). <c>LockedOut</c> says whether
+/// an intervention (by id) is in the redose window: an alternative only counts if it can be used now.
 /// </summary>
 public readonly record struct EtrContext(Finding Finding, PatientSnapshot Patient, MedicProfile Medic, ItemOption? Item, IReadOnlyList<ItemOption> AllItems,
     Func<string, bool>? LockedOut = null);
 
-/// <summary>Uma intervenção de um perfil, com os valores normativos de 03 §8.</summary>
+/// <summary>An intervention of a profile, with the normative values of 03 §8.</summary>
 public sealed record InterventionDef
 {
     public required string Id { get; init; }
     public required string[] Treats { get; init; }
 
-    /// <summary>Itens em ordem de preferência; vazio = sem item.</summary>
+    /// <summary>Items in order of preference; empty = no item.</summary>
     public required string[] ItemIds { get; init; }
 
     public required SkillFormula Formula { get; init; }
@@ -27,31 +27,31 @@ public sealed record InterventionDef
     public float DeliverySeconds { get; init; }
     public float RedoseSeconds { get; init; }
 
-    /// <summary>O benefício depende do processamento fisiológico do mod: desativada no modo restrito.</summary>
+    /// <summary>The benefit depends on the mod's physiological processing: disabled in restricted mode.</summary>
     public bool NeedsModProcessing { get; init; }
 
-    /// <summary>Recusa a intervenção quando o paciente está pior que este limite (<c>null</c> = sem limite).</summary>
+    /// <summary>Refuses the intervention when the patient is worse than this limit (<c>null</c> = no limit).</summary>
     public TriageCategory? MaxPatientCategory { get; init; }
 
     public required string[] RequiredAfflictionIds { get; init; }
     public Func<Finding, BodySite> TargetSite { get; init; } = finding => finding.Site;
 
     /// <summary>
-    /// Item → conteúdos aceitos dentro dele, qualquer um serve (tanque no Ambu, bateria no AED); vazio quando não há. Conteúdo gasto
-    /// conta como ausente, e o item vazio pode ser preparado com um conteúdo à mão (03 §4).
+    /// Item → contents accepted inside it, any one will do (tank in the BVM, battery in the AED); empty when there are none. Spent content
+    /// counts as absent, and the empty item can be prepared with a content at hand (03 §4).
     /// </summary>
     public IReadOnlyDictionary<string, string[]> RequiredContent { get; init; } = new Dictionary<string, string[]>();
 
-    /// <summary>A execução depende do handler do mod médico: desativada quando o mod está "sem resposta".</summary>
+    /// <summary>Execution depends on the medical mod's handler: disabled when the mod is "unresponsive".</summary>
     public bool UsesProfileHandler { get; init; }
 
-    /// <summary>O item não se gasta no uso (ferramenta: chave, desfibrilador, Ambu): uma unidade basta para várias aplicações.</summary>
+    /// <summary>The item is not consumed on use (a tool: wrench, defibrillator, BVM): one unit is enough for several applications.</summary>
     public bool ReusableItem { get; init; }
 
-    /// <summary>Motivo para recusar, ou <c>null</c>.</summary>
+    /// <summary>Reason to refuse, or <c>null</c>.</summary>
     public Func<BlockerContext, string?> Blocker { get; init; } = _ => null;
 
-    /// <summary>Tempo esperado até a reversão (ressuscitação); <c>null</c> = inviável. Ausente nas demais intervenções.</summary>
+    /// <summary>Expected time to reversal (resuscitation); <c>null</c> = not feasible. Absent in the other interventions.</summary>
     public Func<EtrContext, float?>? Etr { get; init; }
 
     public required Func<EvidenceInput, ExecutionSignal> Evidence { get; init; }

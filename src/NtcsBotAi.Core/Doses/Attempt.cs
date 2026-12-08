@@ -1,12 +1,12 @@
 namespace NtcsBotAi.Core;
 
 /// <summary>
-/// Eixo de execução de uma tentativa (ADR-0007): registrada antes de aplicar; confirmada pela evidência;
-/// falha observada; ou incerta (sem evidência dentro do prazo).
+/// Execution axis of an attempt (ADR-0007): recorded before applying; confirmed by evidence;
+/// failure observed; or uncertain (no evidence within the deadline).
 /// </summary>
 public enum ExecutionState { Recorded, Triggered, ExecutionFailed, Uncertain }
 
-/// <summary>Uma aplicação de intervenção num paciente. Tempo em segundos de jogo.</summary>
+/// <summary>An application of an intervention on a patient. Time in game seconds.</summary>
 public sealed class Attempt
 {
     public required long Id { get; init; }
@@ -15,10 +15,10 @@ public sealed class Attempt
     public required string InterventionId { get; init; }
     public required BodySite Site { get; init; }
 
-    /// <summary>Entrega ao longo do tempo (ex.: soro); 0 = instantânea.</summary>
+    /// <summary>Delivery over time (e.g. saline); 0 = instantaneous.</summary>
     public required float DeliverySeconds { get; init; }
 
-    /// <summary>Intervalo de atualização do mod médico; a entrega só termina depois de mais um ciclo dele.</summary>
+    /// <summary>Update interval of the medical mod; delivery only ends after one more of its cycles.</summary>
     public required float UpdateIntervalSeconds { get; init; }
 
     public required double RecordedAt { get; init; }

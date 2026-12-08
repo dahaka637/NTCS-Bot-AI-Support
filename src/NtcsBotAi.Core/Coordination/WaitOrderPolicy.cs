@@ -1,8 +1,8 @@
 namespace NtcsBotAi.Core;
 
 /// <summary>
-/// Ordem Aguardar (ADR-0018, revista na ADR-0020): o bot fica intocável para os outros, para não atrapalhar quem o jogador atende.
-/// Cede só na emergência que ele não resolve sozinho: incapacitado, com ameaça imediata e sem jogador o atendendo.
+/// Wait order (ADR-0018, revised in ADR-0020): the bot is untouchable for the others, so as not to interfere with whoever the player is attending.
+/// Yields only in the emergency it cannot solve alone: incapacitated, with an immediate threat and no player attending it.
 /// </summary>
 public static class WaitOrderPolicy
 {

@@ -4,16 +4,16 @@ using Microsoft.Xna.Framework;
 namespace NtcsBotAi.Smoke;
 
 /// <summary>
-/// Modo granada (NTCSBOTAI_SMOKE=granada): um tripulante sozinho no compartimento mais longe do médico é atingido em cheio
-/// por uma granada de fragmentação (a mesma explosão do item do jogo; o próprio paciente como causador). O harness registra
-/// a linha do tempo: ferimentos, achados, escolhas, quem foi atribuído, o que cada um fez e o desfecho.
+/// Grenade mode (NTCSBOTAI_SMOKE=grenade): a crew member alone in the hull farthest from the medic is hit squarely
+/// by a fragmentation grenade (the same explosion as the game item; the patient themselves as the attacker). The harness records
+/// the timeline: injuries, findings, choices, who was assigned, what each one did and the outcome.
 /// </summary>
 public sealed partial class SmokePlugin
 {
     private const double GrenadeSeconds = 150;
     private const double GrenadeReportSeconds = 5;
 
-    private static readonly bool GrenadeMode = Environment.GetEnvironmentVariable("NTCSBOTAI_SMOKE") == "granada";
+    private static readonly bool GrenadeMode = Environment.GetEnvironmentVariable("NTCSBOTAI_SMOKE") == "grenade";
 
     private static readonly string[] CensusItems =
     [
@@ -38,24 +38,24 @@ public sealed partial class SmokePlugin
         grenadePatient = Crew().FirstOrDefault();
         if (grenadePatient is null)
         {
-            Say("granada: INCONCLUSIVO, sem tripulante");
+            Say("grenade: INCONCLUSIVE, no crew member");
             Finish();
             return;
         }
-        // Sozinho, longe de todos: o compartimento seco mais distante do médico (ou da tripulação, sem médico) e sem ninguém dentro.
+        // Alone, far from everyone: the dry hull farthest from the medic (or from the crew, with no medic) and with nobody inside.
         var anchor = medics.FirstOrDefault() ?? Bots().First(b => b != grenadePatient);
         var target = Hull.HullList
             .Where(h => h.Submarine == Submarine.MainSub && !h.IsWetRoom && h.Rect.Height >= 150 && h.WaterPercentage < 10
                 && !Character.CharacterList.Any(c => c != grenadePatient && c.CurrentHull == h))
             .MaxBy(h => Vector2.Distance(h.WorldPosition, anchor.WorldPosition));
         if (target is not null) grenadePatient.TeleportTo(new Vector2(target.WorldPosition.X, target.WorldRect.Y - target.Rect.Height + 60));
-        Say($"granada: paciente {grenadePatient.Name} ({grenadePatient.Info?.Job?.Name}), levado para {target?.DisplayName ?? "o mesmo lugar"}");
+        Say($"grenade: patient {grenadePatient.Name} ({grenadePatient.Info?.Job?.Name}), taken to {target?.DisplayName ?? "the same place"}");
         foreach (var bot in Bots().Where(b => b != grenadePatient))
-            Say($"granada: tripulante {bot.Name} ({bot.Info?.Job?.Name}), medicina {bot.GetSkillLevel("medical".ToIdentifier()):0}, a {Vector2.Distance(bot.WorldPosition, grenadePatient.WorldPosition) / 100:0} m, em {bot.CurrentHull?.DisplayName}");
+            Say($"grenade: crew member {bot.Name} ({bot.Info?.Job?.Name}), medical skill {bot.GetSkillLevel("medical".ToIdentifier()):0}, {Vector2.Distance(bot.WorldPosition, grenadePatient.WorldPosition) / 100:0} m away, in {bot.CurrentHull?.DisplayName}");
         var census = CensusItems.Select(id => (id, n: Item.ItemList.Count(i => i.Prefab.Identifier == id && i.Submarine == Submarine.MainSub && !i.Removed)));
-        Say($"granada: itens no submarino: {string.Join(", ", census.Select(c => $"{c.id} {c.n}"))}");
+        Say($"grenade: items in the submarine: {string.Join(", ", census.Select(c => $"{c.id} {c.n}"))}");
         foreach (var medic in medics)
-            Say($"granada: inventário de {medic.Name}: {string.Join(", ", medic.Inventory.AllItems.Select(i => i.Prefab.Identifier.Value))}");
+            Say($"grenade: inventory of {medic.Name}: {string.Join(", ", medic.Inventory.AllItems.Select(i => i.Prefab.Identifier.Value))}");
         grenadeAt = now;
     }
 
@@ -63,13 +63,13 @@ public sealed partial class SmokePlugin
     {
         if (grenadePatient is not { } patient) return;
         var t = now - grenadeAt;
-        // Explode um segundo depois do teleporte, já no compartimento novo.
+        // Explodes one second after the teleport, already in the new hull.
         if (t >= 1 && !exploded)
         {
             exploded = true;
             var element = ItemPrefab.Prefabs["fraggrenade"].ConfigElement.Descendants().First(e => e.Name.LocalName.Equals("Explosion", StringComparison.OrdinalIgnoreCase));
             new Explosion(element, "smoke").Explode(patient.WorldPosition, null, attacker: patient);
-            Say($"granada: explodiu em {patient.Name} (em {patient.CurrentHull?.DisplayName})");
+            Say($"grenade: exploded on {patient.Name} (in {patient.CurrentHull?.DisplayName})");
             nextGrenadeReport = now + 1;
             return;
         }
@@ -77,12 +77,12 @@ public sealed partial class SmokePlugin
 
         foreach (var bot in Character.CharacterList.Where(c => c.AIController is HumanAIController))
             foreach (var line in FullTrace(bot).Where(l => l.Contains(patient.Name)))
-                if (seenTrace.Add($"{bot.ID}|{line}")) Say($"granada: [{bot.Name}] {line}");
+                if (seenTrace.Add($"{bot.ID}|{line}")) Say($"grenade: [{bot.Name}] {line}");
 
         if (patient.IsDead && grenadeDeathAt < 0)
         {
             grenadeDeathAt = now;
-            Say($"granada: {patient.Name} MORREU em t={t - 1:0} s; causa: {patient.CauseOfDeath?.Type} {patient.CauseOfDeath?.Affliction?.Identifier}");
+            Say($"grenade: {patient.Name} DIED at t={t - 1:0} s; cause: {patient.CauseOfDeath?.Type} {patient.CauseOfDeath?.Affliction?.Identifier}");
         }
         if (now >= nextGrenadeReport)
         {
@@ -92,9 +92,9 @@ public sealed partial class SmokePlugin
         }
         if (t - 1 >= GrenadeSeconds || grenadeDeathAt >= 0 && now - grenadeDeathAt >= 5)
         {
-            Say($"granada: FIM: {patient.Name} {(patient.IsDead ? "morto" : "vivo")} em t={t - 1:0} s");
+            Say($"grenade: END: {patient.Name} {(patient.IsDead ? "dead" : "alive")} at t={t - 1:0} s");
             ReportGrenade(patient, t - 1, full: true);
-            foreach (var line in NtcsBotAi("PatientLines", patient.Name).Where(l => l.StartsWith("tentativa"))) Say($"granada: {line}");
+            foreach (var line in NtcsBotAi("PatientLines", patient.Name).Where(l => l.StartsWith("attempt"))) Say($"grenade: {line}");
             Finish();
         }
     }
@@ -105,20 +105,20 @@ public sealed partial class SmokePlugin
     {
         var vitals = VitalIds.Select(id => (id, s: patient.CharacterHealth.GetAllAfflictions(a => a.Identifier == id).Sum(a => a.Strength)))
             .Where(v => v.s >= 0.5f).Select(v => $"{v.id} {v.s:0}");
-        Say($"granada: t={t:0} s: vivo {!patient.IsDead}, consciente {!patient.IsUnconscious}, vitalidade {patient.Vitality:0}; {string.Join(", ", vitals)}");
+        Say($"grenade: t={t:0} s: alive {!patient.IsDead}, conscious {!patient.IsUnconscious}, vitality {patient.Vitality:0}; {string.Join(", ", vitals)}");
         if (full)
         {
             var injuries = patient.CharacterHealth.GetAllAfflictions(a => a.Strength >= 1 && !VitalIds.Contains(a.Identifier.Value))
                 .Select(a => $"{a.Identifier} {a.Strength:0}{(patient.CharacterHealth.GetAfflictionLimb(a) is { } limb ? $"@{limb.type}" : "")}");
-            Say($"granada: t={t:0} s: ferimentos: {string.Join(", ", injuries)}");
+            Say($"grenade: t={t:0} s: injuries: {string.Join(", ", injuries)}");
         }
         var lines = NtcsBotAi("PatientLines", patient.Name).ToList();
-        Say($"granada: t={t:0} s: {lines.FirstOrDefault()}");
-        Say($"granada: t={t:0} s: achados: {string.Join("; ", lines.Where(l => l.StartsWith("achado:")).Select(l => l["achado: ".Length..]))}");
-        foreach (var line in lines.Where(l => l.StartsWith("última escolha") || l.StartsWith("rejeitada"))) Say($"granada: t={t:0} s: {line}");
-        foreach (var line in NtcsBotAi("StatusLines").Where(l => (l.StartsWith("posses") || l.StartsWith("atribuições") || l.StartsWith("médico substituto")) && l.Contains(patient.Name)))
-            Say($"granada: t={t:0} s: {line}");
+        Say($"grenade: t={t:0} s: {lines.FirstOrDefault()}");
+        Say($"grenade: t={t:0} s: findings: {string.Join("; ", lines.Where(l => l.StartsWith("finding:")).Select(l => l["finding: ".Length..]))}");
+        foreach (var line in lines.Where(l => l.StartsWith("last choice") || l.StartsWith("rejected"))) Say($"grenade: t={t:0} s: {line}");
+        foreach (var line in NtcsBotAi("StatusLines").Where(l => (l.StartsWith("ownership") || l.StartsWith("assignments") || l.StartsWith("acting medic")) && l.Contains(patient.Name)))
+            Say($"grenade: t={t:0} s: {line}");
         foreach (var medic in Bots().Where(IsMedic))
-            Say($"granada: t={t:0} s: médico {medic.Name} a {Vector2.Distance(medic.WorldPosition, patient.WorldPosition) / 100:0} m, objetivo atual: {((HumanAIController)medic.AIController).ObjectiveManager.CurrentObjective?.DebugTag ?? "nenhum"}");
+            Say($"grenade: t={t:0} s: medic {medic.Name} {Vector2.Distance(medic.WorldPosition, patient.WorldPosition) / 100:0} m away, current objective: {((HumanAIController)medic.AIController).ObjectiveManager.CurrentObjective?.DebugTag ?? "none"}");
     }
 }

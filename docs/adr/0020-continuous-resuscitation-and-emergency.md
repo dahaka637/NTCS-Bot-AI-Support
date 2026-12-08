@@ -1,30 +1,30 @@
-# ADR-0020 — Ressuscitação contínua e nenhum paciente esquecido
-- **Status:** Aceita (2026-12-08). Revê, na ADR-0018, a intocabilidade pela ordem Aguardar.
-- **Contexto (relatos do usuário e revisão):**
-  - O médico começava a massagem cardíaca, largava, voltava, em ciclo.
-  - Uma paciente em parada cardiorrespiratória ficou no chão com a médica parada ao lado.
-  - Causas achadas no código:
-    1. A pontuação da RCP vem do ETR (~0,008 numa parada); o Ambu, a transfusão e afins pontuam 0,03–0,6 e venciam a cada janela de dose. A reavaliação também não passava a escolha atual, e a histerese nunca agia.
-    2. O bloqueio "paciente consciente" da RCP lia a consciência do instante, que oscila na fibrilação.
-    3. O NT põe o Ambu vazio no armário, e o bot nunca punha o tanque: a parada respiratória ficava sem nenhuma opção.
-    4. O desacordado afogando, sem outro achado, nunca entrava no despacho.
-    5. A ordem Aguardar deixava o paciente intocável mesmo desacordado e morrendo.
-    6. A marca "nada acionável" de um médico sem o item excluía o médico que o carregava.
-- **Decisão:**
-  - **Foco na parada** (03 §4): enquanto houver parada cardíaca, só disputam a RCP, o AED, o desfibrilador, a adrenalina e a hemorragia maciça imediata. No NT, sem circulação o oxigênio disponível e a pressão-alvo são zero: o resto espera.
-  - **Continuidade:** a reavaliação de 1 s da RCP passa a escolha atual (histerese de 25%); a ameaça imediata recém-tratada vai para o fim da fila da faixa dela (cede a vez a outra emergência, nunca a um achado menor) e não tira o médico de perto do paciente.
-  - **RCP e consciência:** na parada, nunca bloqueada; fora dela, tolera 5 s de oscilação.
-  - **Item vazio preparado:** com o conteúdo exigido disponível (tanque solto), o Ambu vazio vira candidato com o tempo de preparo; o passo de buscar põe o tanque. Nunca o tanque de um traje.
-  - **Desacordado em perigo** vira achado (`unsafe_unconscious`, 0,85) e entra no despacho; o passo de assegurar resolve.
-  - **Ordem Aguardar cede na emergência** (`WaitOrderPolicy`): incapacitado, ameaça imediata e nenhum jogador mexendo no paciente há 10 s. Só o que salva a vida, nunca cirurgia. Com o jogador atendendo, a ordem continua valendo.
-  - **Marca ciente do item:** quem carrega um item que faltou não fica excluído.
-- **Alternativas consideradas:**
-  - Pontuar a RCP como as demais intervenções: misturaria tempo até a reversão com benefício e quebraria a escolha entre RCP, AED e adrenalina, que o ETR resolve bem.
-  - Foco também na fibrilação: sem AED, o Ambu ficaria parado por ~40 s com o paciente sem respirar; a cobertura da ameaça imediata basta para o choque vir logo.
-  - Manter a ordem Aguardar absoluta: o próprio bot desacordado não se trata, e ninguém mais o atenderia.
-- **Consequências:**
-  - (+) A massagem só para para reverter a parada (choque, adrenalina) ou para a hemorragia maciça; o médico não fica parado ao lado de quem pode ser ajudado.
-  - (+) O Ambu do armário passa a funcionar sem um jogador carregá-lo antes.
-  - (−) Na parada com perda de sangue alta, a transfusão espera a circulação voltar (no NT ela não age antes).
-  - (−) Um bot posto em Aguardar pelo jogador pode ser atendido por outro quando desmaia em emergência e o jogador não está com ele.
-- **Referências:** [03 §4–§5, §7](../03-modelo-clinico.md); [02 §6.5](../02-arquitetura.md#65-coordenação); revisão; `TreatmentSelector`, `CirculationPack`, `AirwayPack`, `WaitOrderPolicy`, `NothingActionableBoard`, `AcquireStep`.
+# ADR-0020 — Continuous resuscitation and no forgotten patient
+- **Status:** Accepted (2026-12-08). Revises, in ADR-0018, the untouchability under the Wait order.
+- **Context (player reports):**
+  - The medic would start chest compressions, drop them, come back, in a cycle.
+  - A patient in cardiorespiratory arrest was left on the floor with the medic standing next to her.
+  - Causes found in the code:
+    1. The CPR score comes from ETR (~0.008 in arrest); the BVM, the transfusion and the like score 0.03–0.6 and won at every dose window. The reassessment also did not pass the current choice, so hysteresis never acted.
+    2. CPR's "patient conscious" block read the instantaneous consciousness, which oscillates in fibrillation.
+    3. NT puts the empty BVM in the cabinet, and the bot never loaded the tank: respiratory arrest was left with no option at all.
+    4. An incapacitated drowning patient, with no other finding, never entered dispatch.
+    5. The Wait order left the patient untouchable even when incapacitated and dying.
+    6. The "nothing actionable" mark of a medic without the item excluded the medic who carried it.
+- **Decision:**
+  - **Arrest focus** (03 §4): while there is a cardiac arrest, only CPR, the AED, the defibrillator, adrenaline and massive immediate hemorrhage compete. In NT, with no circulation the available oxygen and the target pressure are zero: everything else waits.
+  - **Continuity:** the 1 s CPR reassessment passes the current choice (25% hysteresis); a recently treated immediate threat goes to the back of the queue of its band (it yields to another emergency, never to a lesser finding) and does not pull the medic away from the patient.
+  - **CPR and consciousness:** in arrest, never blocked; outside arrest, it tolerates 5 s of oscillation.
+  - **Prepared empty item:** with the required content available (a loose tank), the empty BVM becomes a candidate with the preparation time; the fetch step loads the tank. Never a suit's tank.
+  - **Incapacitated in danger** becomes a finding (`unsafe_unconscious`, 0.85) and enters dispatch; the secure step resolves it.
+  - **The Wait order yields in an emergency** (`WaitOrderPolicy`): incapacitated, immediate threat and no player touching the patient for 10 s. Only what saves the life, never surgery. With the player attending, the order remains in force.
+  - **Item-aware mark:** whoever carries an item that was missing is not excluded.
+- **Alternatives considered:**
+  - Scoring CPR like the other interventions: it would mix time to reversal with benefit and break the choice among CPR, AED and adrenaline, which ETR resolves well.
+  - Focus also on fibrillation: without an AED, the BVM would sit idle for ~40 s with the patient not breathing; the immediate-threat cover is enough for the shock to come soon.
+  - Keeping the Wait order absolute: the incapacitated bot cannot treat itself, and nobody else would attend it.
+- **Consequences:**
+  - (+) Compressions stop only to reverse the arrest (shock, adrenaline) or for massive hemorrhage; the medic does not stand idle next to someone who can be helped.
+  - (+) The cabinet BVM now works without a player carrying it beforehand.
+  - (−) In arrest with high blood loss, the transfusion waits for circulation to return (in NT it does not act before then).
+  - (−) A bot put on Wait by the player may be attended by another when it passes out in an emergency and the player is not with it.
+- **References:** [03 §4–§5, §7](../03-clinical-model.md); [02 §6.5](../02-architecture.md#65-coordination); `TreatmentSelector`, `CirculationPack`, `AirwayPack`, `WaitOrderPolicy`, `NothingActionableBoard`, `AcquireStep`.

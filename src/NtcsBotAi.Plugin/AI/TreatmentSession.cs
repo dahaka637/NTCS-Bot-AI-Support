@@ -9,8 +9,8 @@ internal enum OutcomeKind { Completed, Failed, Cancelled, Suspended }
 internal readonly record struct SessionOutcome(OutcomeKind Kind, string Reason);
 
 /// <summary>
-/// Estado de um atendimento (médico × paciente). Sobrevive à reconstrução do objetivo pelo jogo;
-/// a geração dá a autoridade: só a instância atual mexe na sessão (02 §6.1).
+/// State of a treatment (medic × patient). Survives the game rebuilding the objective;
+/// the generation gives the authority: only the current instance touches the session (02 §6.1).
 /// </summary>
 internal sealed class TreatmentSession(AssignmentKey key)
 {
@@ -19,12 +19,12 @@ internal sealed class TreatmentSession(AssignmentKey key)
     internal SessionStep Step = SessionStep.Approach;
     internal double StepStartedAt;
 
-    /// <summary>Menor faixa de distância (100 unidades) já alcançada neste mandato.</summary>
+    /// <summary>Smallest distance band (100 units) already reached in this mandate.</summary>
     internal int DistanceBucket = int.MaxValue;
 
     internal SessionOutcome? Outcome;
 
-    /// <summary>Tratamento escolhido em andamento (intervenção, local e item).</summary>
+    /// <summary>Chosen treatment in progress (intervention, site and item).</summary>
     internal Candidate? Current;
 
     internal double? ApplyStartedAt;
@@ -34,38 +34,38 @@ internal sealed class TreatmentSession(AssignmentKey key)
 
     internal double NextCprCheck;
 
-    /// <summary>Compartimento seguro escolhido pelo passo Secure.</summary>
+    /// <summary>Safe hull chosen by the Secure step.</summary>
     internal int? SafeHullId;
 
-    /// <summary>Destinos do arrasto sem caminho nesta passagem pelo Secure: o próximo seguro é tentado no lugar deles.</summary>
+    /// <summary>Drag destinations without a path in this pass through Secure: the next safe one is tried in their place.</summary>
     internal readonly HashSet<int> UnreachableHulls = [];
 
-    /// <summary>O passo Secure já rodou neste mandato; evita alternar Secure ↔ Acquire quando não há para onde levar.</summary>
+    /// <summary>The Secure step already ran in this mandate; avoids alternating Secure ↔ Acquire when there is nowhere to carry the patient.</summary>
     internal bool Secured;
 
-    /// <summary>Depois de assegurar, a partir de quando conferir de novo o local.</summary>
+    /// <summary>After securing, from when to check the site again.</summary>
     internal double SecureRetryAt;
 
-    /// <summary>O médico saiu para buscar um tanque de oxigênio para o traje do paciente.</summary>
+    /// <summary>The medic went to fetch an oxygen tank for the patient's suit.</summary>
     internal bool FetchingTank;
 
-    /// <summary>Sem tanque no submarino: só volta a cuidar do traje depois disto.</summary>
+    /// <summary>No tank in the submarine: only goes back to the suit after this.</summary>
     internal double SuitRetryAt;
 
-    /// <summary>Esperando uma opção melhor sair da janela de nova dose: só seleciona de novo a partir daqui.</summary>
+    /// <summary>Waiting for a better option to leave the redose window: only selects again from here.</summary>
     internal double NextSelectAt;
 
     internal bool Waiting;
 
-    /// <summary>Início da espera curta atual (teto em <c>AcquireStep.MaxWaitSeconds</c>).</summary>
+    /// <summary>Start of the current short wait (cap at <c>AcquireStep.MaxWaitSeconds</c>).</summary>
     internal double WaitingSince;
 
     internal int CprPumps;
 
-    /// <summary>Cirurgia em andamento; sobrevive às idas aos primeiros socorros no meio (a trava continua).</summary>
+    /// <summary>Surgery in progress; survives mid-surgery trips to first aid (the lock persists).</summary>
     internal SurgeryState? Surgery;
 
-    /// <summary>Recomeça para um novo mandato, depois que o anterior terminou.</summary>
+    /// <summary>Restarts for a new mandate, after the previous one ended.</summary>
     internal void Restart()
     {
         Step = SessionStep.Approach;

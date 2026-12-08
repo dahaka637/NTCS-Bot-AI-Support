@@ -2,7 +2,7 @@ using NtcsBotAi.Core;
 
 namespace NtcsBotAi.Tests;
 
-/// <summary>Relato do usuário: paciente morrendo e o médico ignorando. A ordem Aguardar não pode deixar morrer quem não se ajuda.</summary>
+/// <summary>Player report: a patient dying and the medic ignoring them. The Wait order must not let someone die who cannot help themselves.</summary>
 public static class WaitOrderPolicyTests
 {
     public static void IncapacitatedImmediateUnattended_Yields() =>

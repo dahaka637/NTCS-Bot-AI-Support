@@ -3,7 +3,7 @@ using NtcsBotAi.Core;
 
 namespace NtcsBotAi;
 
-/// <summary>Lê um personagem do jogo para um <see cref="PatientSnapshot"/> do Core.</summary>
+/// <summary>Reads a game character into a Core <see cref="PatientSnapshot"/>.</summary>
 internal static class PatientReader
 {
     internal static PatientSnapshot Read(Character character, double now)

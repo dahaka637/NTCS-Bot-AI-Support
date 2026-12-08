@@ -1,18 +1,18 @@
-# ADR-0005 — Protocolos em C# tipado, organizados em pacotes por perfil médico
-- **Status:** Aceita (2026-12-05)
-- **Contexto:**
-  - O conhecimento clínico muda quando o NT muda.
-  - Uma mini-linguagem em XML seria flexível, mas não pegaria mudanças de significado nem predicados perigosos, e viraria uma DSL a manter.
-  - O autor também planeja um overhaul médico próprio.
-- **Decisão:**
-  - Condições e intervenções são **definições tipadas em C#** (`ConditionDef`, `InterventionDef`), com predicados nomeados e motivos legíveis.
-  - Elas ficam agrupadas em **pacotes** (`IProtocolPack`) dentro do **perfil** do mod médico (`NtcsBotAi.Profiles.Neurotrauma`), com os IDs centralizados (`NtIds`).
-  - O perfil implementa `IMedicalProfile` e também fornece o que é específico do mod: mapeamento de tipo sanguíneo, tags de contaminação e as funções de ETR. **O Core não conhece nenhum ID de mod.**
-  - O catálogo é validado no início da rodada contra os prefabs carregados, e só as entradas afetadas são desativadas.
-- **Alternativas consideradas:**
-  - XML com predicados compilados: frágil, sem verificação de tipos, custo de DSL.
-  - Regras espalhadas no código de execução: como no addon antigo.
-- **Consequências:**
-  - (+) Compilador e testes protegem as regras; trocar ou adicionar perfis não mexe no núcleo; IDs têm fonte única.
-  - (−) Ajustar um valor exige recompilar. Externalizar limiares em dados fica para quando houver necessidade comprovada.
-- **Referências:** [03](../03-modelo-clinico.md); [04 R1–R4](../04-guia-de-extensao.md); debate rodada 1 (B4).
+# ADR-0005 — Protocols in typed C#, organized in packs per medical profile
+- **Status:** Accepted (2026-12-05)
+- **Context:**
+  - Clinical knowledge changes when NT changes.
+  - A small XML language would be flexible, but it would not catch changes in meaning or dangerous predicates, and it would become a DSL to maintain.
+  - The author also plans a medical overhaul of their own.
+- **Decision:**
+  - Conditions and interventions are **typed C# definitions** (`ConditionDef`, `InterventionDef`), with named predicates and readable reasons.
+  - They are grouped into **packs** (`IProtocolPack`) inside the medical mod's **profile** (`NtcsBotAi.Profiles.Neurotrauma`), with the IDs centralized (`NtIds`).
+  - The profile implements `IMedicalProfile` and also provides what is specific to the mod: blood type mapping, contamination tags and the ETR functions. **The Core knows no mod ID.**
+  - The catalog is validated at the start of the round against the loaded prefabs, and only the affected entries are disabled.
+- **Alternatives considered:**
+  - XML with compiled predicates: fragile, no type checking, DSL cost.
+  - Rules scattered through the execution code: as in the old addon.
+- **Consequences:**
+  - (+) The compiler and the tests protect the rules; swapping or adding profiles does not touch the core; IDs have a single source.
+  - (−) Adjusting a value requires recompiling. Externalizing thresholds into data is left for when a need is proven.
+- **References:** [03](../03-clinical-model.md); [04 R1–R4](../04-extension-guide.md).

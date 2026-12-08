@@ -1,95 +1,95 @@
-# 05 — Padrões de engenharia
+# 05 — Engineering standards
 
-> **Normativo.** As regras que mantêm o NtcsBotAi profissional: sem gambiarra, sem código improvisado, sem erro silencioso. Revisões (humanas ou de agentes) usam este documento como checklist.
+> **Normative.** The rules that keep NTCS Bot AI Support professional: no hacks, no improvised code, no silent errors. Reviews use this document as a checklist.
 
-## 1. Regras invioláveis
+## 1. Inviolable rules
 
-O código do NtcsBotAi **nunca**:
-1. usa Harmony, MonoMod, LuaCs, `IgnoresAccessChecksTo`, publicizers ou qualquer forma de acessar membros `internal`/`private` do jogo. Única exceção: a **sonda só-leitura do perfil** ([ADR-0011](adr/0011-sonda-do-nt-e-modo-restrito.md)), isolada em `Integration/<Perfil>/`;
-2. escreve em prefabs, adequações de tratamento, configuração de outro mod ou arquivos fora do seu escopo;
-3. chama `AIObjectiveRescueAll.IsValidTarget` (base ou estático);
-4. pega item cujo dono na raiz seja outro personagem vivo;
-5. engole exceção fora do `Guard`, ou usa `try/catch` vazio;
-6. guarda estado mutável estático fora do escopo do plugin (`Runtime` e a infraestrutura do plugin: `Log`, `Guard`, serviços oficiais, tudo limpo no `Dispose`) ou da rodada (`RoundCoordinator`);
-7. usa `Task`, `Thread`, `async` ou timers do sistema;
-8. compara tipos, ordens ou objetivos por **string de nome de tipo**. Use tipos, `Identifier` e as APIs (`GetOrder<T>`, `HasActiveObjective<T>`);
-9. adiciona pacote NuGet ao runtime;
-10. espalha uma regra clínica fora de `NtcsBotAi.Core` ou do pacote do perfil (regra duplicada é bug).
+The NTCS Bot AI Support code **never**:
+1. uses Harmony, MonoMod, LuaCs, `IgnoresAccessChecksTo`, publicizers or any other way of accessing `internal`/`private` members of the game. The only exception: the profile's **read-only probe** ([ADR-0011](adr/0011-nt-probe-and-restricted-mode.md)), isolated in `Integration/<Profile>/`;
+2. writes to prefabs, treatment suitabilities, another mod's configuration or files outside its scope;
+3. calls `AIObjectiveRescueAll.IsValidTarget` (base or static);
+4. picks up an item whose root owner is another living character;
+5. swallows an exception outside the `Guard`, or uses an empty `try/catch`;
+6. keeps mutable static state outside the plugin scope (`Runtime` and the plugin infrastructure: `Log`, `Guard`, official services, all cleared in `Dispose`) or the round scope (`RoundCoordinator`);
+7. uses `Task`, `Thread`, `async` or system timers;
+8. compares types, orders or objectives by **type-name string**. Use types, `Identifier` and the APIs (`GetOrder<T>`, `HasActiveObjective<T>`);
+9. adds a NuGet package to the runtime;
+10. spreads a clinical rule outside `NtcsBotAi.Core` or the profile's pack (a duplicated rule is a bug).
 
-## 2. Código
+## 2. Code
 
-- **Linguagem:** C# 12, `Nullable` habilitado, **warnings como erro**, `ImplicitUsings`.
-- **Nomes:** identificadores em inglês, PascalCase para tipos e membros, camelCase para locais, `I` em interfaces.
-- **Arquivos:**
-  - um tipo público por arquivo, com nome igual ao do tipo; tipos pequenos do **mesmo conceito** (ex.: um enum e o record que o usa) podem dividir arquivo;
-  - namespace = raiz do projeto (`NtcsBotAi.Core`, `NtcsBotAi.Profiles.Neurotrauma`, `NtcsBotAi`); as pastas organizam os arquivos;
-  - arquivos pequenos e com uma única responsabilidade. Quando um arquivo passar de ~300 linhas, avalie dividir.
-- **Comentários e documentação** em **português com acentuação correta**:
-  - `///` nos tipos e membros públicos e internos relevantes, explicando contrato, unidades e invariantes;
-  - comentário no corpo só para o **porquê** que o código não mostra.
-- **Sem números mágicos.** Toda constante tem nome e unidade no nome ou no comentário (`ProgressTimeoutSeconds`). Valores clínicos vêm do [03-modelo-clinico.md](03-modelo-clinico.md).
-- **Imutabilidade por padrão:** `record`/`readonly record struct` para dados; coleções expostas como `IReadOnlyList`/`IReadOnlyDictionary`.
-- **Core e perfis:** sem referência ao jogo; tempo sempre por parâmetro (`double now`); sem aleatoriedade.
+- **Language:** C# 12, `Nullable` enabled, **warnings as errors**, `ImplicitUsings`.
+- **Names:** identifiers in English, PascalCase for types and members, camelCase for locals, `I` prefix on interfaces.
+- **Files:**
+  - one public type per file, named like the type; small types of the **same concept** (e.g. an enum and the record that uses it) may share a file;
+  - namespace = project root (`NtcsBotAi.Core`, `NtcsBotAi.Profiles.Neurotrauma`, `NtcsBotAi`); folders organize the files;
+  - small files with a single responsibility. When a file grows past ~300 lines, consider splitting it.
+- **Comments and documentation** in **English**:
+  - `///` on public types and members and relevant internal ones, explaining contract, units and invariants;
+  - comments in the body only for the **why** that the code does not show.
+- **No magic numbers.** Every constant has a name and a unit in the name or the comment (`ProgressTimeoutSeconds`). Clinical values come from [03-clinical-model.md](03-clinical-model.md).
+- **Immutability by default:** `record`/`readonly record struct` for data; collections exposed as `IReadOnlyList`/`IReadOnlyDictionary`.
+- **Core and profiles:** no reference to the game; time always by parameter (`double now`); no randomness.
 - **Plugin:**
-  - todo ponto de entrada chamado pelo jogo passa por `Guard.Run`;
-  - sem LINQ nem alocação em caminho executado a cada frame (`Update`, `Act`, tick do coordenador), exceto o orçamento da percepção em fatias (≤ 4 snapshots por frame);
-  - cache explícito com dono e TTL.
-- **Resultados esperados não são exceções:** item sumido, paciente morto e caminho bloqueado viram `StepResult`, `ExecutionSignal` ou motivos de rejeição.
+  - every entry point called by the game goes through `Guard.Run`;
+  - no LINQ or allocation in paths executed every frame (`Update`, `Act`, coordinator tick), except the sliced perception budget (≤ 4 snapshots per frame);
+  - explicit caches with an owner and a TTL.
+- **Expected results are not exceptions:** a vanished item, a dead patient and a blocked path become `StepResult`, `ExecutionSignal` or rejection reasons.
 
-## 3. Erros, logs e trace
+## 3. Errors, logs and trace
 - **`Log`:**
-  - formato `[área] mensagem` (o jogo já antepõe `[NtcsBotAi] [NtcsBotAi]`, nomes do pacote e do assembly);
-  - níveis `Info` (ciclo de vida), `Warn` (degradação, IDs ausentes, versão) e `Error` (exceção capturada, com tipo e mensagem);
-  - limite de 1 mensagem a cada 5 s por área.
-- **`Trace`:** cada decisão do bot (passo, escolha, rejeição com motivo, desfecho) gera uma entrada curta e legível. **Decisão sem trace é bug** (invariante I-14).
-- **Mensagens para o jogador** (falas) nunca expõem detalhes técnicos.
+  - format `[area] message` (the game already prepends `[NtcsBotAi] [NtcsBotAi]`, the package and assembly names);
+  - levels `Info` (lifecycle), `Warn` (degradation, missing IDs, version) and `Error` (caught exception, with type and message);
+  - limit of 1 message every 5 s per area.
+- **`Trace`:** every bot decision (step, choice, rejection with reason, outcome) produces a short, readable entry. **A decision without a trace is a bug** (invariant I-14).
+- **Messages to the player** (speech) never expose technical details.
 
-## 4. Estado e ciclo de vida
-- **Escopos** ([02 §10](02-arquitetura.md#10-estado-e-escopos)):
+## 4. State and lifecycle
+- **Scopes** ([02 §10](02-architecture.md#10-state-and-scopes)):
   - plugin → `Runtime`;
-  - rodada → `RoundCoordinator`;
-  - atendimento → `TreatmentSession`;
-  - instância de objetivo → apenas a geração e os filhos.
-- **Liberação:**
-  - todo recurso adquirido (posse, reserva, seleção) tem liberação explícita e **idempotente**;
-  - a liberação exige autoridade (geração atual).
-- O `Dispose` do plugin deixa o processo como se o NtcsBotAi nunca tivesse rodado (NFR-09).
+  - round → `RoundCoordinator`;
+  - treatment → `TreatmentSession`;
+  - objective instance → only the generation and the children.
+- **Release:**
+  - every acquired resource (ownership, reservation, selection) has an explicit and **idempotent** release;
+  - release requires authority (current generation).
+- The plugin's `Dispose` leaves the process as if NTCS Bot AI Support had never run (NFR-09).
 
-## 5. Testes
-- **Toda regra do Core ou de um pacote tem teste.** Uma mudança de regra sem teste novo ou ajustado não passa na revisão.
-- **Nomes:** `Unidade_Condição_ResultadoEsperado` (ex.: `NeedleNeverWithoutPneumothoraxOrTamponade`).
-- **Testes verificam propriedades e decisões** ("nunca seleciona X", "escolhe Y quando Z"), não detalhes de implementação.
-- **Sem dependência de ordem, relógio ou aleatoriedade.**
-- **Fixtures** (`Snap`, `Fx`) são a única forma de montar pacientes, médicos e itens nos testes.
-- **Mudanças no Plugin** exigem o cenário correspondente do [06-estrategia-de-testes.md](06-estrategia-de-testes.md) executado e registrado.
+## 5. Tests
+- **Every Core or pack rule has a test.** A rule change without a new or adjusted test does not pass review.
+- **Names:** `Unit_Condition_ExpectedResult` (e.g. `NeedleNeverWithoutPneumothoraxOrTamponade`).
+- **Tests verify properties and decisions** ("never selects X", "chooses Y when Z"), not implementation details.
+- **No dependence on order, clock or randomness.**
+- **Fixtures** (`Snap`, `Fx`) are the only way to build patients, medics and items in tests.
+- **Plugin changes** require the corresponding scenario of [06-testing-strategy.md](06-testing-strategy.md) to be run and recorded.
 
-## 6. Revisão (checklist)
-- [ ] Respeita as regras invioláveis (§1) e as regras de dependência ([02 §3.2](02-arquitetura.md#32-regras-de-dependência-verificadas)).
-- [ ] Nenhuma regra clínica duplicada; valores batem com o 03.
-- [ ] Todo ponto de entrada do jogo protegido por `Guard`; nenhum `catch` silencioso.
-- [ ] Estado novo tem dono, escopo e liberação idempotente com autoridade.
-- [ ] Decisões novas aparecem no trace com motivo.
-- [ ] Testes novos ou ajustados cobrem o comportamento; a suíte inteira passa.
-- [ ] Documentação normativa atualizada junto (02, 03, ADR, README, CHANGELOG).
-- [ ] Sem números mágicos, sem `TODO` sem dono, sem código morto.
+## 6. Review (checklist)
+- [ ] Respects the inviolable rules (§1) and the dependency rules ([02 §3.2](02-architecture.md#32-dependency-rules-verified)).
+- [ ] No duplicated clinical rule; values match 03.
+- [ ] Every game entry point protected by `Guard`; no silent `catch`.
+- [ ] New state has an owner, a scope and an idempotent release with authority.
+- [ ] New decisions appear in the trace with a reason.
+- [ ] New or adjusted tests cover the behavior; the whole suite passes.
+- [ ] Normative documentation updated alongside (02, 03, ADR, README, CHANGELOG).
+- [ ] No magic numbers, no unowned `TODO`, no dead code.
 
-## 7. Git e versionamento
-- **Ramos:** `main` sempre compilável e com testes passando; trabalho em `feat/<assunto>` ou `fix/<assunto>`.
-- **Commits** em *Conventional Commits* com descrição em português, um assunto por commit (ex.: `feat(core): seletor com faixas de ameaça`).
-- **Versão:** SemVer. `0.x` até a v1 completa. Tag `vX.Y.Z` a cada release.
-- **`CHANGELOG.md`** no formato *Keep a Changelog*, seção "Não lançado" sempre atualizada.
+## 7. Git and versioning
+- **Branches:** `main` always compiles and passes its tests; work happens in `feat/<topic>` or `fix/<topic>`.
+- **Commits** in *Conventional Commits* with an English description, one subject per commit (e.g. `feat(core): selector with threat bands`).
+- **Version:** SemVer. `0.x` until the complete v1. Tag `vX.Y.Z` at each release.
+- **`CHANGELOG.md`** in *Keep a Changelog* format, with the "Unreleased" section always up to date.
 
-## 8. Processo de mudança
-1. **Mudança de comportamento clínico:** atualize o [03-modelo-clinico.md](03-modelo-clinico.md) primeiro, depois o código e os testes.
-2. **Mudança de contrato, arquitetura ou constante de arbitragem:** ADR novo ou atualizado → [02-arquitetura.md](02-arquitetura.md) → código e testes.
-3. **Extensão:** siga a receita do [04-guia-de-extensao.md](04-guia-de-extensao.md).
-4. **Bug:** primeiro um teste (ou cenário) que reproduz; depois a correção na causa raiz, nunca um contorno local.
+## 8. Change process
+1. **Clinical behavior change:** update [03-clinical-model.md](03-clinical-model.md) first, then the code and tests.
+2. **Contract, architecture or arbitration constant change:** new or updated ADR → [02-architecture.md](02-architecture.md) → code and tests.
+3. **Extension:** follow the recipe in [04-extension-guide.md](04-extension-guide.md).
+4. **Bug:** first a test (or scenario) that reproduces it; then the fix at the root cause, never a local workaround.
 
-## 9. Definição de pronto
-Uma tarefa está pronta quando:
-1. o código compila nas builds Client e Server sem warnings;
-2. a suíte de testes passa (`0 falhas`), incluindo os testes de arquitetura;
-3. os cenários no jogo afetados foram executados e registrados;
-4. a documentação normativa e o `CHANGELOG.md` estão atualizados;
-5. a revisão (§6) passou;
-6. o commit segue o §7.
+## 9. Definition of done
+A task is done when:
+1. the code compiles in the Client and Server builds without warnings;
+2. the test suite passes (`0 failures`), including the architecture tests;
+3. the affected in-game scenarios have been run and recorded;
+4. the normative documentation and `CHANGELOG.md` are up to date;
+5. the review (§6) passed;
+6. the commit follows §7.

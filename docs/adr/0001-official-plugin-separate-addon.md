@@ -1,14 +1,14 @@
-# ADR-0001 — Plugin oficial em C#, addon separado do Neurotrauma
-- **Status:** Aceita (2026-12-05)
-- **Contexto:**
-  - O Barotrauma v1.15.34.1 passou a suportar oficialmente plugins com código (`Barotrauma.Plugins`).
-  - O addon antigo dependia do LuaCs e de patches que desfaziam patches do NT.
-  - O autor quer zero dependências externas e não quer contribuir no repositório do NT CS.
-- **Decisão:** o NtcsBotAi é um **plugin oficial em C#**, distribuído como **addon separado**. Ele se acopla ao NT só por IDs de conteúdo e pela API pública `Item.ApplyTreatment`. Não usa LuaCs, Harmony, nem escreve em nada do NT ou do jogo.
-- **Alternativas consideradas:**
-  - Contribuir no NT CS: a equipe deles tem o mesmo TODO, mas isso tiraria o controle do autor, que também rejeitou essa opção.
-  - Addon C# via LuaCs referenciando o código do NT: acoplamento a internals que mudam com frequência e dependência do LuaCs.
-- **Consequências:**
-  - (+) Independência de releases do NT; superfície de integração pequena e auditável.
-  - (−) Mudanças de IDs ou de regras do NT exigem atualizar o perfil (mitigado por validação no load e pelo modo restrito).
-- **Referências:** [01 §1.2](../01-visao-e-requisitos.md); pesquisa/02; pesquisa/03.
+# ADR-0001 — Official C# plugin, separate from Neurotrauma
+- **Status:** Accepted (2026-12-05)
+- **Context:**
+  - Barotrauma v1.15.34.1 officially supports plugins with code (`Barotrauma.Plugins`).
+  - The old addon depended on LuaCs and on patches that undid NT patches.
+  - The author wants zero external dependencies and does not want to contribute to the NT CS repository.
+- **Decision:** NTCS Bot AI Support is an **official C# plugin**, distributed as a **separate addon**. It couples to NT only through content IDs and the public `Item.ApplyTreatment` API. It uses no LuaCs and no Harmony, and it writes nothing to NT or to the game.
+- **Alternatives considered:**
+  - Contributing to NT CS: their team has the same TODO, but this would take control away from the author, who also rejected this option.
+  - A C# addon via LuaCs referencing NT code: coupling to internals that change often, and a dependency on LuaCs.
+- **Consequences:**
+  - (+) Independent of NT releases; a small, auditable integration surface.
+  - (−) Changes to NT IDs or rules require updating the profile (mitigated by validation at load and by restricted mode).
+- **References:** [01 §1.2](../01-vision-and-requirements.md).

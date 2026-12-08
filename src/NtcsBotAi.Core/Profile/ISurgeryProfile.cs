@@ -1,24 +1,24 @@
 namespace NtcsBotAi.Core;
 
 /// <summary>
-/// O que a cirurgia precisa saber do mod (desenho da cirurgia §7.4): o kit, o anestésico e o analgésico, quando o mod deixa
-/// operar, quando a anestesia já anula o choque das etapas e o choque traumático atual.
+/// What surgery needs to know about the mod (surgery design §7.4): the kit, the anesthetic and the analgesic, when the mod allows
+/// operating, when anesthesia already cancels the shock of the steps, and the current traumatic shock.
 /// </summary>
 public interface ISurgeryProfile
 {
     string KitItemId { get; }
 
-    /// <summary>Anestesia geral: anula o choque das etapas depois de agir.</summary>
+    /// <summary>General anesthesia: cancels the shock of the steps once it takes effect.</summary>
     string AnestheticItemId { get; }
 
-    /// <summary>Basta para o mod deixar operar um paciente acordado.</summary>
+    /// <summary>Enough for the mod to allow operating on a conscious patient.</summary>
     string AnalgesicItemId { get; }
 
     bool CanOperateOn(PatientSnapshot patient);
 
     bool AnesthesiaSafe(PatientSnapshot patient);
 
-    /// <summary>Anestésico já agindo, ainda abaixo do seguro: esperar em vez de aplicar outro.</summary>
+    /// <summary>Anesthetic already acting, still below the safe level: wait instead of applying another.</summary>
     bool AnesthesiaRising(PatientSnapshot patient);
 
     float Shock(PatientSnapshot patient);

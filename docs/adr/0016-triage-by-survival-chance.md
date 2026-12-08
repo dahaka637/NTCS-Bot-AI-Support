@@ -1,20 +1,20 @@
-# ADR-0016 — Triagem por chance de sobrevivência
-- **Status:** Aceita (2026-12-08)
-- **Contexto:**
-  - O usuário pediu: com três feridos (um leve, um grave, um à beira da morte com chance mínima), o médico deve atender primeiro quem tem mais chance com o atendimento, sem abandonar os outros.
-  - O despacho atendia pela maior ameaça: o médico ia primeiro para quem estava à beira da morte, mesmo sem tempo de reverter a causa, e o grave recuperável esperava (no NT, perdendo sangue).
-  - O Neurotrauma mata pelo dano neurológico (200), que sobe com a hipoxemia e o choque. Isso permite estimar o tempo até a morte e compará-lo com o tempo que o primeiro socorro leva para reverter a causa.
-- **Decisão:**
-  - O perfil calcula um `Prognosis` sem tratamento (03 §2.6): tempo até a morte e tempo para reverter a causa. **Expectante** = morre antes de dar tempo de reverter.
-  - O despacho atende na ordem: `Immediate` recuperável → `Urgent` → `Immediate` expectante → `Delayed` → `Minor`. Dentro do grupo: maior ameaça, depois menor tempo até a morte.
-  - Antes da ordem, quem está no meio de uma aplicação termina: o despacho não interrompe um curativo para ir a outro paciente.
-  - O expectante continua elegível para o socorrista que sobrar, inclusive não-médico; quando os recuperáveis saem de perigo, o médico vai até ele.
-  - O `ntcsbotai patient` mostra o prognóstico.
-- **Alternativas consideradas:**
-  - Manter a maior ameaça primeiro: gasta o médico em quem não sobrevive enquanto o recuperável piora.
-  - Probabilidade de sobrevivência numérica por intervenção: exigiria modelar cada desfecho do NT; o relógio neurológico com tempos de reversão é explicável e suficiente para a ordem.
-- **Consequências:**
-  - (+) Mais sobreviventes quando os socorristas são poucos.
-  - (+) O expectante não fica sem ninguém: um não-médico assume, se não houver médico livre.
-  - (−) Os tempos de reversão são estimativas fixas, sem contar a distância até o paciente nem os itens à mão. Um expectante pode estar a um passo de um desfibrilador carregado.
-- **Referências:** [03 §2.6](../03-modelo-clinico.md#26-prognóstico-e-expectante); [02 §6.5](../02-arquitetura.md#65-coordenação); pesquisa/02 (relógio neurológico, AD:1643; desfibrilador, ID:991-1046).
+# ADR-0016 — Triage by survival chance
+- **Status:** Accepted (2026-12-08)
+- **Context:**
+  - The user asked: with three injured people (one minor, one serious, one near death with minimal chance), the medic should treat first whoever has the best chance with treatment, without abandoning the others.
+  - Dispatch served by highest threat: the medic went first to the one near death, even with no time to reverse the cause, and the recoverable serious patient waited (in NT, losing blood).
+  - Neurotrauma kills through neurological damage (200), which rises with hypoxemia and shock. This makes it possible to estimate the time to death and compare it with the time first aid takes to reverse the cause.
+- **Decision:**
+  - The profile computes an untreated `Prognosis` (03 §2.6): time to death and time to reverse the cause. **Expectant** = dies before there is time to reverse the cause.
+  - Dispatch serves in this order: recoverable `Immediate` → `Urgent` → expectant `Immediate` → `Delayed` → `Minor`. Within a group: highest threat, then shortest time to death.
+  - Before that order, whoever is in the middle of an application finishes: dispatch does not interrupt a bandage to go to another patient.
+  - The expectant patient remains eligible for the leftover rescuer, including a non-medic; when the recoverable patients are out of danger, the medic goes to them.
+  - `ntcsbotai patient` shows the prognosis.
+- **Alternatives considered:**
+  - Keeping highest threat first: spends the medic on someone who will not survive while the recoverable patient worsens.
+  - A numeric survival probability per intervention: would require modeling every NT outcome; the neurological clock with reversal times is explainable and sufficient for the ordering.
+- **Consequences:**
+  - (+) More survivors when rescuers are few.
+  - (+) The expectant patient is not left with nobody: a non-medic takes over if there is no free medic.
+  - (−) The reversal times are fixed estimates, ignoring the distance to the patient and the items at hand. An expectant patient may be one step from a charged defibrillator.
+- **References:** [03 §2.6](../03-clinical-model.md#26-prognosis-and-expectant); [02 §6.5](../02-architecture.md#65-coordination); neurological clock and defibrillator as implemented in NT.

@@ -1,16 +1,16 @@
 namespace NtcsBotAi.Core;
 
 /// <summary>
-/// Deixa passar no máximo um evento por chave a cada intervalo e conta os contidos.
-/// O log do plugin o usa por área (05 §3). Tempo em segundos, sempre por parâmetro.
+/// Lets through at most one event per key per interval and counts the suppressed ones.
+/// The plugin's log uses it per area (05 §3). Time in seconds, always passed as a parameter.
 /// </summary>
 public sealed class Throttle(double intervalSeconds)
 {
     private readonly Dictionary<string, (double LastPassed, int Suppressed)> keys = new();
 
     /// <summary>
-    /// Verdadeiro se o evento da chave pode sair agora. <paramref name="suppressed"/> diz quantos foram contidos
-    /// desde o último que saiu.
+    /// True if the key's event may go out now. <paramref name="suppressed"/> says how many were suppressed
+    /// since the last one that went out.
     /// </summary>
     public bool TryPass(string key, double now, out int suppressed)
     {

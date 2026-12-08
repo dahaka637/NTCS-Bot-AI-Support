@@ -3,12 +3,12 @@ using NtcsBotAi.Core;
 namespace NtcsBotAi.Profiles.Neurotrauma;
 
 /// <summary>
-/// Manutenção e escalonamento (03 §7–8, §10): trocar bandagem suja, tirar o torniquete depois do reparo, tratar ferida
-/// infectada e avisar quando o paciente precisa de uma cirurgia que o pacote <c>surgery</c> ainda não faz (achado do grupo X, só informativo).
+/// Maintenance and escalation (03 §7–8, §10): replace a dirty bandage, remove the tourniquet after repair, treat an infected
+/// wound and warn when the patient needs a surgery that the <c>surgery</c> pack does not yet perform (a group X finding, informative only).
 /// </summary>
 public sealed class MaintenancePack : IProtocolPack
 {
-    /// <summary>Ameaça mínima, só para o achado existir: o peso do grupo X é 0 e 0 significaria "ausente".</summary>
+    /// <summary>Minimum threat, just so the finding exists: the weight of group X is 0 and 0 would mean "absent".</summary>
     private const float InformativeThreat = 0.01f;
 
     private static readonly BodySite[] Extremities = [BodySite.LeftArm, BodySite.RightArm, BodySite.LeftLeg, BodySite.RightLeg];
@@ -30,7 +30,7 @@ public sealed class MaintenancePack : IProtocolPack
     [
         new()
         {
-            // A bandagem nova remove a suja.
+            // The new bandage removes the dirty one.
             Id = "rebandage", Treats = ["dirty_bandage"], ItemIds = [NtIds.AntiBleeding1, NtIds.AntiBleeding2],
             Formula = SkillFormula.Linear, RequiredSkill = 10, Benefit = 0.8f, FailureHarm = 0.05f, ApplySeconds = 2, RedoseSeconds = 6,
             RequiredAfflictionIds = [NtIds.BandagedDirty], UsesProfileHandler = true,
@@ -38,11 +38,11 @@ public sealed class MaintenancePack : IProtocolPack
         },
         new()
         {
-            // A tesoura tira o torniquete e as bandagens do membro; se o sangramento voltar, limb_bleeding reaparece.
+            // The shears remove the tourniquet and the limb's bandages; if the bleeding returns, limb_bleeding reappears.
             Id = "remove_tourniquet", Treats = ["tourniquet_after_repair"], ItemIds = [NtIds.TraumaShears], ReusableItem = true,
             Formula = SkillFormula.Linear, RequiredSkill = 10, Benefit = 0.9f, FailureHarm = 0.1f, ApplySeconds = 2,
             RequiredAfflictionIds = [NtIds.Tourniqueted, NtIds.PlasterCast, NtIds.Bleeding], UsesProfileHandler = true,
-            Blocker = ctx => ctx.Patient.Get(NtIds.PlasterCast, ctx.Site) > 0 ? "a tesoura removeria o gesso" : null,
+            Blocker = ctx => ctx.Patient.Get(NtIds.PlasterCast, ctx.Site) > 0 ? "the shears would remove the cast" : null,
             Evidence = e => e.Before.Get(NtIds.Tourniqueted, e.Site) >= 1 && e.After.Get(NtIds.Tourniqueted, e.Site) <= 0 ? ExecutionSignal.Triggered
                 : e.After.Get(NtIds.Bleeding, e.Site) - e.Before.Get(NtIds.Bleeding, e.Site) >= 10 ? ExecutionSignal.Failed
                 : ExecutionSignal.None,
@@ -54,14 +54,14 @@ public sealed class MaintenancePack : IProtocolPack
             RequiredAfflictionIds = [NtIds.Ointmented],
             RequiredContent = new Dictionary<string, string[]> { [NtIds.AntisepticSpray] = [NtIds.Antiseptic] },
             UsesProfileHandler = true,
-            Blocker = ctx => ctx.Item?.ItemId == NtIds.AntisepticSpray && ctx.Item.Tags?.Contains(NtIds.Antiseptic) != true ? "spray sem antisséptico" : null,
+            Blocker = ctx => ctx.Item?.ItemId == NtIds.AntisepticSpray && ctx.Item.Tags?.Contains(NtIds.Antiseptic) != true ? "spray without antiseptic" : null,
             Evidence = e => e.After.Get(NtIds.Ointmented, e.Site) > e.Before.Get(NtIds.Ointmented, e.Site) ? ExecutionSignal.Triggered : ExecutionSignal.None,
         },
     ];
 
     /// <summary>
-    /// Gatilhos de 03 §10 que ainda não têm procedimento no pacote <c>surgery</c>: gangrena abaixo da amputação e queimadura acima de 50
-    /// (a pomada só age até 50, e o NT pede cirurgia).
+    /// Triggers from 03 §10 that do not yet have a procedure in the <c>surgery</c> pack: gangrene below amputation level and a burn above 50
+    /// (the ointment only works up to 50, and NT calls for surgery).
     /// </summary>
     private static bool NeedsSurgery(PatientSnapshot p) => p.Max(NtIds.Gangrene) >= 15 || p.Max(NtIds.Burn) > SevereBurn;
 

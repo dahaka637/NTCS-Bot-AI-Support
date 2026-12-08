@@ -16,7 +16,7 @@ public static class OwnershipTests
 
     public static void KeepAlive_RenewsProgressAndTenure()
     {
-        // Espera legítima do dono (jogador olhando, anestesia agindo): não vence por "sem progresso" nem pelo teto.
+        // Legitimate wait by the owner (player watching, anesthesia taking effect): does not expire by "no progress" nor by the ceiling.
         var o = new Ownership();
         o.TryAcquire(A, 0);
         for (var t = 15.0; t <= 75; t += 15) o.KeepAlive(A, t);
@@ -38,7 +38,7 @@ public static class OwnershipTests
         o.TryAcquire(A, 0);
         o.Suspend(A, 0);
         o.ReportProgress(A, "acquire:500", 5);
-        Check.Equal("graça vencida", o.Expire(10.1, _ => true, _ => true)[0].Reason);
+        Check.Equal("grace expired", o.Expire(10.1, _ => true, _ => true)[0].Reason);
     }
 
     public static void RepeatedMilestone_DoesNotRenewProgress()
@@ -47,7 +47,7 @@ public static class OwnershipTests
         o.TryAcquire(A, 0);
         o.ReportProgress(A, "acquire:500", 15);
         o.ReportProgress(A, "acquire:500", 30);
-        Check.Equal("sem progresso", o.Expire(35.1, _ => true, _ => true)[0].Reason); // último marco NOVO em 15 s
+        Check.Equal("no progress", o.Expire(35.1, _ => true, _ => true)[0].Reason); // last NEW milestone at 15 s
     }
 
     public static void TenureWithoutTrigger_Expires()
@@ -55,7 +55,7 @@ public static class OwnershipTests
         var o = new Ownership();
         o.TryAcquire(A, 0);
         for (var i = 1; i <= 6; i++) o.ReportProgress(A, $"dist:{10 - i}", i * 10);
-        Check.Equal("teto", o.Expire(60.1, _ => true, _ => true)[0].Reason); // progrediu, mas sem Triggered em 60 s
+        Check.Equal("ceiling", o.Expire(60.1, _ => true, _ => true)[0].Reason); // progressed, but no Triggered in 60 s
     }
 
     public static void SameOwnerReacquire_PreservesTenureAndMilestones()
@@ -64,8 +64,8 @@ public static class OwnershipTests
         o.TryAcquire(A, 0);
         o.ReportProgress(A, "acquire:500", 15);
         Check.True(o.TryAcquire(A, 30));
-        o.ReportProgress(A, "acquire:500", 31); // reconstrução: mesmo mandato, marco repetido
-        Check.Equal("sem progresso", o.Expire(35.1, _ => true, _ => true)[0].Reason);
+        o.ReportProgress(A, "acquire:500", 31); // rebuild: same mandate, repeated milestone
+        Check.Equal("no progress", o.Expire(35.1, _ => true, _ => true)[0].Reason);
     }
 
     public static void MedicUnableToAct_ReleasedImmediately()
@@ -86,7 +86,7 @@ public static class OwnershipTests
     {
         var o = new Ownership();
         o.TryAcquire(A, 0);
-        Check.Equal("incapaz", o.Expire(25, _ => false, _ => false)[0].Reason); // incapaz e sem progresso ao mesmo tempo
+        Check.Equal("incapable", o.Expire(25, _ => false, _ => false)[0].Reason); // incapable and no progress at the same time
     }
 
     public static void Triggered_RenewsTenure()

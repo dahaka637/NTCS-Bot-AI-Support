@@ -6,23 +6,23 @@ using NtcsBotAi.Profiles.Neurotrauma;
 namespace NtcsBotAi;
 
 /// <summary>
-/// Ponto de entrada do plugin, instanciado pelo carregador do jogo, e raiz de composição:
-/// o único lugar que pede serviços ao jogo (02 §4.3).
+/// Plugin entry point, instantiated by the game's loader, and composition root:
+/// the only place that requests services from the game (02 §4.3).
 /// </summary>
 public sealed class NtcsBotAiPlugin : IBarotraumaPlugin
 {
 #if SERVER
-    /// <summary>Lado do jogo para o qual esta DLL foi compilada.</summary>
+    /// <summary>Game side this DLL was compiled for.</summary>
     internal const string Side = "Server";
 #else
-    /// <summary>Lado do jogo para o qual esta DLL foi compilada.</summary>
+    /// <summary>Game side this DLL was compiled for.</summary>
     internal const string Side = "Client";
 #endif
 
-    /// <summary>Enquanto a sonda estiver heurística, nova tentativa a cada 30 s (02 §5).</summary>
+    /// <summary>While the probe is heuristic, retry every 30 s (02 §5).</summary>
     private const double ProbeRetrySeconds = 30;
 
-    /// <summary>Versão do assembly (a mesma do <c>modversion</c> do filelist.xml).</summary>
+    /// <summary>Assembly version (the same as <c>modversion</c> in filelist.xml).</summary>
     internal static string Version => typeof(NtcsBotAiPlugin).Assembly.GetName().Version?.ToString(3) ?? "?";
 
     private IDebugConsole? console;
@@ -45,21 +45,21 @@ public sealed class NtcsBotAiPlugin : IBarotraumaPlugin
             Commands.Register(console);
             Settings.Register(PluginServiceProvider.GetService<ISettingsService>());
 
-            // Perfil médico ativo, o inspetor de itens dele e o catálogo dos pacotes (validado a cada rodada).
+            // Active medical profile, its item inspector and the pack catalog (validated every round).
             Runtime.Profile = new NeurotraumaProfile();
             Runtime.Inspector = new NtItemInspector();
             Runtime.Catalog = Catalog.From(Runtime.Profile.Packs);
 
-            // O C# do NT sobe depois deste plugin (o LuaCs o carrega mais tarde): a sonda nasce heurística e tenta de novo.
+            // NT's C# loads after this plugin (LuaCs loads it later): the probe starts heuristic and retries.
             Runtime.Probe = NtProbe.Create();
             Runtime.Surgery = NtSurgeryPort.Create();
             preUpdate = PreUpdate;
-            onPreUpdate = _ => Guard.Run("quadro", preUpdate);
-            onRoundStarted = _ => Guard.Run("rodada", OnRoundStarted);
-            onRoundEnded = _ => Guard.Run("rodada", OnRoundEnded);
-            onCharacterCreated = c => Guard.Run("personagem", () => Runtime.Round?.OnCharacterCreated(c));
-            onCprSuccess = (anim, target) => Guard.Run("rcp", () => OnCpr(anim, target, success: true));
-            onCprFailed = (anim, target) => Guard.Run("rcp", () => OnCpr(anim, target, success: false));
+            onPreUpdate = _ => Guard.Run("frame", preUpdate);
+            onRoundStarted = _ => Guard.Run("round", OnRoundStarted);
+            onRoundEnded = _ => Guard.Run("round", OnRoundEnded);
+            onCharacterCreated = c => Guard.Run("character", () => Runtime.Round?.OnCharacterCreated(c));
+            onCprSuccess = (anim, target) => Guard.Run("cpr", () => OnCpr(anim, target, success: true));
+            onCprFailed = (anim, target) => Guard.Run("cpr", () => OnCpr(anim, target, success: false));
             hooks = PluginServiceProvider.GetService<ISimpleHookService>();
             hooks.RegisterHook(onPreUpdate);
             hooks.RegisterHook(onRoundStarted);
@@ -71,12 +71,12 @@ public sealed class NtcsBotAiPlugin : IBarotraumaPlugin
             PluginServiceProvider.GetService<IAIObjectiveRegistrar>().RegisterObjectiveFactory(new RescueFactory());
 
             Runtime.Enabled = true;
-            Log.Info("plugin", $"carregado ({Side}) v{Version}; {string.Join("; ", Runtime.Probe.DiagnosticLines())}");
+            Log.Info("plugin", $"loaded ({Side}) v{Version}; {string.Join("; ", Runtime.Probe.DiagnosticLines())}");
         }
         catch (Exception ex)
         {
-            // Falha na composição degrada na hora (02 §9); o que já foi registrado fica inerte com Enabled desligado.
-            Runtime.Degrade($"falha na inicialização: {ex.GetType().Name}: {ex.Message}");
+            // A composition failure degrades immediately (02 §9); whatever was already registered stays inert with Enabled off.
+            Runtime.Degrade($"initialization failed: {ex.GetType().Name}: {ex.Message}");
         }
     }
 
@@ -85,9 +85,9 @@ public sealed class NtcsBotAiPlugin : IBarotraumaPlugin
     public void Dispose()
     {
         Runtime.Enabled = false;
-        Guard.Run("descarregar", () => Runtime.Round?.EndAll("NtcsBotAi descarregado"));
-        Guard.Run("descarregar", Unloader.RemoveOurObjectives);
-        Guard.Run("descarregar", () =>
+        Guard.Run("unload", () => Runtime.Round?.EndAll("NtcsBotAi unloaded"));
+        Guard.Run("unload", Unloader.RemoveOurObjectives);
+        Guard.Run("unload", () =>
         {
             if (onPreUpdate is not null) hooks?.DeregisterHook(onPreUpdate);
             if (onRoundStarted is not null) hooks?.DeregisterHook(onRoundStarted);
@@ -96,12 +96,12 @@ public sealed class NtcsBotAiPlugin : IBarotraumaPlugin
             if (onCprSuccess is not null) hooks?.DeregisterHook(onCprSuccess);
             if (onCprFailed is not null) hooks?.DeregisterHook(onCprFailed);
         });
-        Guard.Run("descarregar", () =>
+        Guard.Run("unload", () =>
         {
             if (console is not null) Commands.Unregister(console);
         });
 
-        // A limpeza final roda sempre, mesmo que algum passo acima tenha falhado.
+        // The final cleanup always runs, even if a step above failed.
         Settings.Detach();
         Runtime.Reset();
         Guard.Reset();
@@ -117,19 +117,19 @@ public sealed class NtcsBotAiPlugin : IBarotraumaPlugin
         preUpdate = null;
     }
 
-    // Uma rodada nova encerra a anterior: no servidor o RoundEnded pode não chegar.
+    // A new round ends the previous one: on the server RoundEnded may never arrive.
     private static void OnRoundStarted()
     {
         if (Runtime.IsMultiplayerClient) return;
-        Runtime.Round?.EndAll("nova rodada");
+        Runtime.Round?.EndAll("new round");
         if (Runtime.Catalog is null || Runtime.Profile is null) return;
-        // Os IDs de personagem se repetem entre rodadas: a física presa da rodada anterior é devolvida antes.
+        // Character IDs repeat between rounds: the physics held from the previous round is released first.
         FullPhysics.ReleaseAll();
         Runtime.Round = new RoundCoordinator(Runtime.Catalog);
         if (Readiness.PackageEnabled(Runtime.Profile.ContentPackageName, out var version) && !Runtime.Profile.SupportedVersions.Contains(version ?? ""))
-            Log.Warn("perfil", $"{Runtime.Profile.ContentPackageName} {version} não testado; versões suportadas: {string.Join(", ", Runtime.Profile.SupportedVersions)}");
+            Log.Warn("profile", $"{Runtime.Profile.ContentPackageName} {version} not tested; supported versions: {string.Join(", ", Runtime.Profile.SupportedVersions)}");
         Runtime.Probe?.RetryIfHeuristic();
-        // Sempre de novo: o NT pode ter sido recarregado num assembly novo entre as rodadas.
+        // Always again: NT may have been reloaded into a new assembly between rounds.
         Runtime.Surgery?.Discover();
     }
 
@@ -140,11 +140,11 @@ public sealed class NtcsBotAiPlugin : IBarotraumaPlugin
 
     private static void OnRoundEnded()
     {
-        Runtime.Round?.EndAll("fim da rodada");
+        Runtime.Round?.EndAll("end of round");
         Runtime.Round = null;
     }
 
-    // Roda a cada quadro: sem alocação.
+    // Runs every frame: no allocation.
     private void PreUpdate()
     {
         if (Runtime.IsMultiplayerClient) return;

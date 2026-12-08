@@ -6,9 +6,9 @@ using NtcsBotAi.Core;
 namespace NtcsBotAi;
 
 /// <summary>
-/// Configurações do NtcsBotAi no menu do jogo (FR-14). Os bots rodam no servidor, então vale o valor dele
-/// (<see cref="SettingSyncMode.ServerAuthority"/>); clientes com permissão de configurar o servidor podem mudar.
-/// O jogo carrega os valores salvos nestas mesmas instâncias depois do Init.
+/// NtcsBotAi settings in the game menu (FR-14). The bots run on the server, so the server's value applies
+/// (<see cref="SettingSyncMode.ServerAuthority"/>); clients with permission to configure the server can change them.
+/// The game loads the saved values into these same instances after Init.
 /// </summary>
 internal static class Settings
 {
@@ -21,26 +21,26 @@ internal static class Settings
 
     internal static void Register(ISettingsService service)
     {
-        service.RegisterSetting(enabled = Create("ntcsbotai.enabled", true, "NtcsBotAi: ligado",
-            "Bots prestam primeiros socorros com o NtcsBotAi. Desligado, eles largam os atendimentos na hora."));
-        service.RegisterSetting(nonMedic = Create("ntcsbotai.nonmedic", true, "NtcsBotAi: ajuda de não-médicos",
-            "Sem médico disponível, outros bots socorrem ameaças imediatas à vida (ex.: torniquete num corte arterial). Sem médico bot consciente na equipe, o bot com mais medicina assume como médico substituto."));
-        service.RegisterSetting(selfCare = Create("ntcsbotai.selfcare", true, "NtcsBotAi: autocuidado",
-            "Bots feridos sem médico disponível tratam a si mesmos."));
-        service.RegisterSetting(speech = Create("ntcsbotai.speech", true, "NtcsBotAi: falas",
-            "Os bots anunciam o que estão fazendo no chat."));
-        service.RegisterSetting(debug = Create("ntcsbotai.debug", false, "NtcsBotAi: comandos de depuração",
-            "Habilita os subcomandos \"ntcsbotai debug\" no console."));
+        service.RegisterSetting(enabled = Create("ntcsbotai.enabled", true, "NTCS Bot AI Support: enabled",
+            "Bots give first aid with NTCS Bot AI Support. When off, they drop their treatments immediately."));
+        service.RegisterSetting(nonMedic = Create("ntcsbotai.nonmedic", true, "NTCS Bot AI Support: non-medic help",
+            "With no medic available, other bots treat immediate life threats (e.g. a tourniquet on an arterial cut). With no conscious bot medic on the team, the bot with the highest medical skill steps in as acting medic."));
+        service.RegisterSetting(selfCare = Create("ntcsbotai.selfcare", true, "NTCS Bot AI Support: self-care",
+            "Injured bots with no medic available treat themselves."));
+        service.RegisterSetting(speech = Create("ntcsbotai.speech", true, "NTCS Bot AI Support: speech",
+            "The bots announce what they are doing in chat."));
+        service.RegisterSetting(debug = Create("ntcsbotai.debug", false, "NTCS Bot AI Support: debug commands",
+            "Enables the \"ntcsbotai debug\" subcommands in the console."));
     }
 
     internal static bool Enabled => enabled?.Value ?? true;
 
     internal static bool Speech => speech?.Value ?? true;
 
-    /// <summary>Habilita os subcomandos <c>ntcsbotai debug</c>.</summary>
+    /// <summary>Enables the <c>ntcsbotai debug</c> subcommands.</summary>
     internal static bool Debug => debug?.Value ?? false;
 
-    /// <summary>Opções da política; a mesma instância enquanto as configurações não mudam (lido todo quadro, sem alocar).</summary>
+    /// <summary>Policy options; the same instance while the settings do not change (read every frame, without allocating).</summary>
     internal static NtcsBotAiOptions Options
     {
         get

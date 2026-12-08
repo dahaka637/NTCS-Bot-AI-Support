@@ -7,63 +7,63 @@ using Microsoft.Xna.Framework;
 namespace NtcsBotAi;
 
 /// <summary>
-/// Assegura o paciente incapacitado antes de tratar (mesma lógica do resgate do jogo base). Traje sem oxigênio: põe o tanque
-/// que estiver à mão; sem tanque e com ar para respirar, tira o traje; senão, depois do arrasto, busca um tanque no submarino.
-/// Compartimento perigoso: arrasta o paciente até o mais seguro por perto.
+/// Secures the incapacitated patient before treating (same logic as the base game's rescue). Suit without oxygen: puts in the tank
+/// at hand; with no tank and air to breathe, removes the suit; otherwise, after the drag, fetches a tank from the submarine.
+/// Dangerous hull: drags the patient to the safest one nearby.
 /// </summary>
 internal sealed class SecureStep : IStepHandler
 {
-    /// <summary>Abaixo disto o compartimento é perigoso (mesmo corte do jogo base).</summary>
+    /// <summary>Below this the hull is dangerous (same cutoff as the base game).</summary>
     private const float UnsafeHullSafety = 40;
 
     private const float PatientReach = 100;
 
-    /// <summary>Até quantas conexões de distância procurar um compartimento seguro.</summary>
+    /// <summary>How many connections away to search for a safe hull.</summary>
     private const int SafeHullSearchDepth = 5;
 
-    /// <summary>Água no chão, em %, que já afoga quem está deitado desacordado.</summary>
+    /// <summary>Water on the floor, in %, that already drowns someone lying unconscious.</summary>
     private const float ProneWaterPercent = 10;
 
-    /// <summary>Depois de assegurar, de quanto em quanto tempo conferir de novo o local (a água pode subir).</summary>
+    /// <summary>After securing, how often to check the site again (water may rise).</summary>
     internal const double SecureRetrySeconds = 15;
 
-    /// <summary>Razão do ConvertUnits do Farseer (unidades de simulação → de tela), que o NtcsBotAi não referencia.</summary>
+    /// <summary>Ratio of Farseer's ConvertUnits (simulation units → display units), which NTCS Bot AI Support does not reference.</summary>
     private const float SimToDisplayUnits = 100;
     private const float ProgressBucket = 100;
 
-    /// <summary>Oxigênio do compartimento a partir do qual o jogo base tira o traje vazio do paciente.</summary>
+    /// <summary>Hull oxygen from which the base game removes the patient's empty suit.</summary>
     private const float BreathableOxygen = 30;
 
     private const string OxygenTankId = "oxygentank";
 
-    /// <summary>Depois de uma busca sem tanque, quanto esperar para tentar de novo.</summary>
+    /// <summary>After a fetch with no tank, how long to wait before trying again.</summary>
     private const double SuitRetrySeconds = 30;
 
-    /// <summary>Carga mínima, em %, do tanque buscado no submarino.</summary>
+    /// <summary>Minimum charge, in %, of the tank fetched from the submarine.</summary>
     private const float MinTankPercent = 10;
 
     public SessionStep Step => SessionStep.Secure;
 
-    /// <summary>Oxigênio do paciente abaixo do qual o traje sem ar já o sufoca, acordado ou não.</summary>
+    /// <summary>Patient oxygen below which the suit without air already suffocates them, conscious or not.</summary>
     private const float SuffocatingOxygen = 50;
 
-    /// <summary>Paciente incapacitado num compartimento perigoso, ou sufocando num traje sem oxigênio.</summary>
+    /// <summary>Incapacitated patient in a dangerous hull, or suffocating in a suit without oxygen.</summary>
     internal static bool Needed(Character medic, Character patient) =>
         patient != medic && (Incapacitated(patient) && HullUnsafe(medic, patient) || SuitNeedsHelp(patient));
 
-    /// <summary>Hora de assegurar: perigo fora da espera depois de uma tentativa, ou traje sem ar (o critério do passo de buscar e da cirurgia).</summary>
+    /// <summary>Time to secure: danger outside the wait after an attempt, or suit without air (the criterion of the fetch step and of surgery).</summary>
     internal static bool Due(StepContext ctx) =>
         Needed(ctx.Medic, ctx.Patient) && (!ctx.Session.Secured || ctx.Now >= ctx.Session.SecureRetryAt) || SuitNeedsAir(ctx);
 
-    /// <summary>Traje sem oxigênio com o paciente desacordado ou já sufocando, fora da espera depois de uma busca sem tanque.</summary>
+    /// <summary>Suit without oxygen with the patient unconscious or already suffocating, outside the wait after a fetch with no tank.</summary>
     internal static bool SuitNeedsAir(StepContext ctx) =>
         ctx.Patient != ctx.Medic && ctx.Now >= ctx.Session.SuitRetryAt && SuitNeedsHelp(ctx.Patient);
 
-    // Sob o NT, o paciente em fibrilação conta como acordado no jogo base e não tira o traje sozinho: o oxigênio caindo basta.
+    // Under NT, a patient in fibrillation counts as awake in the base game and does not remove the suit alone: falling oxygen is enough.
     private static bool SuitNeedsHelp(Character patient) =>
         SuitWithoutOxygen(patient) is not null && (Incapacitated(patient) || patient.Oxygen < SuffocatingOxygen);
 
-    /// <summary>Com a tolerância do coordenador: o paciente em parada não sai do passo só porque "acordou" por um instante.</summary>
+    /// <summary>With the coordinator's tolerance: a patient in arrest does not leave the step just because they "woke up" for a moment.</summary>
     private static bool Incapacitated(Character patient) =>
         Runtime.Round?.RecentlyIncapacitated(patient, RoundCoordinator.Now) ?? patient.IsIncapacitated;
 
@@ -77,11 +77,11 @@ internal sealed class SecureStep : IStepHandler
     public StepResult Tick(StepContext ctx)
     {
         if (!Needed(ctx.Medic, ctx.Patient))
-            return StepResult.Advance(SessionStep.Acquire, $"paciente em local seguro (desacordado {Incapacitated(ctx.Patient)}, traje sem ar {SuitWithoutOxygen(ctx.Patient) is not null}, oxigênio {ctx.Patient.Oxygen:0})");
+            return StepResult.Advance(SessionStep.Acquire, $"patient in a safe place (incapacitated {Incapacitated(ctx.Patient)}, suit without air {SuitWithoutOxygen(ctx.Patient) is not null}, oxygen {ctx.Patient.Oxygen:0})");
         var session = ctx.Session;
         var suit = SuitWithoutOxygen(ctx.Patient);
 
-        // A busca do tanque leva o médico para longe do paciente: continua antes de qualquer coisa que o traga de volta.
+        // Fetching the tank takes the medic away from the patient: continues before anything that would bring the medic back.
         if (session.FetchingTank) return FetchTank(ctx, suit);
         if (ctx.Medic.SelectedCharacter != ctx.Patient && !ctx.Medic.CanInteractWith(ctx.Patient)) return ReachPatient(ctx);
 
@@ -90,17 +90,17 @@ internal sealed class SecureStep : IStepHandler
             if ((FindOxygenTank(ctx.Patient) ?? FindOxygenTank(ctx.Medic)) is { } tank
                 && !ctx.Round.Failures.Has(FailureMemory.UnreachableItem(ctx.Medic.ID, tank.ID), ctx.Now)
                 && SwapTank(ctx, suit, tank) is { } swapping) return swapping;
-            // Como o jogo base: sem tanque à mão e com ar para respirar, o traje vazio só sufoca o paciente.
+            // As in the base game: with no tank at hand and air to breathe, the empty suit only suffocates the patient.
             if (BreathableWithoutGear(ctx.Patient))
             {
                 suit.Drop(ctx.Medic);
-                ctx.Round.Trace.Add(ctx.Medic.ID, ctx.Patient.ID, $"{suit.Name} sem oxigênio retirado");
+                ctx.Round.Trace.Add(ctx.Medic.ID, ctx.Patient.ID, $"{suit.Name} without oxygen removed");
                 return StepResult.Running();
             }
         }
 
-        // Arrasta até um compartimento mais seguro; quando não há um (ou o arrasto acabou), o atual fica. O jogo só arrasta
-        // quem está desacordado.
+        // Drags to a safer hull; when there is none (or the drag ended), the current one stays. The game only drags
+        // someone who is unconscious.
         if (Incapacitated(ctx.Patient) && HullUnsafe(ctx.Medic, ctx.Patient) && session.SafeHullId != ctx.Patient.CurrentHull?.ID) return Drag(ctx);
 
         if (suit is not null)
@@ -108,7 +108,7 @@ internal sealed class SecureStep : IStepHandler
             session.FetchingTank = true;
             return FetchTank(ctx, suit);
         }
-        return StepResult.Advance(SessionStep.Acquire, "sem compartimento mais seguro por perto");
+        return StepResult.Advance(SessionStep.Acquire, "no safer hull nearby");
     }
 
     public void Exit(StepContext ctx)
@@ -124,8 +124,8 @@ internal sealed class SecureStep : IStepHandler
         ctx.RunChild("goto-patient-secure", () =>
                 new AIObjectiveGoTo(ctx.Patient, ctx.Medic, ctx.Manager, repeat: false, getDivingGearIfNeeded: true, ctx.PriorityModifier) { CloseEnough = PatientReach }) switch
         {
-            ChildState.Failed => StepResult.Fail("inalcançável para assegurar"),
-            // Chegou, mas o paciente saiu do alcance (ex.: boiando): a próxima chamada cria outra caminhada.
+            ChildState.Failed => StepResult.Fail("unreachable to secure"),
+            // Arrived, but the patient moved out of reach (e.g. floating): the next call creates another walk.
             ChildState.Completed => Restart(ctx),
             _ => StepResult.Running(),
         };
@@ -136,7 +136,7 @@ internal sealed class SecureStep : IStepHandler
         return StepResult.Running();
     }
 
-    /// <summary>Põe no traje o tanque que já está com o paciente ou o médico; nulo quando terminou (com ou sem sucesso).</summary>
+    /// <summary>Puts into the suit the tank that is already with the patient or the medic; null when finished (successfully or not).</summary>
     private static StepResult? SwapTank(StepContext ctx, Item suit, Item tank)
     {
         if (suit.GetComponent<ItemContainer>() is not { } container) return null;
@@ -145,31 +145,31 @@ internal sealed class SecureStep : IStepHandler
         if (refill == ChildState.Running) return StepResult.Running();
         if (refill == ChildState.Completed)
         {
-            ctx.Round.Trace.Add(ctx.Medic.ID, ctx.Patient.ID, "tanque do traje trocado");
+            ctx.Round.Trace.Add(ctx.Medic.ID, ctx.Patient.ID, "suit tank swapped");
             return StepResult.Running();
         }
-        // Não tenta o mesmo tanque de novo tão cedo: segue para tirar o traje, arrastar ou buscar outro tanque.
+        // Does not try the same tank again so soon: moves on to removing the suit, dragging or fetching another tank.
         ctx.Round.Failures.Remember(FailureMemory.UnreachableItem(ctx.Medic.ID, tank.ID), ctx.Now, FailureMemory.TtlSeconds);
-        ctx.Round.Trace.Add(ctx.Medic.ID, ctx.Patient.ID, "não deu para trocar o tanque do traje");
+        ctx.Round.Trace.Add(ctx.Medic.ID, ctx.Patient.ID, "could not swap the suit tank");
         return null;
     }
 
-    /// <summary>Sem tanque à mão e sem ar para respirar sem o traje: busca um tanque no submarino (a busca do jogo não tira de ninguém).</summary>
+    /// <summary>No tank at hand and no air to breathe without the suit: fetches a tank from the submarine (the game's fetch does not take from anyone).</summary>
     private static StepResult FetchTank(StepContext ctx, Item? suit)
     {
         var session = ctx.Session;
         if (suit?.GetComponent<ItemContainer>() is not { } container)
         {
-            // O traje ganhou oxigênio ou saiu do paciente.
+            // The suit gained oxygen or left the patient.
             session.FetchingTank = false;
             return StepResult.Running();
         }
         if (ctx.Medic.SelectedCharacter == ctx.Patient) ctx.Medic.DeselectCharacter();
-        // Cada faixa de 1 m nova do caminho é um marco, para a busca não expirar por "sem progresso".
+        // Each new 1 m band of the path is a milestone, so the fetch does not expire from "no progress".
         ctx.Round.Ownership.ReportProgress(session.Key, $"tank:{(int)(ctx.Medic.WorldPosition.X / ProgressBucket)}:{(int)(ctx.Medic.WorldPosition.Y / ProgressBucket)}", ctx.Now);
         var fetch = ctx.RunChild($"oxygen-fetch:{suit.ID}", () => new AIObjectiveContainItem(ctx.Medic, Tags.OxygenSource, container, ctx.Manager, ctx.PriorityModifier)
         {
-            // Nunca o tanque de um traje (nem o do próprio médico, que ficaria sem ar).
+            // Never a suit's tank (nor the medic's own, who would be left without air).
             ignoredContainerIdentifiers = ImmutableHashSet.Create(Tags.DivingGear),
             ConditionLevel = MinTankPercent,
         });
@@ -177,27 +177,27 @@ internal sealed class SecureStep : IStepHandler
         session.FetchingTank = false;
         if (fetch == ChildState.Completed)
         {
-            ctx.Round.Trace.Add(ctx.Medic.ID, ctx.Patient.ID, "tanque do traje trocado (buscado no submarino)");
+            ctx.Round.Trace.Add(ctx.Medic.ID, ctx.Patient.ID, "suit tank swapped (fetched from the submarine)");
             return StepResult.Running();
         }
         Speech.MissingItem(ctx.Medic, OxygenTankId);
         session.SuitRetryAt = ctx.Now + SuitRetrySeconds;
-        return StepResult.Advance(SessionStep.Acquire, "sem tanque de oxigênio para o traje");
+        return StepResult.Advance(SessionStep.Acquire, "no oxygen tank for the suit");
     }
 
     private static StepResult Drag(StepContext ctx)
     {
-        // Longe dos jogadores o socorrista fica em física simplificada e não arrasta: física completa até sair do passo.
+        // Far from the players the rescuer is in simplified physics and cannot drag: full physics until leaving the step.
         FullPhysics.Hold(ctx.Medic);
         var session = ctx.Session;
-        // Antes de começar, o médico entra no compartimento do paciente: "ir até o seguro" termina assim que ele está lá
-        // dentro, e do lado de fora da porta o arrasto acabava na hora, sem mover o paciente.
+        // Before starting, the medic enters the patient's hull: "go to the safe hull" finishes as soon as the medic is
+        // inside, and from outside the door the drag ended immediately, without moving the patient.
         if (session.SafeHullId is null && ctx.Patient.CurrentHull is { } patientHull && ctx.Medic.CurrentHull != patientHull)
         {
             if (ctx.Medic.SelectedCharacter == ctx.Patient) ctx.Medic.DeselectCharacter();
             var enter = ctx.RunChild($"enter:{patientHull.ID}", () =>
                 new AIObjectiveGoTo(patientHull, ctx.Medic, ctx.Manager, repeat: false, getDivingGearIfNeeded: true, ctx.PriorityModifier));
-            // Sem conseguir entrar, trata onde o paciente está.
+            // If unable to enter, treats where the patient is.
             if (enter == ChildState.Failed) session.SafeHullId = patientHull.ID;
             return StepResult.Running();
         }
@@ -211,7 +211,7 @@ internal sealed class SecureStep : IStepHandler
         {
             var target = NearestSafeHull(ctx.Medic, ctx.Patient, session.UnreachableHulls) ?? ctx.Patient.CurrentHull;
             session.SafeHullId = target?.ID;
-            ctx.Round.Trace.Add(ctx.Medic.ID, ctx.Patient.ID, $"assegurar: levar para {target?.DisplayName}");
+            ctx.Round.Trace.Add(ctx.Medic.ID, ctx.Patient.ID, $"secure: carry to {target?.DisplayName}");
         }
         if (Entity.FindEntityByID((ushort)session.SafeHullId!.Value) is not Hull safeHull)
         {
@@ -219,59 +219,59 @@ internal sealed class SecureStep : IStepHandler
             return StepResult.Running();
         }
 
-        // O destino ficou perigoso no caminho (fogo, brecha): escolhe outro.
+        // The destination became dangerous on the way (fire, breach): picks another.
         if (safeHull != ctx.Patient.CurrentHull && UnsafeFor(ctx.Patient, safeHull, here: false))
         {
             ctx.CancelChildren();
             session.SafeHullId = null;
-            ctx.Round.Trace.Add(ctx.Medic.ID, ctx.Patient.ID, $"assegurar: {safeHull.DisplayName} ficou perigoso, outro destino");
+            ctx.Round.Trace.Add(ctx.Medic.ID, ctx.Patient.ID, $"secure: {safeHull.DisplayName} became dangerous, another destination");
             return StepResult.Running();
         }
         var bucket = (int)(Vector2.Distance(ctx.Medic.WorldPosition, safeHull.WorldPosition) / ProgressBucket);
         ctx.Round.Ownership.ReportProgress(session.Key, $"secure:{bucket}", ctx.Now);
         var drag = ctx.RunChild($"goto-safe:{safeHull.ID}", () => new AIObjectiveGoTo(safeHull, ctx.Medic, ctx.Manager, repeat: false, getDivingGearIfNeeded: true, ctx.PriorityModifier));
-        // Sem caminho até este destino (porta trancada), tenta o próximo seguro; sem nenhum, ou se o médico chegou e o paciente ficou
-        // para trás, o compartimento do paciente conta como seguro, como no jogo base.
+        // No path to this destination (locked door), tries the next safe one; with none, or if the medic arrived and the patient was left
+        // behind, the patient's hull counts as safe, as in the base game.
         if (drag == ChildState.Failed && safeHull != ctx.Patient.CurrentHull && session.UnreachableHulls.Add(safeHull.ID))
         {
             ctx.CancelChildren();
             session.SafeHullId = null;
-            ctx.Round.Trace.Add(ctx.Medic.ID, ctx.Patient.ID, $"assegurar: sem caminho até {safeHull.DisplayName}, outro destino");
+            ctx.Round.Trace.Add(ctx.Medic.ID, ctx.Patient.ID, $"secure: no path to {safeHull.DisplayName}, another destination");
             return StepResult.Running();
         }
         if (drag != ChildState.Running) session.SafeHullId = ctx.Patient.CurrentHull?.ID;
         return StepResult.Running();
     }
 
-    /// <summary>Ar para respirar sem traje: sem pressão letal, sem fogo, oxigênio de 30% para cima (o corte do jogo base) e a cabeça fora d'água.</summary>
+    /// <summary>Air to breathe without a suit: no lethal pressure, no fire, oxygen at 30% or above (the base game's cutoff) and head out of the water.</summary>
     private static bool BreathableWithoutGear(Character patient) =>
         patient.CurrentHull is { } hull && hull.LethalPressure <= 0 && hull.FireSources.Count == 0 && hull.OxygenPercentage >= BreathableOxygen
         && !patient.AnimController.HeadInWater;
 
     private static bool HullUnsafe(Character medic, Character patient) => medic.Submarine is not null && UnsafeHere(patient);
 
-    /// <summary>O compartimento do paciente é perigoso para quem está deitado nele (o mesmo critério do achado <c>unsafe_unconscious</c>).</summary>
+    /// <summary>The patient's hull is dangerous for someone lying in it (the same criterion as the <c>unsafe_unconscious</c> finding).</summary>
     internal static bool UnsafeHere(Character patient) => patient.CurrentHull is { } hull && UnsafeFor(patient, hull, here: true);
 
-    // Fatores do jogo base (CalculateHullSafety, privado) calculados para o paciente. O cache de segurança não serve: o do médico
-    // guarda o valor dele (de traje, o compartimento sem oxigênio parece seguro) e o do paciente inconsciente nunca expira.
+    // Base game factors (CalculateHullSafety, private) calculated for the patient. The safety cache does not work: the medic's
+    // holds the medic's own value (in a suit, the hull without oxygen looks safe) and the unconscious patient's never expires.
     private static bool UnsafeFor(Character patient, Hull hull, bool here)
     {
-        // Traje sem oxigênio não protege: o paciente vai ter de tirá-lo para respirar.
+        // A suit without oxygen does not protect: the patient will have to remove it to breathe.
         var pressureProof = patient.IsProtectedFromPressure && SuitWithoutOxygen(patient) is null;
         if ((hull.LethalPressure > 0 && !pressureProof) || hull.FireSources.Count > 0) return true;
-        // Desacordado e deitado: a fórmula do jogo base (feita para quem nada até a superfície) aceitava meio compartimento de
-        // água. Aqui, sem traje, cabeça na água, água no chão ou compartimento que enche por natureza (lastro, porão, eclusa)
-        // já é perigo; o destino precisa ser seco.
+        // Unconscious and lying down: the base game formula (made for someone swimming to the surface) accepted half a hull of
+        // water. Here, without a suit, head in the water, water on the floor or a hull that floods by nature (ballast, bilge, airlock)
+        // is already danger; the destination must be dry.
         if (!pressureProof && (hull.IsWetRoom || hull.WaterPercentage >= ProneWaterPercent || here && patient.AnimController.HeadInWater)) return true;
         var oxygen = !patient.NeedsOxygen || patient.CharacterHealth.OxygenLowResistance >= 1 ? 1 : MathHelper.Lerp(0.39f, 1, MathUtils.InverseLerp(30, 70, hull.OxygenPercentage));
         var water = pressureProof ? 1 : MathHelper.Lerp(1, 0.2f, hull.WaterVolume / hull.Volume);
         return oxygen * water * 100 < UnsafeHullSafety;
     }
 
-    // Em vez do FindBestHull do jogo base: ele avalia a segurança para o médico e divide o estado da busca com a fuga do próprio médico.
-    // Como lá, ficam de fora os compartimentos baixos demais para o médico em pé e os molhados por natureza (lastro, porão,
-    // eclusa), que enchem de água.
+    // Instead of the base game's FindBestHull: it evaluates safety for the medic and shares its search state with the medic's own flight.
+    // As there, hulls too low for the medic standing and those wet by nature (ballast, bilge,
+    // airlock), which fill with water, are left out.
     private static Hull? NearestSafeHull(Character medic, Character patient, IReadOnlySet<int> unreachable)
     {
         var minHeight = medic.AnimController.ColliderHeightFromFloor * SimToDisplayUnits * 2;
@@ -280,7 +280,7 @@ internal sealed class SecureStep : IStepHandler
             .MinBy(h => Vector2.DistanceSquared(h.WorldPosition, patient.WorldPosition));
     }
 
-    /// <summary>Traje de mergulho vestido sem nenhuma fonte de oxigênio com carga.</summary>
+    /// <summary>Worn diving suit without any charged oxygen source.</summary>
     internal static Item? SuitWithoutOxygen(Character patient)
     {
         if (!HumanAIController.HasItem(patient, Tags.HeavyDivingGear, out var suits, requireEquipped: true)
@@ -288,7 +288,7 @@ internal sealed class SecureStep : IStepHandler
         return suits.FirstOrDefault(s => s.OwnInventory?.AllItems.Any(i => i.HasTag(Tags.OxygenSource) && i.ConditionPercentage > 0) != true);
     }
 
-    /// <summary>Tanque com carga que não esteja dentro de um traje.</summary>
+    /// <summary>Charged tank that is not inside a suit.</summary>
     private static Item? FindOxygenTank(Character character) =>
         character.Inventory.FindItem(i => i.HasTag(Tags.OxygenSource) && i.ConditionPercentage > 1
             && !(i.ParentInventory?.Owner is Item owner && owner.HasTag(Tags.DivingGear)), recursive: true);

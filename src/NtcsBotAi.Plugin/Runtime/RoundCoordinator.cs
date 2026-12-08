@@ -4,40 +4,40 @@ using NtcsBotAi.Core;
 
 namespace NtcsBotAi;
 
-/// <summary>Tentativa aplicada esperando evidência: a leitura de antes e o que a conferência precisa.</summary>
+/// <summary>Applied attempt awaiting evidence: the earlier reading and what the check needs.</summary>
 internal sealed record PendingEvidence(long AttemptId, AssignmentKey Key, Candidate Chosen, PatientSnapshot Before, double AppliedAt, float? ChargeBefore);
 
 /// <summary>
-/// Fatos compartilhados de uma rodada (ADR-0003): quadro de pacientes, posse, reservas, falhas, doses, sessões e trace.
-/// Cada bot executa o próprio atendimento; o coordenador só guarda os fatos, lê pacientes e expira mandatos.
+/// Shared facts of a round (ADR-0003): patient board, ownership, reservations, failures, doses, sessions and trace.
+/// Each bot runs its own treatment; the coordinator only keeps the facts, reads patients and expires mandates.
 /// </summary>
 internal sealed class RoundCoordinator
 {
     private const double ExpireIntervalSeconds = 0.25;
     private const double DispatchIntervalSeconds = 1;
 
-    /// <summary>Percepção em fatias (NFR-06): até 4 pacientes por quadro, cada um no máximo a cada 0,5 s.</summary>
+    /// <summary>Sliced perception (NFR-06): up to 4 patients per frame, each at most every 0.5 s.</summary>
     private const int RefreshPerFrame = 4;
 
-    /// <summary>Alta de ameaça que conta como piora do paciente (libera a reavaliação de quem não tinha o que fazer).</summary>
+    /// <summary>Threat rise that counts as the patient getting worse (releases re-evaluation by whoever had nothing to do).</summary>
     private const float MaterialThreatRise = 0.05f;
     private const double RefreshIntervalSeconds = 0.5;
 
-    /// <summary>Sem evidência depois de max(4 s, 2 ciclos do mod), a tentativa vira incerta.</summary>
+    /// <summary>With no evidence after max(4 s, 2 mod cycles), the attempt becomes uncertain.</summary>
     private const float MinExecutionBoundSeconds = 4;
 
-    /// <summary>Incertezas seguidas em pacientes distintos que declaram o mod "sem resposta".</summary>
+    /// <summary>Consecutive uncertain results on distinct patients that declare the mod "unresponsive".</summary>
     private const int LivenessThreshold = 3;
 
     private readonly Dictionary<AssignmentKey, TreatmentSession> sessions = new();
 
-    /// <summary>Paciente → última vez que um jogador o tinha selecionado.</summary>
+    /// <summary>Patient → last time a player had them selected.</summary>
     private readonly Dictionary<int, double> lastPlayerTouch = new();
 
-    /// <summary>Jogador com o paciente há menos disto: intocável para os bots (desenho da cirurgia §7.3).</summary>
+    /// <summary>Player with the patient for less than this: untouchable for the bots (surgery design §7.3).</summary>
     private const double PlayerTouchSeconds = 10;
 
-    /// <summary>Cirurgia de jogador (etapa aberta sem cirurgia nossa): intocável enquanto ele interagiu há menos disto.</summary>
+    /// <summary>Player surgery (open stage with no surgery of ours): untouchable while the player interacted less than this ago.</summary>
     private const double PlayerSurgerySeconds = 60;
     private readonly Dictionary<int, double> spawnTimes = new();
     private readonly Dictionary<int, (PatientSnapshot Snapshot, Assessment Assessment)> board = new();
@@ -58,7 +58,7 @@ internal sealed class RoundCoordinator
     private double tickWindowStart;
     private int scanIndex;
 
-    /// <summary>Valida o catálogo contra o conteúdo instalado e registra quem já existe (no servidor os bots nascem antes do RoundStarted).</summary>
+    /// <summary>Validates the catalog against the installed content and registers whoever already exists (on the server the bots spawn before RoundStarted).</summary>
     internal RoundCoordinator(Catalog catalog)
     {
         stillNeeded = StillNeeded;
@@ -66,8 +66,8 @@ internal sealed class RoundCoordinator
         usesProfileHandler = id => ActiveCatalog.Find(id)?.UsesProfileHandler == true;
         Report = report;
         if (report.DisabledConditions.Count + report.DisabledInterventions.Count > 0)
-            Log.Warn("catálogo", $"desativadas por conteúdo ausente: {string.Join(", ", report.DisabledConditions.Concat(report.DisabledInterventions))}");
-        // Com os conteúdos (o tanque do Ambu): o item vazio pode ser preparado (03 §4).
+            Log.Warn("catalog", $"disabled for missing content: {string.Join(", ", report.DisabledConditions.Concat(report.DisabledInterventions))}");
+        // With the contents (the BVM tank): the empty item can be prepared (03 §4).
         ItemIds = ActiveCatalog.Interventions.SelectMany(i => i.ItemIds.Concat(i.RequiredContent.Values.SelectMany(v => v))).ToHashSet();
         SurgeryItemIds = Runtime.Profile?.Surgery is { } surgery
             ? ActiveCatalog.Procedures.SelectMany(p => p.Steps).Where(s => s.Action == StepAction.Item).SelectMany(s => s.Tools)
@@ -76,86 +76,86 @@ internal sealed class RoundCoordinator
         foreach (var character in Character.CharacterList) OnCharacterCreated(character);
     }
 
-    /// <summary>Tempo de jogo em segundos (pausa com o jogo).</summary>
+    /// <summary>Game time in seconds (pauses with the game).</summary>
     internal static double Now => Timing.TotalTime;
 
     internal Catalog ActiveCatalog { get; private set; }
     internal ValidationReport Report { get; }
 
-    /// <summary>Itens que alguma intervenção ativa usa.</summary>
+    /// <summary>Items that some active intervention uses.</summary>
     internal IReadOnlySet<string> ItemIds { get; }
 
-    /// <summary>Kit, anestésico, analgésico e consumíveis dos procedimentos ativos.</summary>
+    /// <summary>Kit, anesthetic, analgesic and consumables of the active procedures.</summary>
     internal IReadOnlySet<string> SurgeryItemIds { get; }
 
-    /// <summary>O mod médico deixou de responder: as intervenções que dependem do handler dele saíram do catálogo ativo.</summary>
+    /// <summary>The medical mod stopped responding: the interventions that depend on its handler left the active catalog.</summary>
     internal bool ModUnresponsive { get; private set; }
 
     internal Ownership Ownership { get; } = new();
     internal Reservations Reservations { get; } = new();
     internal FailureMemory Failures { get; } = new();
 
-    /// <summary>"Nada acionável" por paciente, para quem não sabe mais que quem olhou (02 §6.5).</summary>
+    /// <summary>"Nothing actionable" per patient, for whoever knows no more than the one who looked (02 §6.5).</summary>
     internal NothingActionableBoard Unactionable { get; } = new();
     internal DoseHistory Doses { get; } = new();
     internal Trace Trace { get; } = new();
     internal IReadOnlyDictionary<int, double> SpawnTimes => spawnTimes;
     internal IEnumerable<TreatmentSession> Sessions => sessions.Values;
 
-    /// <summary>Última seleção feita para cada paciente, para o <c>ntcsbotai patient</c>.</summary>
+    /// <summary>Last selection made for each patient, for <c>ntcsbotai patient</c>.</summary>
     internal Dictionary<int, Selection> LastSelection { get; } = new();
 
-    /// <summary>Última escolha de cirurgia por paciente, para o <c>ntcsbotai patient</c>.</summary>
+    /// <summary>Last surgery choice per patient, for <c>ntcsbotai patient</c>.</summary>
     internal Dictionary<int, ProcedureSelection> LastProcedureSelection { get; } = new();
 
-    /// <summary>Último aviso de escalonamento por paciente (cooldown de 120 s).</summary>
+    /// <summary>Last escalation notice per patient (120 s cooldown).</summary>
     internal Dictionary<int, double> LastEscalation { get; } = new();
 
     internal Assessment? AssessmentOf(int patientId) => board.TryGetValue(patientId, out var entry) ? entry.Assessment : null;
 
     internal PatientSnapshot? SnapshotOf(int patientId) => board.TryGetValue(patientId, out var entry) ? entry.Snapshot : null;
 
-    /// <summary>Médico atribuído ao paciente pelo último despacho, ou <c>null</c>.</summary>
+    /// <summary>Medic assigned to the patient by the last dispatch, or <c>null</c>.</summary>
     internal int? AssignedMedic(int patientId) => assignments.TryGetValue(patientId, out var medic) ? medic : null;
 
-    /// <summary>Médico substituto de cada equipe sem médico disponível (02 §6.5).</summary>
+    /// <summary>Acting medic of each team with no medic available (02 §6.5).</summary>
     internal IReadOnlyDictionary<CharacterTeamType, int> ActingMedics => actingMedics;
 
     internal bool IsActingMedic(int characterId) => actingMedics.ContainsValue(characterId);
 
-    /// <summary>Tolerância do desmaio: sob o NT, quem está em parada "acorda" e "desmaia" a cada atualização do jogo.</summary>
+    /// <summary>Faint tolerance: under NT, someone in arrest "wakes up" and "faints" at every game update.</summary>
     internal const double IncapacitatedGraceSeconds = 5;
 
     /// <summary>
-    /// O atendimento vê o paciente a cada quadro: anota cada instante incapacitado (a leitura em fatias pegava só alguns).
+    /// Treatment sees the patient every frame: notes every incapacitated instant (the sliced reading caught only some).
     /// </summary>
     internal void NoteIncapacitated(Character character, double now)
     {
         if (character.IsIncapacitated) lastIncapacitatedAt[character.ID] = now;
     }
 
-    /// <summary>Incapacitado agora ou há até <see cref="IncapacitatedGraceSeconds"/>, ou inconsciente pela fisiologia do mod.</summary>
+    /// <summary>Incapacitated now or within the last <see cref="IncapacitatedGraceSeconds"/>, or unconscious by the mod's physiology.</summary>
     internal bool RecentlyIncapacitated(Character character, double now) =>
         character.IsIncapacitated || lastIncapacitatedAt.TryGetValue(character.ID, out var at) && now - at <= IncapacitatedGraceSeconds
         || board.TryGetValue(character.ID, out var entry) && Runtime.Profile?.Unconscious(entry.Snapshot) == true;
 
     internal IReadOnlyDictionary<int, int> Assignments => assignments;
 
-    /// <summary>O médico tem um paciente aberto em cirurgia (prioridade 80, desenho da cirurgia §7.3).</summary>
+    /// <summary>The medic has a patient open in surgery (priority 80, surgery design §7.3).</summary>
     internal bool Operating(int medicId) => sessions.Values.Any(s => s.Outcome is null && s.Key.MedicId == medicId && s.Surgery is { WasOpen: true });
 
-    /// <summary>Segundos desde que um jogador esteve com o paciente selecionado (tratando, olhando ou arrastando).</summary>
+    /// <summary>Seconds since a player had the patient selected (treating, looking or dragging).</summary>
     internal double SincePlayerTouch(int patientId, double now) => lastPlayerTouch.TryGetValue(patientId, out var at) ? now - at : double.PositiveInfinity;
 
-    /// <summary>O paciente entra na próxima fatia de leitura, à frente dos demais.</summary>
+    /// <summary>The patient enters the next reading slice, ahead of the others.</summary>
     internal void RequestRefresh(int patientId) => refreshRequests.Enqueue(patientId);
 
-    /// <summary>O paciente precisa de atendimento segundo a última avaliação.</summary>
+    /// <summary>The patient needs care according to the last assessment.</summary>
     internal bool NeedsCare(Character patient) => !patient.IsDead && AssessmentOf(patient.ID) is { Category: not TriageCategory.None };
 
     /// <summary>
-    /// Cria ou reanexa a sessão da dupla e incrementa a geração (a instância anterior perde a autoridade).
-    /// <c>Reattached</c> é verdadeiro só se a sessão ainda estava aberta (reconstrução do objetivo).
+    /// Creates or reattaches the pair's session and increments the generation (the previous instance loses authority).
+    /// <c>Reattached</c> is true only if the session was still open (objective rebuild).
     /// </summary>
     internal (TreatmentSession Session, int Generation, bool Reattached) Attach(AssignmentKey key)
     {
@@ -168,7 +168,7 @@ internal sealed class RoundCoordinator
     internal bool IsCurrent(AssignmentKey key, int generation) =>
         sessions.TryGetValue(key, out var session) && session.Generation == generation && session.Outcome is null;
 
-    /// <summary>Encerra a sessão; sem efeito se a geração não for a atual.</summary>
+    /// <summary>Ends the session; no effect if the generation is not the current one.</summary>
     internal void EndSession(AssignmentKey key, int generation, SessionOutcome outcome)
     {
         if (!IsCurrent(key, generation)) return;
@@ -176,7 +176,7 @@ internal sealed class RoundCoordinator
         Ownership.Release(key);
     }
 
-    /// <summary>Encerra todas as sessões abertas (fim da rodada, nova rodada ou descarregamento).</summary>
+    /// <summary>Ends all open sessions (end of round, new round or unload).</summary>
     internal void EndAll(string reason)
     {
         foreach (var session in sessions.Values)
@@ -187,10 +187,10 @@ internal sealed class RoundCoordinator
         }
     }
 
-    /// <summary>Custo médio do <see cref="Tick"/> na última janela de 1 s, em milissegundos (meta: &lt; 0,3 ms com 16 bots).</summary>
+    /// <summary>Average cost of <see cref="Tick"/> over the last 1 s window, in milliseconds (target: &lt; 0.3 ms with 16 bots).</summary>
     internal double AverageTickMs { get; private set; }
 
-    /// <summary>Roda a cada quadro: lê pacientes em fatias; a cada 0,25 s expira mandatos, doses sem evidência e checa a vivacidade.</summary>
+    /// <summary>Runs every frame: reads patients in slices; every 0.25 s expires mandates and doses without evidence and checks liveness.</summary>
     internal void Tick()
     {
         var started = Stopwatch.GetTimestamp();
@@ -207,10 +207,10 @@ internal sealed class RoundCoordinator
 
     private void TickCore()
     {
-        // Desligado nas configurações ou degradado: larga os atendimentos uma vez e para de ler e despachar até religar.
+        // Off in the settings or degraded: drops the treatments once and stops reading and dispatching until turned back on.
         if (!Runtime.Active)
         {
-            if (!switchedOff) EndAll(Runtime.Degraded ? "degradado" : "NtcsBotAi desligado nas configurações");
+            if (!switchedOff) EndAll(Runtime.Degraded ? "degraded" : "NtcsBotAi turned off in the settings");
             switchedOff = true;
             return;
         }
@@ -221,11 +221,11 @@ internal sealed class RoundCoordinator
         nextExpire = now + ExpireIntervalSeconds;
         foreach (var (key, reason) in Ownership.Expire(now, canAct, stillNeeded))
         {
-            if (reason is "sem progresso" or "graça vencida" or "teto")
+            if (reason is "no progress" or "grace expired" or "ceiling")
                 Failures.Remember(FailureMemory.Expired(key.MedicId, key.PatientId), now, FailureMemory.TtlSeconds);
             if (sessions.TryGetValue(key, out var session) && session.Outcome is null)
-                Close(session, PatientGone(key.PatientId) ? new SessionOutcome(OutcomeKind.Cancelled, "paciente morto")
-                    : new SessionOutcome(reason == "concluído" ? OutcomeKind.Completed : OutcomeKind.Cancelled, reason));
+                Close(session, PatientGone(key.PatientId) ? new SessionOutcome(OutcomeKind.Cancelled, "patient dead")
+                    : new SessionOutcome(reason == "completed" ? OutcomeKind.Completed : OutcomeKind.Cancelled, reason));
         }
         NotePlayerTouches(now);
         CheckEvidence(now);
@@ -237,8 +237,8 @@ internal sealed class RoundCoordinator
     }
 
     /// <summary>
-    /// Despacho a 1 Hz (02 §6.5). Quando um paciente troca de médico, a posse antiga é liberada e os dois médicos
-    /// reavaliam os alvos na hora.
+    /// Dispatch at 1 Hz (02 §6.5). When a patient changes medic, the old ownership is released and both medics
+    /// re-evaluate their targets immediately.
     /// </summary>
     private void Dispatch(double now)
     {
@@ -252,14 +252,14 @@ internal sealed class RoundCoordinator
             var applying = session?.Step is SessionStep.Secure or SessionStep.Apply or SessionStep.Verify;
             var working = session is not null && session.Step != SessionStep.Approach;
             var prognosis = entry.Assessment.Prognosis ?? Prognosis.Stable;
-            // Aberto pela sessão dona: não muda de mão. Intocável (desenho da cirurgia §7.3): ordem Aguardar; cirurgia de jogador que
-            // ele mexeu há menos de 60 s; jogador com o paciente há pouco, para quem ainda não começou (só olhar a ficha não tira o
-            // médico que já está trabalhando; o cirurgião bot pausa ao lado).
+            // Opened by the owning session: does not change hands. Untouchable (surgery design §7.3): Wait order; player surgery that
+            // they touched less than 60 s ago; player with the patient a moment ago, for whoever has not started yet (just looking at the chart does not remove the
+            // medic who is already working; the bot surgeon pauses alongside).
             var operating = session?.Surgery is { WasOpen: true };
             var touched = SincePlayerTouch(id, now);
             var playerSurgery = session?.Surgery is null && touched <= PlayerSurgerySeconds
                 && entry.Snapshot.Readings.Any(r => r.Strength > 0 && ActiveCatalog.SurgicalStageIds.Contains(r.Id));
-            // A ordem Aguardar cede na emergência que o bot não resolve sozinho (ADR-0020): desacordado, ameaça imediata, sem jogador.
+            // The Wait order yields in an emergency the bot cannot resolve alone (ADR-0020): incapacitated, immediate threat, no player.
             var waitHolds = DutyReader.HasWaitOrder(patient)
                 && !WaitOrderPolicy.Yields(RecentlyIncapacitated(patient, now), entry.Assessment.MaxThreat, touched <= PlayerTouchSeconds);
             var handsOff = waitHolds || !operating && (playerSurgery || touched <= PlayerTouchSeconds && !working);
@@ -272,7 +272,7 @@ internal sealed class RoundCoordinator
         {
             if (character.IsDead || character.Removed || character.AIController is not HumanAIController ai || !RescueObjectives(ai).Any()) continue;
             var mandate = DutyReader.Mandate(character, ai.ObjectiveManager);
-            // Fugindo ou em combate agora, o bot não vai atender ninguém (nem a si): outro fica com o paciente.
+            // Fleeing or in combat right now, the bot will not treat anyone (not even itself): someone else takes the patient.
             var busy = ai.ObjectiveManager.CurrentObjective is AIObjectiveFindSafety or AIObjectiveCombat;
             if (mandate != Mandate.None)
                 helpers.Add(new HelperSlot(character.ID, character.WorldPosition.X, character.WorldPosition.Y, DutyReader.MedicalSkillOf(character), mandate,
@@ -293,20 +293,20 @@ internal sealed class RoundCoordinator
             {
                 var old = new AssignmentKey(owner, patient);
                 Ownership.Release(old);
-                // A sessão antiga acaba aqui: o objetivo dela pode já ter saído do bot (veto), e as reservas dela prenderiam o
-                // item (o único desfibrilador, por exemplo) por 60 s.
-                if (sessions.TryGetValue(old, out var stale) && stale.Outcome is null) Close(stale, new SessionOutcome(OutcomeKind.Cancelled, "reatribuído"));
+                // The old session ends here: its objective may already have left the bot (veto), and its reservations would hold the
+                // item (the only defibrillator, for example) for 60 s.
+                if (sessions.TryGetValue(old, out var stale) && stale.Outcome is null) Close(stale, new SessionOutcome(OutcomeKind.Cancelled, "reassigned"));
             }
             RefreshTargets(medic);
             if (assignments.TryGetValue(patient, out previous)) RefreshTargets(previous);
-            Trace.Add(medic, patient, "atribuído pelo despacho");
+            Trace.Add(medic, patient, "assigned by dispatch");
         }
         assignments = new Dictionary<int, int>(next);
     }
 
     /// <summary>
-    /// Sem médico bot disponível (vivo e consciente) na equipe, o bot com mais medicina age como médico; devolve o posto quando
-    /// um médico volta. Faz parte da ajuda de não-médicos (<c>ntcsbotai.nonmedic</c>).
+    /// With no bot medic available (alive and conscious) on the team, the bot with the highest medical skill acts as medic; hands the post back when
+    /// a medic returns. Part of the non-medic help (<c>ntcsbotai.nonmedic</c>).
     /// </summary>
     private void ChooseActingMedics()
     {
@@ -314,7 +314,7 @@ internal sealed class RoundCoordinator
         {
             var crew = Character.CharacterList
                 .Where(c => c.TeamID == team && !c.Removed && c.AIController is HumanAIController ai && RescueObjectives(ai).Any())
-                // Quem está em perigo imediato cuida de si: não assume como substituto.
+                // Whoever is in immediate danger looks after themselves: does not take over as acting medic.
                 .Select(c => new CrewMember(c.ID, DutyReader.IsMedicByJob(c), !c.IsDead && !c.IsIncapacitated && AssessmentOf(c.ID)?.Category != TriageCategory.Immediate,
                     DutyReader.MedicalSkillOf(c)))
                 .ToList();
@@ -341,7 +341,7 @@ internal sealed class RoundCoordinator
     private static IEnumerable<MedicRescueAllObjective> RescueObjectives(HumanAIController ai) =>
         ai.ObjectiveManager.Objectives.Concat(ai.ObjectiveManager.CurrentOrders.Select(o => o.Objective)).OfType<MedicRescueAllObjective>();
 
-    /// <summary>O socorrista leva o item consigo (inclusive em mochilas).</summary>
+    /// <summary>The rescuer carries the item (including in backpacks).</summary>
     private static bool Carries(int medicId, string itemId) =>
         Entity.FindEntityByID((ushort)medicId) is Character { Inventory: { } inventory } && inventory.FindItemByIdentifier(itemId.ToIdentifier(), recursive: true) is not null;
 
@@ -351,12 +351,12 @@ internal sealed class RoundCoordinator
             foreach (var rescue in RescueObjectives(ai)) rescue.RefreshTargets();
     }
 
-    /// <summary>Prazo para a evidência de uma aplicação: max(4 s, 2 ciclos do mod).</summary>
+    /// <summary>Deadline for the evidence of an application: max(4 s, 2 mod cycles).</summary>
     internal static float ExecutionBoundSeconds => Math.Max(MinExecutionBoundSeconds, 2 * (Runtime.Probe?.UpdateIntervalSeconds ?? 2));
 
     internal void OnCharacterCreated(Character character) => spawnTimes.TryAdd(character.ID, Now);
 
-    /// <summary>Bomba de RCP do jogo: marco de progresso novo; o sucesso também renova o teto do mandato.</summary>
+    /// <summary>The game's CPR compression: a new progress milestone; success also renews the mandate ceiling.</summary>
     internal void OnCpr(Character medic, Character patient, bool success)
     {
         var key = new AssignmentKey(medic.ID, patient.ID);
@@ -364,7 +364,7 @@ internal sealed class RoundCoordinator
         var now = Now;
         Ownership.ReportProgress(key, $"cpr:{++session.CprPumps}", now);
         if (success) Ownership.ReportTriggered(key, now);
-        Trace.Add(medic.ID, patient.ID, success ? "RCP: bomba eficaz" : "RCP: bomba sem efeito");
+        Trace.Add(medic.ID, patient.ID, success ? "CPR: effective compression" : "CPR: compression had no effect");
     }
 
     private void RefreshSlice(double now)
@@ -383,7 +383,7 @@ internal sealed class RoundCoordinator
         }
     }
 
-    /// <summary>Lê e avalia o paciente agora (ex.: imediatamente antes de aplicar), sem esperar a fatia de leitura.</summary>
+    /// <summary>Reads and assesses the patient now (e.g. immediately before applying), without waiting for the reading slice.</summary>
     internal void RefreshNow(Character character) => Read(character, Now);
 
     private bool Read(Character character, double now)
@@ -393,9 +393,9 @@ internal sealed class RoundCoordinator
         if (character.IsIncapacitated) lastIncapacitatedAt[character.ID] = now;
         var assessment = Assessor.Assess(snapshot, ActiveCatalog.Conditions, lastArrestAt.TryGetValue(character.ID, out var arrest) ? arrest : null,
             Runtime.Profile is { } profile ? profile.Prognose : null, Runtime.Profile is { } suspension ? suspension.Suspended : null);
-        // A última parada vista deixa a fibrilação logo depois dela com ameaça de pós-parada (03 §7).
+        // The last arrest seen gives the fibrillation right after it a post-arrest threat (03 §7).
         if (assessment.Findings.Any(f => f.ConditionId == Runtime.Profile?.ArrestConditionId)) lastArrestAt[character.ID] = now;
-        // O paciente piorou, desmaiou ou mudou de compartimento seguro/perigoso: quem não tinha o que fazer reavalia já.
+        // The patient got worse, fainted or moved between a safe and a dangerous hull: whoever had nothing to do re-evaluates now.
         if (board.TryGetValue(character.ID, out var previous) && Changed(previous.Snapshot, previous.Assessment, snapshot, assessment))
         {
             Failures.ForgetPatient(FailureKind.NothingActionable, character.ID);
@@ -409,12 +409,12 @@ internal sealed class RoundCoordinator
         now.Category > was.Category || now.MaxThreat > was.MaxThreat + MaterialThreatRise
         || after.Vitals.Conscious != before.Vitals.Conscious || after.Vitals.InUnsafeHull != before.Vitals.InUnsafeHull;
 
-    /// <summary>Registra uma tentativa aplicada para a conferência central da evidência.</summary>
+    /// <summary>Registers an applied attempt for the central evidence check.</summary>
     internal void ExpectEvidence(PendingEvidence pending) => pendingEvidence.Add(pending);
 
     /// <summary>
-    /// Confere a evidência de cada tentativa aplicada na leitura seguinte do quadro, com ou sem sessão (02 §6.3).
-    /// Sem evidência até o prazo, sai da lista; o <see cref="DoseHistory.ExpireUnresolved"/> a marca incerta.
+    /// Checks the evidence of each applied attempt on the board's next reading, with or without a session (02 §6.3).
+    /// With no evidence by the deadline, it leaves the list; <see cref="DoseHistory.ExpireUnresolved"/> marks it uncertain.
     /// </summary>
     private void CheckEvidence(double now)
     {
@@ -430,15 +430,15 @@ internal sealed class RoundCoordinator
                 case ExecutionSignal.Triggered:
                     Doses.MarkTriggered(pending.AttemptId, now);
                     Ownership.ReportTriggered(pending.Key, now);
-                    Trace.Add(pending.Key.MedicId, pending.Key.PatientId, $"efeito confirmado: {id}");
+                    Trace.Add(pending.Key.MedicId, pending.Key.PatientId, $"effect confirmed: {id}");
                     break;
                 case ExecutionSignal.Failed:
                     Doses.MarkFailed(pending.AttemptId, now);
-                    Trace.Add(pending.Key.MedicId, pending.Key.PatientId, $"falhou: {id}");
+                    Trace.Add(pending.Key.MedicId, pending.Key.PatientId, $"failed: {id}");
                     break;
                 default:
                     if (now - pending.AppliedAt <= ExecutionBoundSeconds) continue;
-                    Trace.Add(pending.Key.MedicId, pending.Key.PatientId, $"sem evidência: {id} (incerto)");
+                    Trace.Add(pending.Key.MedicId, pending.Key.PatientId, $"no evidence: {id} (uncertain)");
                     break;
             }
             pendingEvidence.RemoveAt(i);
@@ -458,7 +458,7 @@ internal sealed class RoundCoordinator
         if (ModUnresponsive || Doses.ConsecutiveUncertainPatients(usesProfileHandler) < LivenessThreshold) return;
         ModUnresponsive = true;
         ActiveCatalog = ActiveCatalog.WithoutInterventions(i => i.UsesProfileHandler);
-        Log.Warn("vivacidade", "NT sem resposta: 3 aplicações seguidas sem evidência; intervenções que dependem do handler do NT desativadas");
+        Log.Warn("liveness", "NT unresponsive: 3 consecutive applications without evidence; interventions that depend on the NT handler disabled");
     }
 
     private static bool CanAct(int medicId) =>

@@ -9,7 +9,7 @@ public static class PrognosisTests
 
     public static void ArrestNearBrainDeath_IsExpectant()
     {
-        // Parada cardíaca com dano neurológico 170: ~30 s até 200, e reverter a parada leva ~40 s.
+        // Cardiac arrest with neurological damage 170: ~30 s to 200, and reversing the arrest takes ~40 s.
         var p = Nt.Prognose(Snap.Patient().WithBody("cardiacarrest", 100).WithBody("neurotrauma", 170).At());
         Check.Near(30, p.SecondsToDeath);
         Check.True(p.Expectant);
@@ -23,13 +23,13 @@ public static class PrognosisTests
 
     public static void ApneaNearBrainDeath_StillSalvageable()
     {
-        // Parada respiratória com dano 180: ~20 s, e o Ambu reverte em ~10 s.
+        // Respiratory arrest with damage 180: ~20 s, and the BVM reverses it in ~10 s.
         Check.False(Nt.Prognose(Snap.Patient().WithBody("respiratoryarrest", 100).WithBody("neurotrauma", 180).At()).Expectant);
     }
 
     public static void ArrestIsUnconscious_EvenIfGameSaysAwake()
     {
-        // Sob o NT, a vitalidade de quem está em parada oscila em torno de 0 e o jogo às vezes diz "acordado".
+        // Under NT, the vitality of someone in arrest oscillates around 0 and the game sometimes says "conscious".
         Check.True(Nt.Unconscious(Snap.Patient().WithBody("cardiacarrest", 100).At()));
         Check.False(Nt.Unconscious(Snap.Patient().With("bleeding", BodySite.LeftArm, 30).At()));
     }

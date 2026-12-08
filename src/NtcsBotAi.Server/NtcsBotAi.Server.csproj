@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Build de todo multiplayer: servidor dedicado e host pelo menu (que roda o DedicatedServer como processo filho). -->
+  <!-- Build for all multiplayer: dedicated server and host from the menu (which runs DedicatedServer as a child process). -->
   <PropertyGroup>
     <GameAssembly>DedicatedServer.dll</GameAssembly>
     <DefineConstants>$(DefineConstants);SERVER</DefineConstants>

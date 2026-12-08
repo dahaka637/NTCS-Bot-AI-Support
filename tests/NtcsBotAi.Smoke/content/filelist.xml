@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Harness de teste: instalado só durante o tools/smoke-server.sh. -->
+<!-- Test harness: installed only during tools/smoke-server.sh. -->
 <contentpackage name="NtcsBotAiSmoke" modversion="0.1.0" corepackage="false" gameversion="1.15.34.1">
   <PluginInfo file="%ModDir%/plugin.xml" />
 </contentpackage>
