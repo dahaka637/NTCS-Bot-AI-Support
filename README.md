@@ -1,4 +1,6 @@
-# NTCS Bot AI Support
+<p align="center">
+  <img width="800" alt="Neurotrauma Bot Support" src="https://github.com/user-attachments/assets/f5ca522a-b1d6-4a08-817f-56607599874d" />
+</p>
 
 Makes Barotrauma's bots treat injuries when you play with
 [Neurotrauma CS](https://steamcommunity.com/sharedfiles/filedetails/?id=3744761298).
