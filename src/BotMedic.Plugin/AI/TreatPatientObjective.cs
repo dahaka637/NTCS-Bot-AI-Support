@@ -114,6 +114,7 @@ internal sealed class TreatPatientObjective : AIObjective
     private void UpdateChecks()
     {
         if (Abandon || done) return;
+        round.NoteIncapacitated(patient, RoundCoordinator.Now);
         if (!IsCurrent)
         {
             // Substituída por outra instância ou sessão já encerrada: só larga os próprios filhos.

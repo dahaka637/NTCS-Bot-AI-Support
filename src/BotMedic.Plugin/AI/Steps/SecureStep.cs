@@ -71,7 +71,8 @@ internal sealed class SecureStep : IStepHandler
 
     public StepResult Tick(StepContext ctx)
     {
-        if (!Needed(ctx.Medic, ctx.Patient)) return StepResult.Advance(SessionStep.Acquire, "paciente em local seguro");
+        if (!Needed(ctx.Medic, ctx.Patient))
+            return StepResult.Advance(SessionStep.Acquire, $"paciente em local seguro (desacordado {Incapacitated(ctx.Patient)}, traje sem ar {SuitWithoutOxygen(ctx.Patient) is not null}, oxigênio {ctx.Patient.Oxygen:0})");
         var session = ctx.Session;
         var suit = SuitWithoutOxygen(ctx.Patient);
 

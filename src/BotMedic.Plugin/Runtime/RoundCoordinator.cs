@@ -104,9 +104,17 @@ internal sealed class RoundCoordinator
     internal bool IsActingMedic(int characterId) => actingMedics.ContainsValue(characterId);
 
     /// <summary>Tolerância do desmaio: sob o NT, quem está em parada "acorda" e "desmaia" a cada atualização do jogo.</summary>
-    internal const double IncapacitatedGraceSeconds = 3;
+    internal const double IncapacitatedGraceSeconds = 5;
 
-    /// <summary>Incapacitado agora ou há até <see cref="IncapacitatedGraceSeconds"/> (visto pela leitura do paciente).</summary>
+    /// <summary>
+    /// O atendimento vê o paciente a cada quadro: anota cada instante incapacitado (a leitura em fatias pegava só alguns).
+    /// </summary>
+    internal void NoteIncapacitated(Character character, double now)
+    {
+        if (character.IsIncapacitated) lastIncapacitatedAt[character.ID] = now;
+    }
+
+    /// <summary>Incapacitado agora ou há até <see cref="IncapacitatedGraceSeconds"/>, ou inconsciente pela fisiologia do mod.</summary>
     internal bool RecentlyIncapacitated(Character character, double now) =>
         character.IsIncapacitated || lastIncapacitatedAt.TryGetValue(character.ID, out var at) && now - at <= IncapacitatedGraceSeconds
         || board.TryGetValue(character.ID, out var entry) && Runtime.Profile?.Unconscious(entry.Snapshot) == true;
