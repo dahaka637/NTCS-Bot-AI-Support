@@ -38,6 +38,7 @@ internal sealed class RoundCoordinator
     private readonly Func<AssignmentKey, bool> stillNeeded;
     private readonly Func<string, bool> usesProfileHandler;
     private Dictionary<int, int> assignments = new();
+    private readonly Dictionary<CharacterTeamType, int> actingMedics = new();
     private double nextExpire;
     private double nextDispatch;
     private bool switchedOff;
@@ -92,6 +93,11 @@ internal sealed class RoundCoordinator
 
     /// <summary>Médico atribuído ao paciente pelo último despacho, ou <c>null</c>.</summary>
     internal int? AssignedMedic(int patientId) => assignments.TryGetValue(patientId, out var medic) ? medic : null;
+
+    /// <summary>Médico substituto de cada equipe sem médico disponível (02 §6.5).</summary>
+    internal IReadOnlyDictionary<CharacterTeamType, int> ActingMedics => actingMedics;
+
+    internal bool IsActingMedic(int characterId) => actingMedics.ContainsValue(characterId);
 
     internal IReadOnlyDictionary<int, int> Assignments => assignments;
 
@@ -189,6 +195,7 @@ internal sealed class RoundCoordinator
     /// </summary>
     private void Dispatch(double now)
     {
+        ChooseActingMedics();
         var patients = new List<PatientSlot>();
         foreach (var (id, entry) in board)
         {
@@ -221,6 +228,32 @@ internal sealed class RoundCoordinator
             Trace.Add(medic, patient, "atribuído pelo despacho");
         }
         assignments = new Dictionary<int, int>(next);
+    }
+
+    /// <summary>
+    /// Sem médico bot disponível (vivo e consciente) na equipe, o bot com mais medicina age como médico; devolve o posto quando
+    /// um médico volta. Faz parte da ajuda de não-médicos (<c>botmedic.nonmedic</c>).
+    /// </summary>
+    private void ChooseActingMedics()
+    {
+        foreach (var team in new[] { CharacterTeamType.Team1, CharacterTeamType.Team2 })
+        {
+            var crew = Character.CharacterList
+                .Where(c => c.TeamID == team && !c.Removed && c.AIController is HumanAIController ai && RescueObjectives(ai).Any())
+                .Select(c => new CrewMember(c.ID, DutyReader.IsMedicByJob(c), !c.IsDead && !c.IsIncapacitated, DutyReader.MedicalSkillOf(c)))
+                .ToList();
+            int? current = actingMedics.TryGetValue(team, out var id) ? id : null;
+            var next = Runtime.Options.NonMedicLifeSaving ? ActingMedic.Choose(crew, current) : null;
+            if (next == current) continue;
+            if (next is { } chosen)
+            {
+                actingMedics[team] = chosen;
+                if (Entity.FindEntityByID((ushort)chosen) is Character acting) Speech.ActingMedic(acting);
+                RefreshTargets(chosen);
+            }
+            else actingMedics.Remove(team);
+            if (current is { } previous) RefreshTargets(previous);
+        }
     }
 
     private static IEnumerable<MedicRescueAllObjective> RescueObjectives(HumanAIController ai) =>

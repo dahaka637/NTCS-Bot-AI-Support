@@ -10,8 +10,11 @@ internal static class DutyReader
     private static readonly Identifier WaitOrder = "wait".ToIdentifier();
     private static readonly Identifier MedicalSkill = "medical".ToIdentifier();
 
-    internal static bool IsMedic(Character character) =>
+    internal static bool IsMedicByJob(Character character) =>
         character.Info?.Job?.Prefab.Identifier.Value.Contains("medicaldoctor", StringComparison.OrdinalIgnoreCase) == true;
+
+    /// <summary>Médico pela profissão ou substituto escolhido pelo coordenador.</summary>
+    internal static bool IsMedic(Character character) => IsMedicByJob(character) || Runtime.Round?.IsActingMedic(character.ID) == true;
 
     internal static DutyState Read(Character character, AIObjectiveManager manager) => new(
         IsMedic(character),

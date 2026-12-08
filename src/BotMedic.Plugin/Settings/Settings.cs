@@ -24,7 +24,7 @@ internal static class Settings
         service.RegisterSetting(enabled = Create("botmedic.enabled", true, "BotMedic: ligado",
             "Bots prestam primeiros socorros com o BotMedic. Desligado, eles largam os atendimentos na hora."));
         service.RegisterSetting(nonMedic = Create("botmedic.nonmedic", true, "BotMedic: ajuda de não-médicos",
-            "Sem médico disponível, outros bots socorrem ameaças imediatas à vida (ex.: torniquete num corte arterial)."));
+            "Sem médico disponível, outros bots socorrem ameaças imediatas à vida (ex.: torniquete num corte arterial). Sem médico bot consciente na equipe, o bot com mais medicina assume como médico substituto."));
         service.RegisterSetting(selfCare = Create("botmedic.selfcare", true, "BotMedic: autocuidado",
             "Bots feridos sem médico disponível tratam a si mesmos."));
         service.RegisterSetting(speech = Create("botmedic.speech", true, "BotMedic: falas",

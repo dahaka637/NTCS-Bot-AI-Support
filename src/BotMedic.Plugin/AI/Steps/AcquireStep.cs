@@ -22,7 +22,9 @@ internal sealed class AcquireStep : IStepHandler
     {
         var session = ctx.Session;
         // Checado a cada ciclo, não só na chegada: o paciente pode desmaiar ou o compartimento piorar durante o atendimento.
-        if (!session.Secured && SecureStep.Needed(ctx.Medic, ctx.Patient)) return StepResult.Advance(SessionStep.Secure, "assegurar o paciente");
+        // O compartimento é assegurado uma vez por sessão; o traje, sempre que o tanque acabar (ex.: durante uma RCP longa).
+        if ((!session.Secured && SecureStep.Needed(ctx.Medic, ctx.Patient)) || SecureStep.SuitNeedsAir(ctx))
+            return StepResult.Advance(SessionStep.Secure, "assegurar o paciente");
         if (session.Current is null && Choose(ctx) is { } noChoice) return noChoice;
         var chosen = session.Current!;
         if (chosen.Item?.ItemEntityId is not { } itemId) return StepResult.Advance(SessionStep.Position, $"{chosen.Intervention.Id} não usa item");

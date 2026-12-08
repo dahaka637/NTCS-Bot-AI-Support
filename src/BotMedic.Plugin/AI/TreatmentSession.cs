@@ -40,6 +40,12 @@ internal sealed class TreatmentSession(AssignmentKey key)
     /// <summary>O passo Secure já rodou neste mandato; evita alternar Secure ↔ Acquire quando não há para onde levar.</summary>
     internal bool Secured;
 
+    /// <summary>O médico saiu para buscar um tanque de oxigênio para o traje do paciente.</summary>
+    internal bool FetchingTank;
+
+    /// <summary>Sem tanque no submarino: só volta a cuidar do traje depois disto.</summary>
+    internal double SuitRetryAt;
+
     internal int CprPumps;
 
     /// <summary>Recomeça para um novo mandato, depois que o anterior terminou.</summary>
@@ -54,5 +60,7 @@ internal sealed class TreatmentSession(AssignmentKey key)
         AttemptId = null;
         CprPumps = 0;
         Secured = false;
+        FetchingTank = false;
+        SuitRetryAt = 0;
     }
 }

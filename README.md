@@ -19,10 +19,10 @@ v1 completa no código (20 tarefas do [plano](docs/plano/2026-12-05-plano-v1.md)
 | Via aérea e respiração | parada respiratória, naloxona, agulha (pneumotórax e tamponamento) |
 | Operacional | bandagem e gesso em fratura, morfina, pomada, pinça |
 | Manutenção | trocar bandagem suja, tirar torniquete depois do reparo, tratar infecção |
-| Segurança | tirar o paciente desmaiado de compartimento sem ar, alagado, em chamas ou com pressão letal; oxigênio do traje |
+| Segurança | tirar o paciente desmaiado de compartimento sem ar, alagado, em chamas ou com pressão letal; traje sem oxigênio: trocar o tanque, tirar o traje onde há ar, ou buscar um tanque no submarino |
 
 - Um coordenador por rodada distribui pacientes por gravidade e distância; um único bot atende cada paciente, e os itens são reservados para ninguém buscar o mesmo.
-- O médico atende todos. Sem médico disponível, outros bots só cuidam de ameaça imediata (ex.: torniquete) e de si mesmos.
+- O médico atende todos. Se a equipe fica sem médico (morto, desmaiado ou ausente), o bot com mais medicina assume como **médico substituto** e atende tudo. Os demais cuidam de si e socorrem ameaça imediata (ex.: torniquete) quando o médico está longe.
 - Cada aplicação é conferida pelo efeito no NT: sem evidência, a tentativa fica "incerta", nunca "sucesso".
 - O que pede cirurgia é anunciado, não executado.
 - Itens só vêm de armários, do chão ou do próprio bot: nunca do inventário de um jogador.
@@ -43,14 +43,14 @@ No menu de configurações do jogo (seção de mods). No multiplayer, quem manda
 | Configuração | Padrão | Efeito |
 |---|---|---|
 | `botmedic.enabled` | ligado | Liga o BotMedic. Desligado, os bots largam os atendimentos na hora. |
-| `botmedic.nonmedic` | ligado | Sem médico disponível, outros bots socorrem ameaças imediatas. |
+| `botmedic.nonmedic` | ligado | Sem médico disponível, outros bots socorrem ameaças imediatas; sem médico na equipe, o bot com mais medicina vira médico substituto. |
 | `botmedic.selfcare` | ligado | Bots feridos sem médico disponível tratam a si mesmos. |
 | `botmedic.speech` | ligado | Falas no chat: intervenção imediata, item em falta, cirurgia necessária, paciente inalcançável. Cada fala tem intervalo mínimo (15 a 120 s). |
 | `botmedic.debug` | desligado | Habilita os subcomandos `botmedic debug`. |
 
 ## Comandos no console
 
-- `botmedic status`: se está ativo, configurações, sonda do NT, pacote do perfil, catálogo, posses, reservas e tick médio.
+- `botmedic status`: se está ativo, configurações, sonda do NT, pacote do perfil, catálogo, posses, atribuições, médico substituto e tick médio.
 - `botmedic why "<bot>"`: o que o bot está fazendo e por quê (passo atual e rastro de decisões).
 - `botmedic patient "<nome>"`: leituras por parte do corpo, achados, categoria de triagem, última seleção com as rejeições e as tentativas.
 - Com `botmedic.debug`: `botmedic debug throw` (força 25 exceções para testar a degradação) e `botmedic debug nt-silent` (simula o NT sem resposta).
@@ -87,7 +87,7 @@ Em cada modo, os cenários são S1 (torniquete), ressuscitação e fratura ([06 
 | [docs/05-padroes-de-engenharia.md](docs/05-padroes-de-engenharia.md) | Regras invioláveis, código, erros, estado, testes, revisão, definição de pronto | Sempre; é o checklist de revisão |
 | [docs/06-estrategia-de-testes.md](docs/06-estrategia-de-testes.md) | Níveis de teste, organização da suíte, **cenários no jogo** (`CEN-xx`) | Ao testar ou validar uma tarefa |
 | [docs/07-roadmap.md](docs/07-roadmap.md) | v1, melhorias e expansões (cirurgia, diagnóstico, perfis) | Ao planejar o próximo passo |
-| [docs/adr/](docs/adr/README.md) | 13 decisões de arquitetura com contexto e alternativas | Para entender **por que** algo é assim |
+| [docs/adr/](docs/adr/README.md) | 14 decisões de arquitetura com contexto e alternativas | Para entender **por que** algo é assim |
 | [docs/plano/2026-12-05-plano-v1.md](docs/plano/2026-12-05-plano-v1.md) | Plano executável da v1: tarefas, arquivos, assinaturas, testes | Durante a implementação |
 | [docs/pesquisa/](docs/pesquisa/) | Fatos do jogo base, do NT CS e do addon antigo, com referências de arquivo e linha | Para checar uma premissa |
 | [docs/historico/](docs/historico/) | Design original com o registro completo do debate (não normativo) | Para ver a história das decisões |

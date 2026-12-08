@@ -287,6 +287,7 @@ Uma única política (`PriorityPolicy`), usada pela instância autônoma e pela 
   4. `LifeSavingOnly` só aceita `Immediate`, e só quando nenhum ajudante `Full` cobre o paciente com custo ≤ 1500; `SelfOnly` só a si mesmo.
   5. O dono fica, salvo se estiver indisponível ou se outro custar < 50% **e** o dono ainda não estiver aplicando. O dono que está arrastando ou aplicando (passos Secure, Apply e Verify) fica até terminar, mesmo que o mandato dele não cubra mais o paciente; por exemplo, depois do torniquete o paciente cai para `Minor`. O prazo "sem progresso" continua valendo.
   6. Pares `UnreachablePatient` ficam excluídos; pares `ExpiredAssignment` recebem +5000 de custo.
+- **Médico substituto** ([ADR-0014](adr/0014-medico-substituto.md)): antes de cada despacho, por equipe, se nenhum bot médico pela profissão estiver vivo e consciente, o bot com mais skill médica age como médico (mandato `Full`, prioridade de médico). O posto só troca para quem tiver mais de 10 pontos de skill a mais e acaba quando um médico volta. Sem `botmedic.nonmedic`, não há substituto.
 - **Reservas:** de `Item` exato, TTL de 60 s. Antes de criar a busca, de pegar e de aplicar, confere-se:
   - o dono na raiz não é outro personagem;
   - `CanInteractWith`;

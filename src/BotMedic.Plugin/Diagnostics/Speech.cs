@@ -14,6 +14,7 @@ internal static class Speech
     private const double MissingItemCooldown = 120;
     private const double EscalationCooldown = 120;
     private const double UnreachableCooldown = 60;
+    private const double ActingMedicCooldown = 120;
 
     // Chave → última fala (Timing.TotalTime, monotônico entre rodadas). Zerado no Reset do Runtime.
     private static readonly Dictionary<string, double> LastSaid = new();
@@ -50,6 +51,9 @@ internal static class Speech
             : T($"{what} em {patient.Name}!", $"{what} on {patient.Name}!");
         SayOnce(medic, $"immediate.{patient.ID}", text, ImmediateCooldown);
     }
+
+    internal static void ActingMedic(Character medic) =>
+        SayOnce(medic, $"acting.{medic.ID}", T("Estamos sem médico: eu cuido dos feridos.", "We have no medic: I'll look after the wounded."), ActingMedicCooldown);
 
     internal static void MissingItem(Character medic, string itemId) =>
         SayOnce(medic, $"need.{itemId}", T($"Precisamos de {ItemName(itemId)}!", $"We need {ItemName(itemId)}!"), MissingItemCooldown);

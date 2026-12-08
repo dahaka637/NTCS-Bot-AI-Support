@@ -27,7 +27,7 @@ public sealed class SmokePlugin : IBarotraumaPlugin
     private static readonly Identifier Bleeding = "bleeding".ToIdentifier();
     private static readonly Identifier MedicalDoctor = "medicaldoctor".ToIdentifier();
 
-    private enum Phase { Lobby, Starting, ScenarioA, ScenarioB, ScenarioBKilled, ScenarioC, ScenarioD, NtSilent, ScenarioE, ScenarioF, SwitchedOff, Degraded, Done }
+    private enum Phase { Lobby, Starting, ScenarioA, ScenarioB, ScenarioBKilled, ScenarioC, ScenarioD, NtSilent, ScenarioE, ScenarioF, ScenarioG, SwitchedOff, Degraded, Done }
 
     /// <summary>Tempo para escolher e aplicar a ressuscitação no cenário C.</summary>
     private const double ArrestSeconds = 30;
@@ -47,6 +47,11 @@ public sealed class SmokePlugin : IBarotraumaPlugin
     /// <summary>Janela para três pacientes receberem atendimento sem evidência (nt-silent) e a vivacidade disparar.</summary>
     private const double NtSilentSeconds = 75;
 
+    /// <summary>Cenário G: tempo para o médico substituto chegar e tirar o traje sem oxigênio do paciente desmaiado.</summary>
+    private const double SuitSeconds = 45;
+
+    private static readonly string[] GKeywords = ["traje", "tanque", "assegurar", "seguro", "nada acionável", "veto", "passo Secure"];
+
     private static readonly Identifier ArterialCut = "arterialcut".ToIdentifier();
 
     private IDebugConsole? console;
@@ -60,6 +65,8 @@ public sealed class SmokePlugin : IBarotraumaPlugin
     private Character? patientD;
     private Character? patientE;
     private Character? patientF;
+    private Character? patientG;
+    private bool suitGiven;
     private Hull? unsafeHull;
     private double nextSuitCheck;
     private double degradedAt = -1;
@@ -104,6 +111,13 @@ public sealed class SmokePlugin : IBarotraumaPlugin
         {
             tourniquetSeenAt = now;
             Say($"cenário E: tourniqueted apareceu ({BotMedicNow():0.0} s no relógio do BotMedic)");
+        }
+        // Cenário G: consciente, a IA do paciente largaria o traje sem tanque; ele só é vestido depois do desmaio.
+        if (phase == Phase.ScenarioG && !suitGiven && patientG is { IsIncapacitated: true } fainted)
+        {
+            suitGiven = true;
+            Entity.Spawner.AddItemToSpawnQueue(ItemPrefab.Prefabs["divingsuit"], fainted.Inventory, onSpawned: suit =>
+                Say($"cenário G: {fainted.Name} desmaiou; traje sem tanque vestido: {fainted.Inventory.TryPutItem(suit, fainted, [InvSlotType.OuterClothes])}"));
         }
         // Sem necessidade, os bots tiram e guardam o traje: repõe enquanto durar o cenário D.
         if (phase == Phase.ScenarioD && now >= nextSuitCheck)
@@ -198,6 +212,20 @@ public sealed class SmokePlugin : IBarotraumaPlugin
                 ReportNonMedics("cenário F", patientF);
                 SetBotMedicSetting("nonMedic", true);
                 SetBotMedicSetting("selfCare", true);
+                // Cenário G: paciente desmaiado com traje sem tanque num compartimento com ar → o médico substituto tira o traje.
+                patientG = Crew().FirstOrDefault(c => c != patientD && c != patientE && c != patientF && !c.IsIncapacitated);
+                Say($"cenário G: {StartArrest(patientG)}");
+                Next(Phase.ScenarioG, now);
+                break;
+            case Phase.ScenarioG when elapsed >= SuitSeconds:
+                foreach (var line in BotMedic("StatusLines").Where(l => l.StartsWith("médico substituto"))) Say($"cenário G: {line}");
+                if (patientG is not null)
+                {
+                    Say($"cenário G: {patientG.Name} vivo {!patientG.IsDead}, desmaiado {patientG.IsIncapacitated}, ainda de traje {HumanAIController.HasItem(patientG, Tags.HeavyDivingGear, out _, requireEquipped: true)}");
+                    foreach (var bot in Bots())
+                        foreach (var line in FullTrace(bot).Where(l => l.Contains(patientG.Name) && GKeywords.Any(k => l.Contains(k, StringComparison.OrdinalIgnoreCase))).Distinct())
+                            Say($"cenário G: rastro de {bot.Name}: {line}");
+                }
                 // botmedic.enabled desligado: os atendimentos são largados e o status mostra inativo.
                 SetBotMedicSetting("enabled", false);
                 Next(Phase.SwitchedOff, now);
@@ -209,7 +237,7 @@ public sealed class SmokePlugin : IBarotraumaPlugin
                 // Vivacidade: com nt-silent o Verify ignora as evidências; 3 pacientes distintos incertos → "NT sem resposta".
                 // Corte arterial pede torniquete, que depende do handler do NT (a cola antibiótica não conta, 03 §8).
                 SetRuntimeField("DebugNtSilent", true);
-                silentPatients = Crew().Where(c => c != patientD && c != patientE && c != patientF && !c.IsIncapacitated).Take(3).ToList();
+                silentPatients = Crew().Where(c => c != patientD && c != patientE && c != patientF && c != patientG && !c.IsIncapacitated).Take(3).ToList();
                 GiveTourniquets(Crew());
                 foreach (var patient in silentPatients) Say($"nt-silent: {StartArterialCut(patient)}");
                 Next(Phase.NtSilent, now);
@@ -286,6 +314,8 @@ public sealed class SmokePlugin : IBarotraumaPlugin
     private void ReportNonMedics(string scenario, Character? patient)
     {
         if (patient is null) { Say($"{scenario}: INCONCLUSIVO, sem paciente"); return; }
+        var acting = BotMedic("StatusLines").FirstOrDefault(l => l.StartsWith("médico substituto")) ?? "médico substituto: nenhum";
+        Say($"{scenario}: {acting}");
         Say($"{scenario}: paciente {patient.Name}, vivo {!patient.IsDead}, corte arterial {patient.CharacterHealth.GetAllAfflictions(a => a.Identifier == ArterialCut).Sum(a => a.Strength):0.#}");
         foreach (var line in BotMedic("PatientLines", patient.Name).Where(l => !l.StartsWith("leituras"))) Say($"{scenario}: {line}");
         foreach (var bot in Bots())

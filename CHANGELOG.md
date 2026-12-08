@@ -51,4 +51,6 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versioname
 - Endurecimento: o disjuntor encerra todas as sessões ao degradar; vivacidade desativa as intervenções que dependem do NT quando ele para de responder; a evidência é conferida pelo coordenador mesmo se a sessão terminar antes.
 - Falas de continuidade, em português ou inglês conforme o idioma do jogo, com intervalo mínimo por fala: intervenção imediata, item em falta, cirurgia necessária, paciente inalcançável.
 - README com instalação, configurações, comandos, limitações e matriz de multiplayer.
+- Médico substituto ([ADR-0014](docs/adr/0014-medico-substituto.md)): sem médico bot disponível na equipe, o bot com mais medicina atende como médico.
+- Traje sem oxigênio no paciente desmaiado: além de trocar o tanque que estiver à mão, o bot tira o traje onde há ar para respirar ou busca um tanque no submarino (nunca o de outro traje).
 - Smoke no servidor dedicado com os cenários de hemorragia, paciente morto, parada cardíaca, arrasto, não-médicos, configurações, NT sem resposta e degradação.

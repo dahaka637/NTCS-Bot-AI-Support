@@ -28,6 +28,11 @@ internal sealed class CprStep : IStepHandler
         if (ctx.Now >= session.NextCprCheck)
         {
             session.NextCprCheck = ctx.Now + RecheckSeconds;
+            if (SecureStep.SuitNeedsAir(ctx))
+            {
+                session.Current = null;
+                return StepResult.Advance(SessionStep.Acquire, "traje sem oxigênio");
+            }
             var selection = AcquireStep.Select(ctx);
             if (selection.Chosen is not { Item: null } chosen || chosen.Intervention.Id != current.Intervention.Id)
             {

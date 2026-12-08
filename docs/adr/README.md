@@ -17,6 +17,7 @@ Cada ADR registra **uma** decisão: contexto, decisão, alternativas e consequê
 | [0011](0011-sonda-do-nt-e-modo-restrito.md) | Sonda só-leitura do NT por reflexão; modos heurístico/restrito; vivacidade | Aceita |
 | [0012](0012-runner-de-testes-proprio.md) | Runner de testes próprio, sem pacotes | Aceita |
 | [0013](0013-passos-como-handlers.md) | Passos de execução como handlers plugáveis | Aceita |
+| [0014](0014-medico-substituto.md) | Médico substituto quando a equipe fica sem médico | Aceita |
 
 ## Modelo
 ```
