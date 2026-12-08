@@ -79,6 +79,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versioname
 - Smoke no servidor dedicado com os cenários de hemorragia, paciente morto, parada cardíaca, arrasto, não-médicos, configurações, NT sem resposta e degradação.
 
 ### Corrigido
+- Perna arrancada abaixo do joelho (granada): o bot passava membro nulo ao NT, que descartava o torniquete, a sutura e o resto sem aplicar nada, e repetia a cada 30 s. O membro tratado agora é o mesmo que a interface de saúde do jogo usa (o primeiro da região, decepado ou não: a coxa, na perna). Smoke `BOTMEDIC_SMOKE=perna`.
 - RCP contínua na parada ([ADR-0020](docs/adr/0020-ressuscitacao-continua-e-emergencia.md)): só a reversão da parada e a hemorragia maciça imediata interrompem a massagem; a histerese passa a valer na reavaliação; a consciência que oscila não tira mais a RCP.
 - Paciente esquecido: a ordem Aguardar cede na emergência que o bot não resolve sozinho (só o que salva a vida, nunca cirurgia); a marca "nada acionável" não exclui quem carrega o item que faltou; o despacho só junta a mesma equipe.
 - Escolha revalidada com leitura nova imediatamente antes de aplicar e reavaliada a cada 1 s durante a busca do item.

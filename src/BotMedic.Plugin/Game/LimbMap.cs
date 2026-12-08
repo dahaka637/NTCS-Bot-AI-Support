@@ -17,14 +17,23 @@ internal static class LimbMap
         _ => BodySite.Torso,
     };
 
-    /// <summary>O membro principal do local (onde o NT põe as afflictions); para o corpo inteiro, o torso.</summary>
-    internal static Limb? FindLimb(Character character, BodySite site) => character.AnimController.GetLimb(site switch
+    /// <summary>
+    /// O membro que a interface de saúde do jogo passa ao tratar o local: o primeiro da mesma região de saúde, decepado ou não
+    /// (a coxa, na perna); para o corpo inteiro, o torso. O <c>GetLimb</c> do jogo pula membro decepado, e a explosão arranca a perna
+    /// abaixo do joelho: o bot passava nulo e o handler do NT falhava sem aplicar nada.
+    /// </summary>
+    internal static Limb? FindLimb(Character character, BodySite site)
     {
-        BodySite.Head => LimbType.Head,
-        BodySite.LeftArm => LimbType.LeftArm,
-        BodySite.RightArm => LimbType.RightArm,
-        BodySite.LeftLeg => LimbType.LeftLeg,
-        BodySite.RightLeg => LimbType.RightLeg,
-        _ => LimbType.Torso,
-    });
+        var ragdoll = character.AnimController;
+        var region = ragdoll.GetLimb(site switch
+        {
+            BodySite.Head => LimbType.Head,
+            BodySite.LeftArm => LimbType.LeftArm,
+            BodySite.RightArm => LimbType.RightArm,
+            BodySite.LeftLeg => LimbType.LeftLeg,
+            BodySite.RightLeg => LimbType.RightLeg,
+            _ => LimbType.Torso,
+        }, excludeSevered: false);
+        return region is null ? null : ragdoll.Limbs.FirstOrDefault(l => l.HealthIndex == region.HealthIndex);
+    }
 }

@@ -14,6 +14,8 @@ namespace BotMedic.Smoke;
 /// o tanque foi posto no Ambu e quem sobrevive.</item>
 /// <item><c>BOTMEDIC_SMOKE=recarga</c>: fibrilação e parada respiratória; o médico tem um AED de bateria zerada e um Ambu de tanque
 /// vazio, com uma bateria e um tanque soltos perto. Espera-se a troca dos dois e o choque e a ventilação com o conteúdo novo.</item>
+/// <item><c>BOTMEDIC_SMOKE=perna</c>: corte arterial em duas pernas, uma arrancada abaixo do joelho (como a granada faz) e outra inteira.
+/// Espera-se o torniquete confirmado nas duas (relato do usuário: na perna arrancada, o NT recebia membro nulo e o bot repetia a cada 30 s).</item>
 /// </list>
 /// </summary>
 public sealed partial class SmokePlugin
@@ -21,7 +23,7 @@ public sealed partial class SmokePlugin
     private const double ArrestRunSeconds = 120;
     private const double MassRunSeconds = 180;
 
-    private static readonly string? ArrestMode = Environment.GetEnvironmentVariable("BOTMEDIC_SMOKE") is var mode && mode is "parada" or "massa" or "recarga" ? mode : null;
+    private static readonly string? ArrestMode = Environment.GetEnvironmentVariable("BOTMEDIC_SMOKE") is var mode && mode is "parada" or "massa" or "recarga" or "perna" ? mode : null;
 
     private readonly List<(string Label, Character Patient)> arrestPatients = [];
     private readonly HashSet<string> seenArrestTrace = [];
@@ -36,13 +38,15 @@ public sealed partial class SmokePlugin
     private bool batteryLoaded;
     private bool shocked;
     private bool ventilated;
+    private readonly HashSet<string> tourniquetConfirmed = [];
+    private readonly Dictionary<string, int> tourniquetUncertain = [];
 
     private void StartArrest(double now)
     {
         var medics = Bots().Where(IsMedic).ToList();
         arrestMedic = medics.MaxBy(m => m.GetSkillLevel("medical".ToIdentifier()));
         foreach (var medic in medics.Where(m => m != arrestMedic)) medic.Kill(CauseOfDeathType.Unknown, null);
-        var count = ArrestMode == "massa" ? 4 : 1;
+        var count = ArrestMode == "massa" ? 4 : ArrestMode == "perna" ? 2 : 1;
         var crew = Crew().Take(count).ToList();
         if (arrestMedic is null || crew.Count < count)
         {
@@ -61,6 +65,12 @@ public sealed partial class SmokePlugin
                 Entity.Spawner.AddItemToSpawnQueue(ItemPrefab.Prefabs["oxygentank"], bvm.OwnInventory, onSpawned: tank => tank.Condition = 0));
             Entity.Spawner.AddItemToSpawnQueue(ItemPrefab.Prefabs["batterycell"], arrestMedic.WorldPosition + new Vector2(60, 0));
             Entity.Spawner.AddItemToSpawnQueue(ItemPrefab.Prefabs["oxygentank"], arrestMedic.WorldPosition + new Vector2(100, 0));
+        }
+        else if (ArrestMode == "perna")
+        {
+            arrestPatients.Add(("perna arrancada", crew[0]));
+            arrestPatients.Add(("perna inteira", crew[1]));
+            for (var i = 0; i < 2; i++) Entity.Spawner.AddItemToSpawnQueue(ItemPrefab.Prefabs["tourniquet"], arrestMedic.Inventory);
         }
         else if (ArrestMode == "parada")
         {
@@ -105,6 +115,16 @@ public sealed partial class SmokePlugin
             // Overdose de opioide acima de 60: o NT repõe a parada respiratória a cada ciclo e desacorda (sem causa, ela some sozinha).
             if (ArrestMode == "recarga")
                 Injure(arrestPatients[0].Patient, ("fibrillation", LimbType.Torso, 30), ("opiateoverdose", LimbType.Torso, 80), ("respiratoryarrest", LimbType.Torso, 100));
+            else if (ArrestMode == "perna")
+            {
+                var severed = arrestPatients[0].Patient;
+                Injure(severed, ("arterialcut", LimbType.LeftLeg, 100), ("bleeding", LimbType.LeftLeg, 40), ("bloodloss", LimbType.Torso, 20));
+                Injure(arrestPatients[1].Patient, ("arterialcut", LimbType.RightLeg, 60), ("bleeding", LimbType.RightLeg, 30));
+                // O joelho é a junta que a explosão corta com o personagem vivo (ragdoll do NT): a canela e o pé saem juntos.
+                var knee = severed.AnimController.LimbJoints.FirstOrDefault(j => j.LimbA.type == LimbType.LeftThigh && j.LimbB.type == LimbType.LeftLeg);
+                if (knee is not null) severed.AnimController.SeverLimbJoint(knee);
+                Say($"perna: joelho {(severed.AnimController.GetLimb(LimbType.LeftLeg) is null ? "cortado (GetLimb nulo)" : "NÃO cortado")}");
+            }
             else if (ArrestMode == "parada")
                 Injure(arrestPatients[0].Patient, ("cardiacarrest", LimbType.Torso, 100), ("respiratoryarrest", LimbType.Torso, 100), ("bloodloss", LimbType.Torso, 50));
             else
@@ -130,7 +150,7 @@ public sealed partial class SmokePlugin
             foreach (var (label, patient) in arrestPatients.Where(p => line.Contains(p.Patient.Name)))
             {
                 if (line.Contains("atribuído") || line.Contains("aplicou") || line.Contains("escolha:") || line.Contains("posto em") || line.Contains("tirado de") || line.Contains("assegurar")
-                    || line.Contains("nada acionável") || line.Contains("RCP"))
+                    || line.Contains("nada acionável") || line.Contains("RCP") || line.Contains("efeito confirmado") || line.Contains("sem evidência"))
                     Say($"{ArrestMode}: [{arrestMedic!.Name}] ({label}) {line}");
                 if ((line.Contains("aplicou") || line.Contains("escolha:") || line.Contains("assegurar")) && !firstCare.ContainsKey(label)) firstCare[label] = t - 1;
                 // Interrupção: durante a parada, uma escolha que não reverte a parada nem é hemorragia maciça.
@@ -141,6 +161,8 @@ public sealed partial class SmokePlugin
                 if (line.Contains("posto em") && (line.Contains("(aed)") || line.Contains("(defibrillator)"))) batteryLoaded = true;
                 if (line.Contains("aplicou aed")) shocked = true;
                 if (line.Contains("aplicou bvm")) ventilated = true;
+                if (line.Contains("efeito confirmado: tourniquet")) tourniquetConfirmed.Add(label);
+                if (line.Contains("sem evidência: tourniquet")) tourniquetUncertain[label] = tourniquetUncertain.GetValueOrDefault(label) + 1;
             }
         }
 
@@ -153,7 +175,8 @@ public sealed partial class SmokePlugin
                         .Select(v => $"{v.id} {v.s:0}")));
         }
         var limit = ArrestMode == "massa" ? MassRunSeconds : ArrestRunSeconds;
-        if (t - 1 < limit && !arrestPatients.All(p => p.Patient.IsDead)) return;
+        var done = ArrestMode == "perna" && tourniquetConfirmed.Count == arrestPatients.Count;
+        if (t - 1 < limit && !done && !arrestPatients.All(p => p.Patient.IsDead)) return;
 
         Say($"{ArrestMode}: FIM em t={t - 1:0} s");
         foreach (var (label, patient) in arrestPatients)
@@ -165,6 +188,10 @@ public sealed partial class SmokePlugin
         else if (ArrestMode == "recarga")
             Say($"recarga: bateria trocada no AED: {(batteryLoaded ? "sim" : "NÃO")}; choque dado: {(shocked ? "sim" : "NÃO")}; "
                 + $"tanque trocado no Ambu: {(tankLoaded ? "sim" : "NÃO")}; ventilou: {(ventilated ? "sim" : "NÃO")}");
+        else if (ArrestMode == "perna")
+            foreach (var (label, _) in arrestPatients)
+                Say($"perna: torniquete na {label}: {(tourniquetConfirmed.Contains(label) ? "confirmado (ok)" : "NÃO confirmado (FALHA)")}; "
+                    + $"tentativas sem evidência: {tourniquetUncertain.GetValueOrDefault(label)}");
         else
             Say($"massa: tanque posto no Ambu: {(tankLoaded ? "sim" : "NÃO")}; atendidos: {firstCare.Count}/{arrestPatients.Count}");
         Finish();
