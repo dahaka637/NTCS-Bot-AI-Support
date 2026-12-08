@@ -75,7 +75,7 @@ internal sealed class MedicRescueAllObjective : AIObjectiveRescueAll
             round.Trace.Add(character.ID, target.ID, $"veto: {veto.Reason}");
             return false;
         }
-        // An expired pair is not excluded here: dispatch penalizes it (Task 12).
+        // An expired pair is not excluded here: dispatch penalizes it.
         return !round.Failures.Has(FailureMemory.Unreachable(character.ID, target.ID), RoundCoordinator.Now)
             && !round.Failures.Has(FailureMemory.NothingActionable(character.ID, target.ID), RoundCoordinator.Now);
     }

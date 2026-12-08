@@ -35,7 +35,7 @@ internal static class DutyReader
 
     internal static float MedicalSkillOf(Character character) => character.GetSkillLevel(MedicalSkill);
 
-    /// <summary>The rescuer as selection sees them (Task 11, Step 1). A non-medic rescuing someone else only treats life threats.</summary>
+    /// <summary>The rescuer as selection sees them. A non-medic rescuing someone else only treats life threats.</summary>
     internal static MedicProfile MedicProfileOf(Character character, Character patient, AIObjectiveManager manager) => new(
         // SimplePhysics false: CPR turns on the rescuer's full physics (FullPhysics), so it is no longer a blocker.
         character.ID, character.GetSkillLevel(MedicalSkill), IsMedic(character), SimplePhysics: false,

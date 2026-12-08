@@ -3,7 +3,7 @@ using NtcsBotAi.Profiles.Neurotrauma;
 
 namespace NtcsBotAi.Tests;
 
-/// <summary>The NT profile, its catalog and (from Task 10) medics, items and selection for the tests.</summary>
+/// <summary>The NT profile, its catalog, and the medics, items and selection for the tests.</summary>
 public static class Fx
 {
     public static readonly NeurotraumaProfile Profile = new();

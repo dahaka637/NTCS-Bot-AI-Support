@@ -26,7 +26,8 @@ what is missing. With a different Neurotrauma version it logs a warning.
 
 To check that it is running, open the console (F3) and type `ntcsbotai status`.
 
-Manual install: extract the release zip into `Barotrauma/LocalMods/`.
+Manual install: download the zip from [Releases](https://github.com/dahaka637/NTCS-Bot-AI-Support/releases) and
+extract it into `Barotrauma/LocalMods/`.
 
 ### Multiplayer
 

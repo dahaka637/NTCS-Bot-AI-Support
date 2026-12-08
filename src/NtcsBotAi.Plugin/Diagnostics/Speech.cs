@@ -4,7 +4,7 @@ using NtcsBotAi.Core;
 namespace NtcsBotAi;
 
 /// <summary>
-/// Continuity lines spoken by the bots (Task 20), controlled by <c>ntcsbotai.speech</c>. The interval applies to the whole crew:
+/// Continuity lines spoken by the bots, controlled by <c>ntcsbotai.speech</c>. The interval applies to the whole crew:
 /// the game's own (<c>Character.Speak</c>) is per character, and four bots asking for the same item became noise. Portuguese when
 /// the game runs in Portuguese; English otherwise.
 /// </summary>

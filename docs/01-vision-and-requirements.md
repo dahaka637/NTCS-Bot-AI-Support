@@ -1,6 +1,6 @@
 # 01 — Vision and requirements
 
-> **Normative.** This document defines **what** NTCS Bot AI Support must do and **why**. The **how** is in [02-architecture.md](02-architecture.md) and [03-clinical-model.md](03-clinical-model.md). The `FR-xx` and `NFR-xx` identifiers are stable: the architecture, the tests and the plan reference them.
+> **Normative.** This document defines **what** NTCS Bot AI Support must do and **why**. The **how** is in [02-architecture.md](02-architecture.md) and [03-clinical-model.md](03-clinical-model.md). The `FR-xx` and `NFR-xx` identifiers are stable: the architecture and the tests reference them.
 
 ## 1. Vision
 

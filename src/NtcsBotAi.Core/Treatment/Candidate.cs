@@ -10,7 +10,7 @@ public sealed record Candidate(InterventionDef Intervention, Finding Finding, Bo
 
 /// <summary>
 /// Result of the selection. <c>Ranked</c> holds the viable candidates of the winning band, in score order;
-/// <c>Rejected</c>, each rejection with its reason. <c>Escalation</c> arrives in Task 16. <c>Viable</c>: all viable ones, of
+/// <c>Rejected</c>, each rejection with its reason. <c>Escalation</c>: the surgery notice (03 §10). <c>Viable</c>: all viable ones, of
 /// any band. <c>Waiting</c>: no choice now because a better option leaves the redose window in seconds.
 /// </summary>
 public sealed record Selection(Candidate? Chosen, IReadOnlyList<Candidate> Ranked, IReadOnlyList<(string Id, string Reason)> Rejected, string? Escalation = null,

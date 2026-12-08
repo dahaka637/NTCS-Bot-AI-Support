@@ -2,19 +2,6 @@
 
 > Where NTCS Bot AI Support is going, and **through which extension point** each evolution enters ([02 §8](02-architecture.md#8-extension-points)). Future items are not date commitments; the order reflects value and risk.
 
-## v1 — First aid (planned)
-
-| Phase | Deliverable | Tasks |
-|---|---|---|
-| 0. Safe foundation | Client/Server builds, server-only package, injection, NT probe, degraded and restricted modes, unloading | 1–2 |
-| 1. Lifecycle and arbitration | Initial Core, ownership, sessions with generation, steps as handlers, canonical instance, safety veto, trace | 3–7 |
-| 2. Hemorrhage slice | Typed catalog, assessment, doses, selector, safe fetch, application with evidence | 8–11 |
-| 3. Coordination | Dispatch with tenure and self-care | 12 |
-| 4. v1 protocols | Resuscitation (ETR), blood, fluids, airway, operational, maintenance, securing the patient | 13–17 |
-| 5. Policy | Non-medics, settings, maintenance only when idle | 18 |
-| 6. Hardening | Full guard, degradation, liveness, performance, unloading | 19 |
-| 7. Polish | Speech, README, final matrix | 20 |
-
 ## v1.x — Planned improvements
 
 | Improvement | Value | Entry |
@@ -37,8 +24,6 @@
 | **Own-overhaul profile** | NTCS Bot AI Support as the medical AI of the overhaul planned by the author | new profile (R4) | Overhaul with clinical state in afflictions and treatments via `ApplyTreatment` |
 
 ## Open questions
-1. How much does CPR performed by bots actually reverse arrests in NT? The LuaCs bridge of the CPR hooks needs to be validated in the game (Task 13).
-2. Does the server-only package behave as expected in practice? (CEN-14, Task 1.)
-3. Do the tier weights and threat thresholds produce natural behavior? Calibrate after the hemorrhage slice.
-4. Is a global item index worth it? Only if performance measurement shows the need (NFR-06).
-5. ~~Final mod name, license and author~~ Decided for 1.0.0: "NTCS Bot AI Support", MIT license, `Company` = "NTCS Bot AI Support".
+1. How often does CPR by bots actually reverse an arrest in NT? To be measured in real games.
+2. Do the tier weights and threat thresholds produce natural behavior? To be calibrated with gameplay data.
+3. Is a global item index worth it? Only if performance measurement shows the need (NFR-06).
