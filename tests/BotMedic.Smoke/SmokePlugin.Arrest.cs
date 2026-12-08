@@ -9,8 +9,8 @@ namespace BotMedic.Smoke;
 /// <item><c>BOTMEDIC_SMOKE=parada</c>: a paciente tem a ordem Aguardar e entra em parada cardíaca e respiratória com perda de sangue.
 /// O médico tem Ambu carregado e sangue O− à mão. Espera-se atendimento apesar da ordem e RCP sem interrupção por ventilação ou
 /// transfusão enquanto durar a parada.</item>
-/// <item><c>BOTMEDIC_SMOKE=massa</c>: quatro desacordados em compartimentos diferentes (parada; corte arterial; parada respiratória com o
-/// Ambu vazio do armário e tanques soltos; um só desacordado num compartimento alagado). Mede o primeiro atendimento de cada um, se
+/// <item><c>BOTMEDIC_SMOKE=massa</c>: quatro feridos em compartimentos diferentes (parada; corte arterial; parada respiratória mantida por
+/// overdose, com o Ambu vazio do armário e tanques soltos; um em coma num compartimento alagado). Mede o primeiro atendimento de cada um, se
 /// o tanque foi posto no Ambu e quem sobrevive.</item>
 /// <item><c>BOTMEDIC_SMOKE=recarga</c>: fibrilação e parada respiratória; o médico tem um AED de bateria zerada e um Ambu de tanque
 /// vazio, com uma bateria e um tanque soltos perto. Espera-se a troca dos dois e o choque e a ventilação com o conteúdo novo.</item>
@@ -101,17 +101,18 @@ public sealed partial class SmokePlugin
         if (!arrestInjured && t >= 1)
         {
             arrestInjured = true;
+            // Overdose de opioide acima de 60: o NT repõe a parada respiratória a cada ciclo e desacorda (sem causa, ela some sozinha).
             if (ArrestMode == "recarga")
-                Injure(arrestPatients[0].Patient, ("fibrillation", LimbType.Torso, 30), ("respiratoryarrest", LimbType.Torso, 100));
+                Injure(arrestPatients[0].Patient, ("fibrillation", LimbType.Torso, 30), ("opiateoverdose", LimbType.Torso, 80), ("respiratoryarrest", LimbType.Torso, 100));
             else if (ArrestMode == "parada")
                 Injure(arrestPatients[0].Patient, ("cardiacarrest", LimbType.Torso, 100), ("respiratoryarrest", LimbType.Torso, 100), ("bloodloss", LimbType.Torso, 50));
             else
             {
                 Injure(arrestPatients[0].Patient, ("cardiacarrest", LimbType.Torso, 100));
                 Injure(arrestPatients[1].Patient, ("arterialcut", LimbType.LeftLeg, 60), ("bleeding", LimbType.LeftLeg, 50), ("bloodloss", LimbType.Torso, 20));
-                Injure(arrestPatients[2].Patient, ("respiratoryarrest", LimbType.Torso, 100));
-                // Desacordado por choque elétrico forte, sem outro ferimento: só a água o mata.
-                Injure(arrestPatients[3].Patient, ("stun", LimbType.Torso, 30));
+                Injure(arrestPatients[2].Patient, ("opiateoverdose", LimbType.Torso, 80), ("respiratoryarrest", LimbType.Torso, 100));
+                // Desacordado em coma (acima de 15), sem outro ferimento: só a água o mata.
+                Injure(arrestPatients[3].Patient, ("coma", LimbType.Head, 35));
             }
             Say($"{ArrestMode}: ferimentos aplicados");
             nextArrestReport = now + 2;
