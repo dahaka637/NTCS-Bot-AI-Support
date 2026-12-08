@@ -35,6 +35,18 @@ public static class NtIds
     public const string OpiateOverdose = "opiateoverdose";
     public const string OxygenLow = "oxygenlow";
 
+    public const string FracturedExtremity = "fracturedextremity";
+    public const string PlasterCast = "plastercast";
+    public const string BandagedDirty = "bandageddirty";
+    public const string Dislocation = "dislocation";
+    public const string FracturedNeck = "fracturedneck";
+    public const string FracturedRibs = "fracturedribs";
+    public const string SeverePain = "severepain";
+    public const string Analgesia = "analgesia";
+    public const string Burn = "burn";
+    public const string Ointmented = "ointmented";
+    public const string ForeignBody = "foreignbody";
+
     // Itens
     public const string Tourniquet = "tourniquet";
     public const string AntiBleeding1 = "antibleeding1";
@@ -52,6 +64,13 @@ public static class NtIds
     public const string OxygenTank = "oxygentank";
     public const string OxygeniteTank = "oxygenitetank";
     public const string Needle = "needle";
+    public const string Gypsum = "gypsum";
+    public const string Morphine = "antidama1";
+    public const string Ointment = "ointment";
+    public const string Tweezers = "tweezers";
+
+    /// <summary>Ferramentas que reduzem uma luxação.</summary>
+    public static readonly string[] Wrenches = ["wrench", "heavywrench", "wrenchhardened", "repairpack"];
 
     /// <summary>As oito bolsas de sangue: O− (antibloodloss2) e as tipadas.</summary>
     public static readonly string[] BloodPacks =
