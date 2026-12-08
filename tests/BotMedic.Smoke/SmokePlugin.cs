@@ -27,7 +27,7 @@ public sealed partial class SmokePlugin : IBarotraumaPlugin
     private static readonly Identifier Bleeding = "bleeding".ToIdentifier();
     private static readonly Identifier MedicalDoctor = "medicaldoctor".ToIdentifier();
 
-    private enum Phase { Lobby, Starting, ScenarioA, ScenarioB, ScenarioBKilled, ScenarioC, ScenarioD, NtSilent, ScenarioE, ScenarioF, ScenarioG, SwitchedOff, Degraded, Grenade, Done }
+    private enum Phase { Lobby, Starting, ScenarioA, ScenarioB, ScenarioBKilled, ScenarioC, ScenarioD, NtSilent, ScenarioE, ScenarioF, ScenarioG, SwitchedOff, Degraded, Grenade, Triage, Done }
 
     /// <summary>Tempo para escolher e aplicar a ressuscitação no cenário C.</summary>
     private const double ArrestSeconds = 30;
@@ -130,6 +130,9 @@ public sealed partial class SmokePlugin : IBarotraumaPlugin
             case Phase.Grenade:
                 TickGrenade(now);
                 break;
+            case Phase.Triage:
+                TickTriage(now);
+                break;
             case Phase.Lobby when elapsed >= LobbyWaitSeconds:
                 var result = server.TryStartGame();
                 Say($"TryStartGame: {result}");
@@ -148,6 +151,12 @@ public sealed partial class SmokePlugin : IBarotraumaPlugin
                 {
                     StartGrenade(now);
                     if (phase != Phase.Done) Next(Phase.Grenade, now);
+                    break;
+                }
+                if (TriageMode is not null)
+                {
+                    StartTriage(now);
+                    if (phase != Phase.Done) Next(Phase.Triage, now);
                     break;
                 }
                 patientA = Patients().FirstOrDefault();

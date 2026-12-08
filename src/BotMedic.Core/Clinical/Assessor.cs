@@ -9,7 +9,8 @@ public static class Assessor
     private const float ImmediateThreat = 0.8f;
     private const float UrgentThreat = 0.5f;
 
-    public static Assessment Assess(PatientSnapshot snapshot, IReadOnlyList<ConditionDef> conditions, double? lastArrestAt)
+    public static Assessment Assess(PatientSnapshot snapshot, IReadOnlyList<ConditionDef> conditions, double? lastArrestAt,
+        Func<PatientSnapshot, Prognosis>? prognose = null)
     {
         if (!snapshot.Vitals.Alive) return new Assessment(snapshot, [], 0, TriageCategory.None);
         var context = new ClinicalContext(snapshot, lastArrestAt);
@@ -20,7 +21,7 @@ public static class Assessor
             .ThenByDescending(f => f.Threat)
             .ToList();
         var maxThreat = findings.Count == 0 ? 0 : findings.Max(f => f.Threat);
-        return new Assessment(snapshot, findings, maxThreat, Categorize(findings, maxThreat));
+        return new Assessment(snapshot, findings, maxThreat, Categorize(findings, maxThreat), prognose?.Invoke(snapshot));
     }
 
     private static TriageCategory Categorize(IReadOnlyList<Finding> findings, float maxThreat) =>

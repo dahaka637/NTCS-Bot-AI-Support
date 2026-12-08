@@ -29,6 +29,40 @@ public sealed class NeurotraumaProfile : IMedicalProfile
         : itemId.StartsWith(NtIds.BloodPackPrefix, StringComparison.Ordinal) ? BloodGroupOfAffliction(itemId[NtIds.BloodPackPrefix.Length..])
         : null;
 
+    /// <summary>Dano neurológico em que o NT mata (pesquisa/02).</summary>
+    private const float BrainDeath = 200;
+
+    /// <summary>Abaixo disto o dano neurológico praticamente não sobe: sem relógio de morte.</summary>
+    private const float MinNeuroRate = 0.05f;
+
+    /// <summary>Hipoxemia a partir da qual reverter a causa conta como trabalho de volume (sangue, soro).</summary>
+    private const float HypoxemiaForVolume = 50;
+
+    /// <summary>Reverter uma parada cardíaca: RCP, adrenalina e desfibrilador com 20 a 40% por choque (5 s entre choques).</summary>
+    private const float ArrestReversalSeconds = 40;
+
+    /// <summary>Reverter uma parada respiratória: ventilar com o Ambu.</summary>
+    private const float ApneaReversalSeconds = 10;
+
+    /// <summary>Reverter hipoxemia por pouco volume ou pressão: sangue ou soro.</summary>
+    private const float VolumeReversalSeconds = 20;
+
+    /// <summary>
+    /// Prognóstico sem tratamento (03 §2.6). O NT mata pelo dano neurológico (200), que sobe hipoxemia/100 + choque/100 por
+    /// segundo (pesquisa/02, AD:1643); com o coração ou a respiração parados, a hipoxemia vai a 100. O tempo para reverter
+    /// é o da causa mais demorada presente.
+    /// </summary>
+    public Prognosis Prognose(PatientSnapshot snapshot)
+    {
+        var arrest = snapshot.Max(NtIds.CardiacArrest) > 0.1f;
+        var apnea = snapshot.Max(NtIds.RespiratoryArrest) > 0.1f;
+        var hypoxemia = arrest || apnea ? 100 : snapshot.Max(NtIds.Hypoxemia);
+        var rate = hypoxemia / 100 + snapshot.Max(NtIds.TraumaticShock) / 100;
+        var seconds = rate < MinNeuroRate ? float.PositiveInfinity : Math.Max(0, BrainDeath - snapshot.Max(NtIds.Neurotrauma)) / rate;
+        var reversal = arrest ? ArrestReversalSeconds : apnea ? ApneaReversalSeconds : hypoxemia >= HypoxemiaForVolume ? VolumeReversalSeconds : 0;
+        return new Prognosis(seconds, reversal);
+    }
+
     public bool IsContaminationTag(string tag) =>
         tag == "sepsis" || tag.StartsWith("acid:", StringComparison.Ordinal) || tag.StartsWith("alkal:", StringComparison.Ordinal);
 }

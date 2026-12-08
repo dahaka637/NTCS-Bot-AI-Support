@@ -215,8 +215,9 @@ internal sealed class RoundCoordinator
             var session = owner is { } o && sessions.TryGetValue(new AssignmentKey(o, id), out var s) && s.Outcome is null ? s : null;
             var applying = session?.Step is SessionStep.Secure or SessionStep.Apply or SessionStep.Verify;
             var working = session is not null && session.Step != SessionStep.Approach;
+            var prognosis = entry.Assessment.Prognosis ?? Prognosis.Stable;
             patients.Add(new PatientSlot(id, entry.Assessment.MaxThreat, entry.Assessment.Category, patient.WorldPosition.X, patient.WorldPosition.Y,
-                owner, applying, working));
+                owner, applying, working, prognosis.Expectant, prognosis.SecondsToDeath));
         }
 
         var helpers = new List<HelperSlot>();
@@ -266,7 +267,9 @@ internal sealed class RoundCoordinator
         {
             var crew = Character.CharacterList
                 .Where(c => c.TeamID == team && !c.Removed && c.AIController is HumanAIController ai && RescueObjectives(ai).Any())
-                .Select(c => new CrewMember(c.ID, DutyReader.IsMedicByJob(c), !c.IsDead && !c.IsIncapacitated, DutyReader.MedicalSkillOf(c)))
+                // Quem está em perigo imediato cuida de si: não assume como substituto.
+                .Select(c => new CrewMember(c.ID, DutyReader.IsMedicByJob(c), !c.IsDead && !c.IsIncapacitated && AssessmentOf(c.ID)?.Category != TriageCategory.Immediate,
+                    DutyReader.MedicalSkillOf(c)))
                 .ToList();
             int? current = actingMedics.TryGetValue(team, out var id) ? id : null;
             var next = Runtime.Options.NonMedicLifeSaving ? ActingMedic.Choose(crew, current) : null;
@@ -328,7 +331,8 @@ internal sealed class RoundCoordinator
         if (!character.IsHuman || character.Removed) return false;
         var snapshot = PatientReader.Read(character, now);
         if (character.IsIncapacitated) lastIncapacitatedAt[character.ID] = now;
-        var assessment = Assessor.Assess(snapshot, ActiveCatalog.Conditions, lastArrestAt.TryGetValue(character.ID, out var arrest) ? arrest : null);
+        var assessment = Assessor.Assess(snapshot, ActiveCatalog.Conditions, lastArrestAt.TryGetValue(character.ID, out var arrest) ? arrest : null,
+            Runtime.Profile is { } profile ? profile.Prognose : null);
         // A última parada vista deixa a fibrilação logo depois dela com ameaça de pós-parada (03 §7).
         if (assessment.Findings.Any(f => f.ConditionId == Runtime.Profile?.ArrestConditionId)) lastArrestAt[character.ID] = now;
         // O paciente piorou, desmaiou ou mudou de compartimento seguro/perigoso: quem não tinha o que fazer reavalia já.

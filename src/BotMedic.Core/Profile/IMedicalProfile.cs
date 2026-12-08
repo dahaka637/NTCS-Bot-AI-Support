@@ -20,4 +20,7 @@ public interface IMedicalProfile
     BloodGroup? BloodGroupOfItem(string itemId);
 
     bool IsContaminationTag(string tag);
+
+    /// <summary>Prognóstico sem tratamento (03 §2.6). Sem modelo, ninguém é expectante.</summary>
+    Prognosis Prognose(PatientSnapshot snapshot) => Prognosis.Stable;
 }

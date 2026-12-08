@@ -65,6 +65,34 @@ public static class DispatcherTests
         Check.Equal(1, a[10]);
     }
 
+    private static PatientSlot Dying(int id, float x) => P(id, 1.0f, x) with { Expectant = true, SecondsToDeath = 30 };
+
+    public static void SalvageableBeforeExpectant()
+    {
+        // Um médico e três feridos: o grave recuperável vem antes do que morre antes de dar tempo de reverter; o leve por último.
+        var a = Dispatcher.Assign([Dying(10, 0), P(11, 0.95f, 50), P(12, 0.3f, 20, c: TriageCategory.Delayed)], [H(1, 500)], (_, _) => false);
+        Check.Equal(1, a[11]);
+        Check.False(a.ContainsKey(10));
+    }
+
+    public static void ExpectantStillTreated_WhenNoSalvageableCompetes() =>
+        Check.Equal(1, Dispatcher.Assign([Dying(10, 0), P(12, 0.3f, 20, c: TriageCategory.Delayed)], [H(1, 500)], (_, _) => false)[10]);
+
+    public static void ExpectantGetsNonMedic_WhileMedicSavesSalvageable()
+    {
+        var a = Dispatcher.Assign([Dying(10, 0), P(11, 0.95f, 50)], [H(1, 500), N(2, 100)], (_, _) => false);
+        Check.Equal(1, a[11]);
+        Check.Equal(2, a[10]);
+    }
+
+    public static void ApplyingElsewhere_FinishesBeforeMovingToWorse()
+    {
+        // No meio de um curativo no paciente tardio, chega um imediato: termina o curativo antes de trocar.
+        var a = Dispatcher.Assign([P(12, 0.3f, 0, owner: 1, applying: true, c: TriageCategory.Delayed), P(11, 0.95f, 50)], [H(1, 10)], (_, _) => false);
+        Check.Equal(1, a[12]);
+        Check.False(a.ContainsKey(11));
+    }
+
     public static void NonMedic_TakesSecondPatient_WhenMedicBusyWithWorse()
     {
         var a = Dispatcher.Assign([P(10, 0.99f, 0), P(11, 0.9f, 5000)], [H(2, 100), N(1, 2500)], (_, _) => false);

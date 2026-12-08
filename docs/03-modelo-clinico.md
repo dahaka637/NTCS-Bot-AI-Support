@@ -40,6 +40,15 @@ Categoria do paciente:
 
 Paciente morto → `None`, sem achados. As **faixas de ameaça** do seletor usam os mesmos cortes: ≥ 0,8 / ≥ 0,5 / < 0,5.
 
+### 2.6 Prognóstico e expectante
+Com vários feridos e poucos socorristas, o mais grave nem sempre deve ser o primeiro: quem não sobrevive mesmo atendido agora toma o tempo de quem sobreviveria ([ADR-0016](adr/0016-triagem-por-chance-de-sobrevivencia.md)). O perfil calcula, a cada leitura, um `Prognosis` sem tratamento:
+
+- **Tempo até a morte** (`SecondsToDeath`). No NT, a morte vem do dano neurológico (200), que sobe `hipoxemia/100 + choque traumático/100` por segundo. Com o coração ou a respiração parados, a hipoxemia vai a 100 (+1/s). Tempo = (200 − dano neurológico) ÷ taxa; taxa abaixo de 0,05/s → sem relógio (infinito).
+- **Tempo para reverter a causa** (`ReversalSeconds`), a mais demorada presente: parada cardíaca **40 s** (RCP, adrenalina, desfibrilador com 20 a 40% por choque); parada respiratória **10 s** (Ambu); hipoxemia ≥ 50 sem parada **20 s** (sangue, soro).
+- **Expectante:** tempo até a morte < tempo para reverter.
+
+O despacho ordena os pacientes (02 §6.5): `Immediate` recuperável → `Urgent` → `Immediate` expectante → `Delayed` → `Minor`. Dentro de cada grupo: maior ameaça, depois menor tempo até a morte. O expectante não é abandonado: recebe o socorrista que sobrar (inclusive um não-médico, se não houver médico livre) e, quando os recuperáveis saem de perigo, o médico.
+
 ## 3. Habilidade (probabilidade de sucesso)
 
 | Fórmula | P(sucesso) | Usada por |

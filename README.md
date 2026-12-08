@@ -88,7 +88,7 @@ Em cada modo, os cenários são S1 (torniquete), ressuscitação e fratura ([06 
 | [docs/05-padroes-de-engenharia.md](docs/05-padroes-de-engenharia.md) | Regras invioláveis, código, erros, estado, testes, revisão, definição de pronto | Sempre; é o checklist de revisão |
 | [docs/06-estrategia-de-testes.md](docs/06-estrategia-de-testes.md) | Níveis de teste, organização da suíte, **cenários no jogo** (`CEN-xx`) | Ao testar ou validar uma tarefa |
 | [docs/07-roadmap.md](docs/07-roadmap.md) | v1, melhorias e expansões (cirurgia, diagnóstico, perfis) | Ao planejar o próximo passo |
-| [docs/adr/](docs/adr/README.md) | 15 decisões de arquitetura com contexto e alternativas | Para entender **por que** algo é assim |
+| [docs/adr/](docs/adr/README.md) | 16 decisões de arquitetura com contexto e alternativas | Para entender **por que** algo é assim |
 | [docs/plano/2026-12-05-plano-v1.md](docs/plano/2026-12-05-plano-v1.md) | Plano executável da v1: tarefas, arquivos, assinaturas, testes | Durante a implementação |
 | [docs/pesquisa/](docs/pesquisa/) | Fatos do jogo base, do NT CS e do addon antigo, com referências de arquivo e linha | Para checar uma premissa |
 | [docs/historico/](docs/historico/) | Design original com o registro completo do debate (não normativo) | Para ver a história das decisões |

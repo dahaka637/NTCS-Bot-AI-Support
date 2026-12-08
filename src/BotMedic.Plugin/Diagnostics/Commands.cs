@@ -90,6 +90,8 @@ internal static class Commands
         if (patient is null) return [$"personagem \"{name}\" não encontrado"];
         if (Runtime.Round is not { } round || round.AssessmentOf(patient.ID) is not { } assessment) return ["sem leitura do paciente nesta rodada"];
         var lines = new List<string> { $"{patient.Name}: categoria {assessment.Category}, ameaça máxima {assessment.MaxThreat:0.00}" };
+        if (assessment.Prognosis is { SecondsToDeath: < float.PositiveInfinity } prognosis)
+            lines.Add($"prognóstico: morte em ~{prognosis.SecondsToDeath:0} s sem tratamento; reverter leva ~{prognosis.ReversalSeconds:0} s{(prognosis.Expectant ? "; expectante (atende depois dos recuperáveis)" : "")}");
         var readings = assessment.Snapshot.Readings.Where(r => r.Strength >= 0.1f).OrderBy(r => r.Site).Select(r => $"{r.Id} {r.Strength:0.#} ({r.Site})");
         lines.Add($"leituras: {string.Join(", ", readings)}");
         foreach (var finding in assessment.Findings) lines.Add($"achado: {finding.ConditionId} em {finding.Site}, ameaça {finding.Threat:0.00} ({finding.Tier})");

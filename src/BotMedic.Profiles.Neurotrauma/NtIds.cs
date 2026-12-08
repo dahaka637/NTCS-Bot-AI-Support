@@ -28,6 +28,9 @@ public static class NtIds
     public const string AfRingers = "afringerssolution";
 
     public const string RespiratoryArrest = "respiratoryarrest";
+    public const string Neurotrauma = "neurotrauma";
+    public const string Hypoxemia = "hypoxemia";
+    public const string TraumaticShock = "traumaticshock";
     public const string Pneumothorax = "pneumothorax";
     public const string Tamponade = "tamponade";
     public const string NeedleCatheter = "needlec";

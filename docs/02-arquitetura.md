@@ -281,7 +281,7 @@ Uma única política (`PriorityPolicy`), usada pela instância autônoma e pela 
 
 ### 6.5 Coordenação
 - **Despacho** a 1 Hz:
-  1. Pacientes por ameaça decrescente.
+  1. Primeiro, o dono no meio de uma aplicação (Secure, Apply, Verify) fica com o paciente dele. Depois, os pacientes na ordem de triagem (03 §2.6): `Immediate` recuperável → `Urgent` → `Immediate` expectante → `Delayed` → `Minor`; dentro do grupo, maior ameaça e depois menor tempo até a morte.
   2. Custo = |dx| + 3·|dy| + 20 × max(0; 50 − skill médica).
   3. O próprio paciente como ajudante custa 1000. Quem é paciente `Immediate` não socorre outro nem conta como médico livre: cuida de si primeiro.
   4. `LifeSavingOnly` só aceita `Immediate` de outro, e só se nenhum ajudante `Full` estiver livre para esse paciente ([ADR-0015](adr/0015-medico-primeiro.md)). Nesse caso, a seleção só considera achados com ameaça ≥ 0,8. `SelfOnly` só a si mesmo.

@@ -2,10 +2,11 @@ namespace BotMedic.Core;
 
 /// <summary>
 /// Um paciente que precisa de atendimento, como o despacho o vê. <c>OwnerApplying</c>: o dono está assegurando, aplicando ou
-/// conferindo. <c>OwnerWorking</c>: o dono já passou da aproximação (busca o item, se posiciona, aplica).
+/// conferindo. <c>OwnerWorking</c>: o dono já passou da aproximação (busca o item, se posiciona, aplica). <c>Expectant</c> e
+/// <c>SecondsToDeath</c> vêm do prognóstico (03 §2.6).
 /// </summary>
 public sealed record PatientSlot(int PatientId, float MaxThreat, TriageCategory Category, float X, float Y, int? Owner, bool OwnerApplying,
-    bool OwnerWorking = false);
+    bool OwnerWorking = false, bool Expectant = false, float SecondsToDeath = float.PositiveInfinity);
 
 /// <summary>Um bot que pode atender, como o despacho o vê.</summary>
 public sealed record HelperSlot(int MedicId, float X, float Y, float MedicalSkill, Mandate Mandate, bool Available);
@@ -42,22 +43,26 @@ public static class Dispatcher
         var busyWithOthers = new HashSet<int>();
         // Quem tem ameaça imediata à própria vida cuida de si antes de socorrer outro (e não conta como médico livre).
         var inOwnDanger = patients.Where(p => p.Category == TriageCategory.Immediate).Select(p => p.PatientId).ToHashSet();
-        foreach (var patient in patients.OrderByDescending(p => p.MaxThreat).ThenBy(p => p.PatientId))
+        bool Usable(HelperSlot h, PatientSlot patient) => h.Available && !excluded(h.MedicId, patient.PatientId)
+            && (h.MedicId == patient.PatientId || !busyWithOthers.Contains(h.MedicId) && !inOwnDanger.Contains(h.MedicId));
+        void Take(PatientSlot patient, int helperId)
         {
-            bool Usable(HelperSlot h) => h.Available && !excluded(h.MedicId, patient.PatientId)
-                && (h.MedicId == patient.PatientId || !busyWithOthers.Contains(h.MedicId) && !inOwnDanger.Contains(h.MedicId));
+            assignments[patient.PatientId] = helperId;
+            if (helperId != patient.PatientId) busyWithOthers.Add(helperId);
+        }
 
-            // O dono no meio da aplicação fica até conferir a evidência, mesmo que o mandato não cubra mais o paciente
-            // (ex.: depois do torniquete o paciente cai para Minor); trocar agora perderia a evidência.
-            if (patient.OwnerApplying && helpers.FirstOrDefault(h => h.MedicId == patient.Owner) is { } applying && Usable(applying))
-            {
-                assignments[patient.PatientId] = applying.MedicId;
-                if (applying.MedicId != patient.PatientId) busyWithOthers.Add(applying.MedicId);
-                continue;
-            }
+        // Primeiro, o dono no meio da aplicação fica até conferir a evidência, mesmo que o mandato não cubra mais o paciente
+        // (ex.: depois do torniquete o paciente cai para Minor) e mesmo que outro paciente seja mais grave: interromper um
+        // curativo pela metade perderia o curativo e a evidência.
+        foreach (var patient in patients.Where(p => p.OwnerApplying))
+            if (helpers.FirstOrDefault(h => h.MedicId == patient.Owner) is { } applying && Usable(applying, patient))
+                Take(patient, applying.MedicId);
 
+        foreach (var patient in patients.Where(p => !assignments.ContainsKey(p.PatientId))
+                     .OrderBy(TriageRank).ThenByDescending(p => p.MaxThreat).ThenBy(p => p.SecondsToDeath).ThenBy(p => p.PatientId))
+        {
             var eligible = helpers
-                .Where(Usable)
+                .Where(h => Usable(h, patient))
                 .Select(h => (Helper: h, Cost: Cost(h, patient, penalty)))
                 .ToList();
             var medicFree = eligible.Any(e => e.Helper.Mandate == Mandate.Full);
@@ -73,11 +78,22 @@ public static class Dispatcher
                     || current.Helper.Mandate == Mandate.Full && chosen.Helper.Mandate != Mandate.Full))
                 chosen = current;
 
-            assignments[patient.PatientId] = chosen.Helper.MedicId;
-            if (chosen.Helper.MedicId != patient.PatientId) busyWithOthers.Add(chosen.Helper.MedicId);
+            Take(patient, chosen.Helper.MedicId);
         }
         return assignments;
     }
+
+    /// <summary>
+    /// Ordem de atendimento (02 §6.5): imediato recuperável, urgente, imediato expectante (morre antes de dar tempo de
+    /// reverter), tardio, menor. O expectante não é abandonado: vem depois de quem tem mais chance com o atendimento agora.
+    /// </summary>
+    private static int TriageRank(PatientSlot p) => p.Category switch
+    {
+        TriageCategory.Immediate => p.Expectant ? 2 : 0,
+        TriageCategory.Urgent => 1,
+        TriageCategory.Delayed => 3,
+        _ => 4,
+    };
 
     private static float Cost(HelperSlot helper, PatientSlot patient, Func<int, int, float>? penalty) =>
         Math.Abs(helper.X - patient.X) + VerticalPenalty * Math.Abs(helper.Y - patient.Y)
