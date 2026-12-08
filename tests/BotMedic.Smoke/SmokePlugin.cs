@@ -27,7 +27,12 @@ public sealed class SmokePlugin : IBarotraumaPlugin
     private static readonly Identifier Bleeding = "bleeding".ToIdentifier();
     private static readonly Identifier MedicalDoctor = "medicaldoctor".ToIdentifier();
 
-    private enum Phase { Lobby, Starting, ScenarioA, ScenarioB, ScenarioBKilled, Done }
+    private enum Phase { Lobby, Starting, ScenarioA, ScenarioB, ScenarioBKilled, ScenarioC, Done }
+
+    /// <summary>Tempo para escolher e aplicar a ressuscitação no cenário C.</summary>
+    private const double ArrestSeconds = 30;
+
+    private static readonly Identifier CardiacArrest = "cardiacarrest".ToIdentifier();
 
     private IDebugConsole? console;
     private ISimpleHookService? hooks;
@@ -36,6 +41,7 @@ public sealed class SmokePlugin : IBarotraumaPlugin
     private double phaseAt = -1;
     private Character? patientA;
     private Character? patientB;
+    private Character? patientC;
 
     public void Init()
     {
@@ -89,6 +95,15 @@ public sealed class SmokePlugin : IBarotraumaPlugin
                 break;
             case Phase.ScenarioBKilled when elapsed >= 2:
                 ReportMedics("cenário B");
+                patientC = Patients().Skip(2).FirstOrDefault();
+                Say($"cenário C: {StartArrest(patientC)}");
+                Next(Phase.ScenarioC, now);
+                break;
+            case Phase.ScenarioC when elapsed >= ArrestSeconds:
+                ReportMedics("cenário C");
+                if (patientC is not null)
+                    foreach (var line in BotMedic("PatientLines", patientC.Name)) Say($"cenário C: {line}");
+                Say($"cenário C: simple physics dos médicos: {string.Join(", ", Bots().Where(IsMedic).Select(m => $"{m.Name}={m.AnimController.SimplePhysicsEnabled}"))}");
                 foreach (var line in BotMedic("StatusLines")) Say($"status: {line}");
                 Finish();
                 break;
@@ -117,6 +132,14 @@ public sealed class SmokePlugin : IBarotraumaPlugin
 
     private static string Describe(Character? patient) => patient is null ? "nenhum"
         : $"{patient.Name}, vivo {!patient.IsDead}, bleeding {patient.CharacterHealth.GetAllAfflictions(a => a.Identifier == Bleeding).Sum(a => a.Strength):0.#}, compartimento {patient.CurrentHull?.DisplayName ?? "fora do sub"}";
+
+    private static string StartArrest(Character? patient)
+    {
+        var torso = patient?.AnimController.GetLimb(LimbType.Torso);
+        if (patient is null || torso is null) return "sem paciente";
+        patient.CharacterHealth.ApplyAffliction(torso, AfflictionPrefab.Prefabs[CardiacArrest].Instantiate(100f));
+        return $"parada cardíaca em {patient.Name}";
+    }
 
     private void ReportInjection()
     {
