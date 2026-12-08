@@ -10,7 +10,7 @@ namespace BotMedic.Smoke;
 /// relata bot a bot se a IA recebeu o objetivo do BotMedic e roda <c>botmedic status</c>.
 /// Termina com a linha <c>smoke: fim</c>.
 /// </summary>
-public sealed class SmokePlugin : IBarotraumaPlugin
+public sealed partial class SmokePlugin : IBarotraumaPlugin
 {
     /// <summary>Espera o servidor terminar de subir antes de iniciar a rodada.</summary>
     private const double LobbyWaitSeconds = 10;
@@ -27,7 +27,7 @@ public sealed class SmokePlugin : IBarotraumaPlugin
     private static readonly Identifier Bleeding = "bleeding".ToIdentifier();
     private static readonly Identifier MedicalDoctor = "medicaldoctor".ToIdentifier();
 
-    private enum Phase { Lobby, Starting, ScenarioA, ScenarioB, ScenarioBKilled, ScenarioC, ScenarioD, NtSilent, ScenarioE, ScenarioF, ScenarioG, SwitchedOff, Degraded, Done }
+    private enum Phase { Lobby, Starting, ScenarioA, ScenarioB, ScenarioBKilled, ScenarioC, ScenarioD, NtSilent, ScenarioE, ScenarioF, ScenarioG, SwitchedOff, Degraded, Grenade, Done }
 
     /// <summary>Tempo para escolher e aplicar a ressuscitação no cenário C.</summary>
     private const double ArrestSeconds = 30;
@@ -127,6 +127,9 @@ public sealed class SmokePlugin : IBarotraumaPlugin
         }
         switch (phase)
         {
+            case Phase.Grenade:
+                TickGrenade(now);
+                break;
             case Phase.Lobby when elapsed >= LobbyWaitSeconds:
                 var result = server.TryStartGame();
                 Say($"TryStartGame: {result}");
@@ -140,6 +143,12 @@ public sealed class SmokePlugin : IBarotraumaPlugin
                 {
                     bot.Params.SimplePhysicsDistanceIndoors = float.MaxValue;
                     bot.Params.SimplePhysicsDistanceOutdoors = float.MaxValue;
+                }
+                if (GrenadeMode)
+                {
+                    StartGrenade(now);
+                    if (phase != Phase.Done) Next(Phase.Grenade, now);
+                    break;
                 }
                 patientA = Patients().FirstOrDefault();
                 Say($"cenário A: {StartBleeding(patientA)}");
@@ -247,7 +256,7 @@ public sealed class SmokePlugin : IBarotraumaPlugin
                     Say($"nt-silent: {line}");
                 Say($"nt-silent: {Bots().Count()} bots vivos (médicos mortos no cenário E)");
                 foreach (var bot in Bots())
-                    foreach (var line in FullTrace(bot).Where(l => silentPatients.Any(p => l.Contains(p.Name)) && (l.Contains("aplicou") || l.Contains("incerto") || l.Contains("atribuído") || l.Contains("veto") || l.Contains("nada acionável"))).Distinct())
+                    foreach (var line in FullTrace(bot).Where(l => silentPatients.Any(p => l.Contains(p.Name)) && (l.Contains("aplicou") || l.Contains("incerto") || l.Contains("atribuído") || l.Contains("veto") || l.Contains("nada acionável") || l.Contains("autocuidado"))).Distinct())
                         Say($"nt-silent: rastro de {bot.Name}: {line}");
                 SetRuntimeField("DebugNtSilent", false);
                 Next(Phase.Degraded, now);

@@ -41,7 +41,7 @@ public sealed class MaintenancePack : IProtocolPack
         new()
         {
             // A tesoura tira o torniquete e as bandagens do membro; se o sangramento voltar, limb_bleeding reaparece.
-            Id = "remove_tourniquet", Treats = ["tourniquet_after_repair"], ItemIds = [NtIds.TraumaShears],
+            Id = "remove_tourniquet", Treats = ["tourniquet_after_repair"], ItemIds = [NtIds.TraumaShears], ReusableItem = true,
             Formula = SkillFormula.Linear, RequiredSkill = 10, Benefit = 0.9f, FailureHarm = 0.1f, ApplySeconds = 2,
             RequiredAfflictionIds = [NtIds.Tourniqueted, NtIds.PlasterCast, NtIds.Bleeding], UsesProfileHandler = true,
             Blocker = ctx => ctx.Patient.Get(NtIds.PlasterCast, ctx.Site) > 0 ? "a tesoura removeria o gesso" : null,

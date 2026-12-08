@@ -69,8 +69,10 @@ internal sealed class MedicRescueAllObjective : AIObjectiveRescueAll
         if (Veto(target, duty) is { } veto)
         {
             // O despacho precisa saber: sem isto ele atribuiria o mesmo par vetado a cada segundo e ninguém atenderia.
-            round.Failures.Remember(FailureMemory.Unreachable(character.ID, target.ID), RoundCoordinator.Now, FailureMemory.TtlSeconds);
-            round.Trace.Add(character.ID, target.ID, $"veto: {veto}");
+            // Veto passageiro (fuga, combate, hostil) exclui por pouco tempo: 30 s deixavam o paciente sem o médico mais perto.
+            round.Failures.Remember(FailureMemory.Unreachable(character.ID, target.ID), RoundCoordinator.Now,
+                veto.Transient ? FailureMemory.TransientTtlSeconds : FailureMemory.TtlSeconds);
+            round.Trace.Add(character.ID, target.ID, $"veto: {veto.Reason}");
             return false;
         }
         // A dupla expirada não é excluída aqui: o despacho a penaliza (Task 12).
@@ -82,20 +84,24 @@ internal sealed class MedicRescueAllObjective : AIObjectiveRescueAll
     internal void RefreshTargets() => targetUpdateTimer = 0;
 
     /// <summary>Checagens de segurança do jogo base (AIObjectiveRescueAll.IsValidTargetForAI), na ordem de 02 §6.4.</summary>
-    private string? Veto(Character target, DutyState duty)
+    private (string Reason, bool Transient)? Veto(Character target, DutyState duty)
     {
-        if (target.CurrentHull is null) return duty.HasDivingProtection ? null : "fora do sub sem proteção";
+        if (target.CurrentHull is null) return duty.HasDivingProtection ? null : ("fora do sub sem proteção", false);
         if (character.Submarine is { } sub && !sub.IsEntityFoundOnThisSub(target.CurrentHull, includingConnectedSubs: true, allowDifferentTeam: false, allowDifferentType: true))
-            return "outro submarino";
+            return ("outro submarino", false);
         if (!duty.HasRescueOrder && character.AIController is HumanAIController ai && ai.UnsafeHulls.Contains(target.CurrentHull) && !duty.HasDivingProtection)
-            return "compartimento perigoso sem proteção";
+            return ("compartimento perigoso sem proteção", false);
         // Como no jogo base, só vale para o paciente ativo: incapacitado, o "fugir" que ficou no gerenciador dele não conta.
         if (target != character && !target.IsIncapacitated && target.AIController is HumanAIController targetAi
             && (targetAi.ObjectiveManager.HasActiveObjective<AIObjectiveCombat>() || targetAi.ObjectiveManager.HasActiveObjective<AIObjectiveFindSafety>()))
-            return "paciente em combate ou fugindo";
+            return ("paciente em combate ou fugindo", true);
         if (Character.CharacterList.Any(c => c.CurrentHull == target.CurrentHull && !HumanAIController.IsFriendly(character, c) && HumanAIController.IsActive(c)))
-            return "hostil no compartimento";
-        if (character.GetDamageDoneByAttacker(target) > 0) return "o paciente atacou o médico";
+            return ("hostil no compartimento", true);
+        // O jogo base nunca socorre quem já o feriu, nem por acidente (granada, tiro perdido). Aqui só vale enquanto o bot
+        // estiver em combate com o paciente, ou se o paciente ainda estiver de pé depois de ferir o médico.
+        if (objectiveManager.Objectives.OfType<AIObjectiveCombat>().Any(c => c.Enemy == target && !c.Abandon && !c.IsCompleted))
+            return ("em combate com o paciente", true);
+        if (!target.IsIncapacitated && character.GetDamageDoneByAttacker(target) > 0) return ("o paciente atacou o médico", true);
         return null;
     }
 

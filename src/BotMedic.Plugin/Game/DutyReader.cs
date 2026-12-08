@@ -30,10 +30,11 @@ internal static class DutyReader
 
     internal static float MedicalSkillOf(Character character) => character.GetSkillLevel(MedicalSkill);
 
-    /// <summary>O socorrista como a seleção o vê (Task 11, Passo 1).</summary>
-    internal static MedicProfile MedicProfileOf(Character character) => new(
+    /// <summary>O socorrista como a seleção o vê (Task 11, Passo 1). Não-médico socorrendo outro só trata ameaça à vida.</summary>
+    internal static MedicProfile MedicProfileOf(Character character, Character patient, AIObjectiveManager manager) => new(
         character.ID, character.GetSkillLevel(MedicalSkill), IsMedic(character), character.AnimController.SimplePhysicsEnabled,
-        Runtime.Probe?.VanillaSkillCheck, Restricted: Runtime.Probe?.ProcessingKnown != true);
+        Runtime.Probe?.VanillaSkillCheck, Restricted: Runtime.Probe?.ProcessingKnown != true,
+        LifeSavingOnly: patient != character && Mandate(character, manager) == BotMedic.Core.Mandate.LifeSavingOnly);
 
     /// <summary>Traje de mergulho com oxigênio e sem falta de ar.</summary>
     internal static bool HasDivingProtection(Character character) => HumanAIController.HasDivingSuit(character) && !character.IsLowInOxygen;

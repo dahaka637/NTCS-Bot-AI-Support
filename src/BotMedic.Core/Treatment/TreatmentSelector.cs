@@ -15,26 +15,64 @@ public static class TreatmentSelector
     private const float ImmediateThreat = 0.8f;
     private const float UrgentThreat = 0.5f;
     private const int MaxRecentFailures = 2;
+
+    /// <summary>Opção bloqueada só pela janela de nova dose que se abre em até isto: vale esperar por ela.</summary>
+    public const double SoonSeconds = 3;
+
+    /// <summary>Esperar só compensa se a melhor opção agora exigir mais que isto até a mão (ir ao armário).</summary>
+    public const float MaxDetourSeconds = 3;
+
+    /// <summary>Sangramento com curativo eficaz há menos que isto conta como coberto: os outros vêm antes.</summary>
+    public const double CoverSeconds = 15;
     private const double RecentFailureWindowSeconds = 60;
 
-    public static Selection Select(Assessment a, MedicProfile m, IReadOnlyList<ItemOption> items, DoseHistory h, double now, Candidate? current, Catalog catalog)
+    /// <param name="allowWait">Falso depois de esperar demais seguidamente: segue com a melhor opção disponível.</param>
+    public static Selection Select(Assessment a, MedicProfile m, IReadOnlyList<ItemOption> items, DoseHistory h, double now, Candidate? current, Catalog catalog,
+        bool allowWait = true)
     {
         var rejected = new List<(string Id, string Reason)>();
         var viable = new List<Candidate>();
-        foreach (var finding in a.Findings)
+        var waiting = new List<Candidate>();
+        // Não-médico socorrendo outro: só achados que ameaçam a vida; o resto fica para o médico.
+        foreach (var finding in a.Findings.Where(f => !m.LifeSavingOnly || f.Threat >= ImmediateThreat))
             foreach (var def in catalog.Interventions.Where(i => i.Treats.Contains(finding.ConditionId)))
-                Evaluate(def, finding, a, m, items, h, now, viable, rejected);
+                Evaluate(def, finding, a, m, items, h, now, viable, waiting, rejected);
 
         // Achado do grupo X não se trata aqui: vira um aviso de escalonamento (03 §10).
         var escalation = a.Findings.Any(f => f.Tier == Tier.X) ? "precisa de cirurgia" : null;
-        if (viable.Count == 0) return new Selection(null, [], rejected, escalation);
-        var band = viable.Max(c => Band(c.Finding.Threat));
-        var ranked = viable.Where(c => Band(c.Finding.Threat) == band).OrderBy(c => c, Ranking).ToList();
-        return new Selection(Hysteresis(ranked, current, band), ranked, rejected, escalation);
+        if (viable.Count == 0 && waiting.Count == 0) return new Selection(null, [], rejected, escalation);
+
+        // Sangramento recém-tratado cai para a faixa mais baixa por alguns segundos: cada local recebe o primeiro curativo
+        // antes de um segundo curativo no mesmo lugar (no jogo, a perna direita sangrava enquanto a esquerda ganhava sutura).
+        var covered = CoveredBleeds(a, h, now, catalog);
+        int EffectiveBand(Candidate c) => covered.Contains((c.Finding.ConditionId, c.Finding.Site)) ? 0 : Band(c.Finding.Threat);
+        var band = viable.Count == 0 ? -1 : viable.Max(EffectiveBand);
+        var ranked = viable.Where(c => EffectiveBand(c) == band).OrderBy(c => c, Ranking).ToList();
+        var chosen = ranked.Count == 0 ? null : Hysteresis(ranked, current, band, EffectiveBand);
+
+        // Espera curta: uma opção melhor sai da janela de nova dose em segundos, e a melhor agora exige ir ao armário (ou não
+        // há nenhuma). Ficar é melhor que deixar o paciente; ex.: ventilar a parada respiratória a cada 2 s.
+        var soon = waiting.OrderByDescending(EffectiveBand).ThenBy(c => c, Ranking).FirstOrDefault();
+        if (allowWait && soon is not null && (chosen is null || chosen.Item is { SecondsToHand: > MaxDetourSeconds }
+                && (EffectiveBand(soon) > EffectiveBand(chosen) || EffectiveBand(soon) == EffectiveBand(chosen) && soon.Score > chosen.Score * SwitchMargin)))
+            return new Selection(null, ranked, rejected, escalation, viable, Waiting: true);
+        return new Selection(chosen, ranked, rejected, escalation, viable);
+    }
+
+    /// <summary>Achados de sangramento (grupo M) com uma intervenção que os trata confirmada no mesmo local há menos de <see cref="CoverSeconds"/>.</summary>
+    private static HashSet<(string, BodySite)> CoveredBleeds(Assessment a, DoseHistory h, double now, Catalog catalog)
+    {
+        var covered = new HashSet<(string, BodySite)>();
+        var recent = h.For(a.Snapshot.PatientId).Where(t => t.State == ExecutionState.Triggered && now - t.TriggeredAt < CoverSeconds).ToList();
+        if (recent.Count == 0) return covered;
+        foreach (var f in a.Findings.Where(f => f.Tier == Tier.M))
+            if (recent.Any(t => t.Site == f.Site && catalog.Find(t.InterventionId)?.Treats.Contains(f.ConditionId) == true))
+                covered.Add((f.ConditionId, f.Site));
+        return covered;
     }
 
     private static void Evaluate(InterventionDef def, Finding finding, Assessment a, MedicProfile m, IReadOnlyList<ItemOption> items, DoseHistory h, double now,
-        List<Candidate> viable, List<(string Id, string Reason)> rejected)
+        List<Candidate> viable, List<Candidate> waiting, List<(string Id, string Reason)> rejected)
     {
         var site = def.TargetSite(finding);
         var patient = a.Snapshot;
@@ -52,34 +90,50 @@ public static class TreatmentSelector
                 def.Blocker(new BlockerContext(patient, site, item, m)) is { } blocker ? $"bloqueio: {blocker}"
                 : def.MaxPatientCategory is { } max && a.Category > max ? $"paciente pior que {max}"
                 : def.NeedsModProcessing && m.Restricted ? "processamento do mod não verificável"
-                : h.IsLockedOut(patient.PatientId, def.Id, site, def.RedoseSeconds, now) ? "dose recente"
                 : h.RecentFailures(patient.PatientId, def.Id, site, now, RecentFailureWindowSeconds) >= MaxRecentFailures ? "falhou 2 vezes em 60 s"
                 : (1 - p) * def.FailureHarm > RiskLimit ? "risco de falha alto"
-                : item is { Ready: false } ? "item não está pronto"
                 : null;
+            // Bloqueada só pela janela de nova dose que se abre logo, ou por uma ferramenta em recarga (o Ambu e o desfibrilador
+            // do NT zeram a condição por ~1 s depois do uso; sem bateria não conta): vira candidata a espera, pontuada como viável.
+            var soon = false;
+            if (reason is null)
+            {
+                var locked = h.IsLockedOut(patient.PatientId, def.Id, site, def.RedoseSeconds, now);
+                var notReady = item is { Ready: false };
+                if (locked || notReady)
+                {
+                    reason = locked ? "dose recente" : "item não está pronto";
+                    soon = (!locked || !h.IsLockedOut(patient.PatientId, def.Id, site, def.RedoseSeconds, now + SoonSeconds))
+                        && (!notReady || def.ReusableItem && item!.Charges is not 0);
+                }
+            }
             float? etr = null;
-            if (reason is null && def.Etr is not null)
+            if ((reason is null || soon) && def.Etr is not null)
             {
                 etr = def.Etr(new EtrContext(finding, patient, m, item, items));
-                if (etr is null) reason = "ETR inviável";
+                if (etr is null)
+                {
+                    reason = "ETR inviável";
+                    soon = false;
+                }
             }
             if (reason is not null)
             {
                 rejected.Add((def.Id, reason));
-                continue;
+                if (!soon) continue;
             }
             var toHand = item?.SecondsToHand ?? 0;
             var score = (etr is { } seconds ? finding.Threat / (1 + seconds) : finding.Threat * def.Benefit * p / (1 + toHand + def.ApplySeconds)) * TierWeight(finding.Tier);
             if (item is { Contaminated: true }) score /= 2;
-            viable.Add(new Candidate(def, finding, site, item, score, etr ?? toHand + def.ApplySeconds));
+            (soon ? waiting : viable).Add(new Candidate(def, finding, site, item, score, etr ?? toHand + def.ApplySeconds));
         }
     }
 
     // Um achado novo numa faixa mais alta preempta o atual sem margem.
-    private static Candidate Hysteresis(IReadOnlyList<Candidate> ranked, Candidate? current, int band)
+    private static Candidate Hysteresis(IReadOnlyList<Candidate> ranked, Candidate? current, int band, Func<Candidate, int> effectiveBand)
     {
         var best = ranked[0];
-        if (current is null || Band(current.Finding.Threat) != band) return best;
+        if (current is null || effectiveBand(current) != band) return best;
         var still = ranked.FirstOrDefault(c => SameChoice(c, current));
         return still is not null && best.Score <= still.Score * SwitchMargin ? still : best;
     }

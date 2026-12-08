@@ -39,6 +39,7 @@ internal sealed class RoundCoordinator
     private readonly Func<string, bool> usesProfileHandler;
     private Dictionary<int, int> assignments = new();
     private readonly Dictionary<CharacterTeamType, int> actingMedics = new();
+    private readonly Dictionary<int, double> lastIncapacitatedAt = new();
     private double nextExpire;
     private double nextDispatch;
     private bool switchedOff;
@@ -76,6 +77,9 @@ internal sealed class RoundCoordinator
     internal Ownership Ownership { get; } = new();
     internal Reservations Reservations { get; } = new();
     internal FailureMemory Failures { get; } = new();
+
+    /// <summary>"Nada acionável" por paciente, para quem não sabe mais que quem olhou (02 §6.5).</summary>
+    internal NothingActionableBoard Unactionable { get; } = new();
     internal DoseHistory Doses { get; } = new();
     internal Trace Trace { get; } = new();
     internal IReadOnlyDictionary<int, double> SpawnTimes => spawnTimes;
@@ -98,6 +102,13 @@ internal sealed class RoundCoordinator
     internal IReadOnlyDictionary<CharacterTeamType, int> ActingMedics => actingMedics;
 
     internal bool IsActingMedic(int characterId) => actingMedics.ContainsValue(characterId);
+
+    /// <summary>Tolerância do desmaio: sob o NT, quem está em parada "acorda" e "desmaia" a cada atualização do jogo.</summary>
+    internal const double IncapacitatedGraceSeconds = 3;
+
+    /// <summary>Incapacitado agora ou há até <see cref="IncapacitatedGraceSeconds"/> (visto pela leitura do paciente).</summary>
+    internal bool RecentlyIncapacitated(Character character, double now) =>
+        character.IsIncapacitated || lastIncapacitatedAt.TryGetValue(character.ID, out var at) && now - at <= IncapacitatedGraceSeconds;
 
     internal IReadOnlyDictionary<int, int> Assignments => assignments;
 
@@ -201,8 +212,11 @@ internal sealed class RoundCoordinator
         {
             if (entry.Assessment.Category == TriageCategory.None || Entity.FindEntityByID((ushort)id) is not Character { IsDead: false, Removed: false } patient) continue;
             var owner = Ownership.OwnerOf(id);
-            var applying = owner is { } o && sessions.TryGetValue(new AssignmentKey(o, id), out var s) && s.Outcome is null && s.Step is SessionStep.Secure or SessionStep.Apply or SessionStep.Verify;
-            patients.Add(new PatientSlot(id, entry.Assessment.MaxThreat, entry.Assessment.Category, patient.WorldPosition.X, patient.WorldPosition.Y, owner, applying));
+            var session = owner is { } o && sessions.TryGetValue(new AssignmentKey(o, id), out var s) && s.Outcome is null ? s : null;
+            var applying = session?.Step is SessionStep.Secure or SessionStep.Apply or SessionStep.Verify;
+            var working = session is not null && session.Step != SessionStep.Approach;
+            patients.Add(new PatientSlot(id, entry.Assessment.MaxThreat, entry.Assessment.Category, patient.WorldPosition.X, patient.WorldPosition.Y,
+                owner, applying, working));
         }
 
         var helpers = new List<HelperSlot>();
@@ -210,19 +224,31 @@ internal sealed class RoundCoordinator
         {
             if (character.IsDead || character.Removed || character.AIController is not HumanAIController ai || !RescueObjectives(ai).Any()) continue;
             var mandate = DutyReader.Mandate(character, ai.ObjectiveManager);
+            // Fugindo ou em combate agora, o bot não vai atender ninguém (nem a si): outro fica com o paciente.
+            var busy = ai.ObjectiveManager.CurrentObjective is AIObjectiveFindSafety or AIObjectiveCombat;
             if (mandate != Mandate.None)
-                helpers.Add(new HelperSlot(character.ID, character.WorldPosition.X, character.WorldPosition.Y, DutyReader.MedicalSkillOf(character), mandate, CanAct(character.ID)));
+                helpers.Add(new HelperSlot(character.ID, character.WorldPosition.X, character.WorldPosition.Y, DutyReader.MedicalSkillOf(character), mandate,
+                    CanAct(character.ID) && !busy));
         }
 
+        var skills = helpers.ToDictionary(h => h.MedicId, h => h.MedicalSkill);
         var next = Dispatcher.Assign(patients, helpers,
             (medic, patient) => Failures.Has(FailureMemory.Unreachable(medic, patient), now) || Failures.Has(FailureMemory.NothingActionable(medic, patient), now)
+                || Unactionable.Excludes(patient, skills[medic], now)
                 || !Runtime.Options.SelfCare && medic == patient,
             (medic, patient) => Failures.Has(FailureMemory.Expired(medic, patient), now) ? Dispatcher.ExpiredPenaltyUnits : 0);
 
         foreach (var (patient, medic) in next)
         {
             if (assignments.TryGetValue(patient, out var previous) && previous == medic) continue;
-            if (Ownership.OwnerOf(patient) is { } owner && owner != medic) Ownership.Release(new AssignmentKey(owner, patient));
+            if (Ownership.OwnerOf(patient) is { } owner && owner != medic)
+            {
+                var old = new AssignmentKey(owner, patient);
+                Ownership.Release(old);
+                // A sessão antiga acaba aqui: o objetivo dela pode já ter saído do bot (veto), e as reservas dela prenderiam o
+                // item (o único desfibrilador, por exemplo) por 60 s.
+                if (sessions.TryGetValue(old, out var stale) && stale.Outcome is null) Close(stale, new SessionOutcome(OutcomeKind.Cancelled, "reatribuído"));
+            }
             RefreshTargets(medic);
             if (assignments.TryGetValue(patient, out previous)) RefreshTargets(previous);
             Trace.Add(medic, patient, "atribuído pelo despacho");
@@ -301,12 +327,16 @@ internal sealed class RoundCoordinator
     {
         if (!character.IsHuman || character.Removed) return false;
         var snapshot = PatientReader.Read(character, now);
+        if (character.IsIncapacitated) lastIncapacitatedAt[character.ID] = now;
         var assessment = Assessor.Assess(snapshot, ActiveCatalog.Conditions, lastArrestAt.TryGetValue(character.ID, out var arrest) ? arrest : null);
         // A última parada vista deixa a fibrilação logo depois dela com ameaça de pós-parada (03 §7).
         if (assessment.Findings.Any(f => f.ConditionId == Runtime.Profile?.ArrestConditionId)) lastArrestAt[character.ID] = now;
         // O paciente piorou, desmaiou ou mudou de compartimento seguro/perigoso: quem não tinha o que fazer reavalia já.
         if (board.TryGetValue(character.ID, out var previous) && Changed(previous.Snapshot, previous.Assessment, snapshot, assessment))
+        {
             Failures.ForgetPatient(FailureKind.NothingActionable, character.ID);
+            Unactionable.Forget(character.ID);
+        }
         board[character.ID] = (snapshot, assessment);
         return true;
     }

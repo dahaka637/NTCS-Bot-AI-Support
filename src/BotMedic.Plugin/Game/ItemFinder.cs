@@ -13,6 +13,7 @@ internal static class ItemFinder
     private const float WorldUnitsPerSecond = 300;
 
     private static readonly InvSlotType[] Hands = [InvSlotType.RightHand, InvSlotType.LeftHand];
+    private static readonly InvSlotType[] AnySlot = [InvSlotType.Any];
 
     /// <summary>Opções na mão, no inventário (inclusive mochilas) e no mundo do mesmo submarino.</summary>
     internal static IReadOnlyList<ItemOption> Options(Character medic, IReadOnlySet<string> itemIds, RoundCoordinator round, AssignmentKey key, double now)
@@ -50,9 +51,14 @@ internal static class ItemFinder
         && !round.Reservations.IsReservedByOther(item.ID, key, now)
         && (!requireReach || medic.CanInteractWith(item));
 
-    /// <summary>Põe o item com o médico: nas mãos se possível, senão em qualquer espaço.</summary>
-    internal static bool TakeItem(Character medic, Item item) =>
-        medic.Inventory.TryPutItem(item, medic, Hands) || medic.Inventory.TryPutItem(item, medic);
+    /// <summary>Põe o item com o médico: nas mãos se possível, senão num espaço livre.</summary>
+    internal static bool TakeItem(Character medic, Item item) => medic.Inventory.TryPutItem(item, medic, Hands) || StoreItem(medic, item);
+
+    /// <summary>
+    /// Guarda o item num espaço livre do inventário (não nas mãos). O jogo recusa a inserção sem a lista de espaços permitidos:
+    /// sem ela, a tentativa sempre falhava.
+    /// </summary>
+    internal static bool StoreItem(Character medic, Item item) => medic.Inventory.TryPutItem(item, medic, AnySlot);
 
     internal static Item? Resolve(int entityId) => Entity.FindEntityByID((ushort)entityId) as Item;
 

@@ -4,10 +4,73 @@ namespace BotMedic.Tests;
 
 public static class DispatcherTests
 {
-    private static PatientSlot P(int id, float threat, float x, int? owner = null, bool applying = false, TriageCategory c = TriageCategory.Immediate) =>
-        new(id, threat, c, x, 0, owner, applying);
+    private static PatientSlot P(int id, float threat, float x, int? owner = null, bool applying = false, TriageCategory c = TriageCategory.Immediate,
+        bool working = false) =>
+        new(id, threat, c, x, 0, owner, applying, working);
 
     private static HelperSlot H(int id, float x, Mandate m = Mandate.Full, float skill = 60) => new(id, x, 0, skill, m, true);
+
+    /// <summary>Não-médico típico: só socorre ameaça à vida em outro, medicina baixa.</summary>
+    private static HelperSlot N(int id, float x, float skill = 15) => new(id, x, 0, skill, Mandate.LifeSavingOnly, true);
+
+    public static void AvailableMedic_PreferredOverDistantNonMedic()
+    {
+        // Paciente sozinho, longe de todos: o médico vai, mesmo mais longe que um não-médico.
+        var a = Dispatcher.Assign([P(10, 0.95f, 0)], [N(1, 1600), H(2, 3000)], (_, _) => false);
+        Check.Equal(2, a[10]);
+    }
+
+    public static void NonMedicAtHand_StillYieldsToFreeMedic()
+    {
+        var a = Dispatcher.Assign([P(10, 0.95f, 0)], [N(1, 300), H(2, 3000)], (_, _) => false);
+        Check.Equal(2, a[10]);
+    }
+
+    public static void WorkingOwner_NotReplacedByCloserHelper()
+    {
+        // O dono saiu para buscar o item e ficou longe: continua dono (sem isto o paciente passava de mão em mão).
+        var a = Dispatcher.Assign([P(10, 0.95f, 0, owner: 1, working: true)], [H(1, 2000), H(2, 10)], (_, _) => false);
+        Check.Equal(1, a[10]);
+    }
+
+    public static void WorkingNonMedicOwner_HandsOverToFreeMedic()
+    {
+        var a = Dispatcher.Assign([P(10, 0.95f, 0, owner: 1, working: true)], [N(1, 100), H(2, 3000)], (_, _) => false);
+        Check.Equal(2, a[10]);
+    }
+
+    public static void NonMedic_AnyDistance_WhenNoMedicAvailable()
+    {
+        var a = Dispatcher.Assign([P(10, 0.95f, 0)], [N(1, 2500), H(2, 100) with { Available = false }], (_, _) => false);
+        Check.Equal(1, a[10]);
+    }
+
+    public static void MedicOwner_NotReplacedByNonMedicAtHand()
+    {
+        var a = Dispatcher.Assign([P(10, 0.95f, 0, owner: 2)], [N(1, 100), H(2, 3000)], (_, _) => false);
+        Check.Equal(2, a[10]);
+    }
+
+    public static void DistantNonMedicOwner_ReplacedByAvailableMedic()
+    {
+        var a = Dispatcher.Assign([P(10, 0.95f, 0, owner: 1)], [N(1, 1600), H(2, 3000)], (_, _) => false);
+        Check.Equal(2, a[10]);
+    }
+
+    public static void HelperWithOwnLifeThreat_TreatsSelfNotOthers()
+    {
+        // O médico também está com ameaça imediata: cuida de si, e o não-médico (com torniquete) socorre o outro.
+        var a = Dispatcher.Assign([P(10, 0.95f, 0), P(5, 0.95f, 100)], [H(5, 100), N(1, 300)], (_, _) => false);
+        Check.Equal(5, a[5]);
+        Check.Equal(1, a[10]);
+    }
+
+    public static void NonMedic_TakesSecondPatient_WhenMedicBusyWithWorse()
+    {
+        var a = Dispatcher.Assign([P(10, 0.99f, 0), P(11, 0.9f, 5000)], [H(2, 100), N(1, 2500)], (_, _) => false);
+        Check.Equal(2, a[10]);
+        Check.Equal(1, a[11]);
+    }
 
     public static void HigherSkillPreferred_WhenDistanceSimilar()
     {

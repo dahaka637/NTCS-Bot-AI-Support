@@ -13,6 +13,15 @@ public static class OperationalTests
         Check.Equal("gypsum", Sel(s2, Fx.Medic(), Fx.InHand("gypsum")).Chosen!.Intervention.Id);
     }
 
+    public static void Dislocation_WithoutAnalgesia_GivesMorphineFirst()
+    {
+        // Sem skill para a redução a frio: o analgésico vem antes e libera a chave (no jogo, as luxações ficavam para sempre).
+        var cold = Snap.Patient().With("dislocation", BodySite.RightArm, 50).At();
+        Check.Equal("morphine", Sel(cold, Fx.Medic(skill: 45), Fx.InHand("wrench"), Fx.InHand("antidama1", 101)).Chosen?.Intervention.Id);
+        var warm = Snap.Patient().With("dislocation", BodySite.RightArm, 50).WithBody("analgesia", 10).At();
+        Check.Equal("wrench_analgesic", Sel(warm, Fx.Medic(skill: 45), Fx.InHand("wrench"), Fx.InHand("antidama1", 101)).Chosen?.Intervention.Id);
+    }
+
     public static void Wrench_UsesLowRequirement_OnlyWithAnalgesia()
     {
         var cold = Snap.Patient().With("dislocation", BodySite.RightArm, 50).At();

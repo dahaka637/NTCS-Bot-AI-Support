@@ -41,7 +41,9 @@ public sealed class CirculationPack : IProtocolPack
         }),
         // Leitura ausente vale 0: a pressão só conta se a leitura existir.
         new("low_pressure", Tier.C, [BodySite.Body], [NtIds.BloodPressure, NtIds.BloodLoss], (ctx, _) =>
-            ctx.Patient.SitesWith(NtIds.BloodPressure).Any() && ctx.Patient.Body(NtIds.BloodPressure) < 70 && ctx.Patient.Body(NtIds.BloodLoss) < 30 ? 0.5f : 0),
+            // Também com perda de sangue alta: a transfusão (blood_loss, faixa mais alta) vem antes; sem sangue compatível, o soro
+            // segura a pressão (no NT, pressão < 70 alimenta a hipoxemia).
+            ctx.Patient.SitesWith(NtIds.BloodPressure).Any() && ctx.Patient.Body(NtIds.BloodPressure) < 70 ? 0.5f : 0),
     ];
 
     public IReadOnlyList<InterventionDef> Interventions { get; } =
@@ -57,7 +59,7 @@ public sealed class CirculationPack : IProtocolPack
         },
         new()
         {
-            Id = "aed", Treats = [ArrestId, FibrillationId, "increased_heart_rate"], ItemIds = [NtIds.Aed],
+            Id = "aed", Treats = [ArrestId, FibrillationId, "increased_heart_rate"], ItemIds = [NtIds.Aed], ReusableItem = true,
             Formula = SkillFormula.None, RequiredSkill = 0, Benefit = 1, FailureHarm = 0, ApplySeconds = 1,
             RequiredAfflictionIds = [], UsesProfileHandler = true,
             Etr = AedEtr,
@@ -65,7 +67,7 @@ public sealed class CirculationPack : IProtocolPack
         },
         new()
         {
-            Id = "defibrillator", Treats = [ArrestId, FibrillationId], ItemIds = [NtIds.Defibrillator],
+            Id = "defibrillator", Treats = [ArrestId, FibrillationId], ItemIds = [NtIds.Defibrillator], ReusableItem = true,
             Formula = SkillFormula.None, RequiredSkill = 0, Benefit = 1, FailureHarm = 0, ApplySeconds = 1,
             RequiredAfflictionIds = [], UsesProfileHandler = true,
             Etr = DefibrillatorEtr,

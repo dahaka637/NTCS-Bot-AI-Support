@@ -1,7 +1,11 @@
 namespace BotMedic.Core;
 
-/// <summary>Um paciente que precisa de atendimento, como o despacho o vê.</summary>
-public sealed record PatientSlot(int PatientId, float MaxThreat, TriageCategory Category, float X, float Y, int? Owner, bool OwnerApplying);
+/// <summary>
+/// Um paciente que precisa de atendimento, como o despacho o vê. <c>OwnerApplying</c>: o dono está assegurando, aplicando ou
+/// conferindo. <c>OwnerWorking</c>: o dono já passou da aproximação (busca o item, se posiciona, aplica).
+/// </summary>
+public sealed record PatientSlot(int PatientId, float MaxThreat, TriageCategory Category, float X, float Y, int? Owner, bool OwnerApplying,
+    bool OwnerWorking = false);
 
 /// <summary>Um bot que pode atender, como o despacho o vê.</summary>
 public sealed record HelperSlot(int MedicId, float X, float Y, float MedicalSkill, Mandate Mandate, bool Available);
@@ -29,8 +33,6 @@ public static class Dispatcher
     /// <summary>Custo extra de uma dupla cuja posse expirou há pouco (penalidade, não exclusão).</summary>
     public const float ExpiredPenaltyUnits = 5000f;
 
-    /// <summary>Um ajudante Full a este custo ou menos cobre o paciente, e então não-médicos não são usados.</summary>
-    public const float NonMedicCoverUnits = 1500f;
 
     /// <summary>Paciente → médico. <paramref name="penalty"/>(médico, paciente) soma custo (ex.: dupla expirada).</summary>
     public static IReadOnlyDictionary<int, int> Assign(IReadOnlyList<PatientSlot> patients, IReadOnlyList<HelperSlot> helpers,
@@ -38,9 +40,12 @@ public static class Dispatcher
     {
         var assignments = new Dictionary<int, int>();
         var busyWithOthers = new HashSet<int>();
+        // Quem tem ameaça imediata à própria vida cuida de si antes de socorrer outro (e não conta como médico livre).
+        var inOwnDanger = patients.Where(p => p.Category == TriageCategory.Immediate).Select(p => p.PatientId).ToHashSet();
         foreach (var patient in patients.OrderByDescending(p => p.MaxThreat).ThenBy(p => p.PatientId))
         {
-            bool Usable(HelperSlot h) => h.Available && !excluded(h.MedicId, patient.PatientId) && (h.MedicId == patient.PatientId || !busyWithOthers.Contains(h.MedicId));
+            bool Usable(HelperSlot h) => h.Available && !excluded(h.MedicId, patient.PatientId)
+                && (h.MedicId == patient.PatientId || !busyWithOthers.Contains(h.MedicId) && !inOwnDanger.Contains(h.MedicId));
 
             // O dono no meio da aplicação fica até conferir a evidência, mesmo que o mandato não cubra mais o paciente
             // (ex.: depois do torniquete o paciente cai para Minor); trocar agora perderia a evidência.
@@ -55,13 +60,17 @@ public static class Dispatcher
                 .Where(Usable)
                 .Select(h => (Helper: h, Cost: Cost(h, patient, penalty)))
                 .ToList();
-            var fullCovers = eligible.Any(e => e.Helper.Mandate == Mandate.Full && e.Cost <= NonMedicCoverUnits);
-            eligible = eligible.Where(e => Allowed(e.Helper, patient, fullCovers)).OrderBy(e => e.Cost).ThenBy(e => e.Helper.MedicId).ToList();
+            var medicFree = eligible.Any(e => e.Helper.Mandate == Mandate.Full);
+            eligible = eligible.Where(e => Allowed(e.Helper, patient, medicFree)).OrderBy(e => e.Cost).ThenBy(e => e.Helper.MedicId).ToList();
             if (eligible.Count == 0) continue;
 
             var chosen = eligible[0];
+            // O dono fica se já estiver trabalhando no paciente (buscar item, aplicar) ou se o outro não custar menos da metade:
+            // trocar pela distância de quem saiu para buscar um item fazia o paciente passar de mão em mão. Médico dono nunca cede
+            // para não-médico.
             if (patient.Owner is { } owner && eligible.FirstOrDefault(e => e.Helper.MedicId == owner) is { Helper: not null } current
-                && chosen.Cost >= StealFactor * current.Cost)
+                && (patient.OwnerWorking || chosen.Cost >= StealFactor * current.Cost
+                    || current.Helper.Mandate == Mandate.Full && chosen.Helper.Mandate != Mandate.Full))
                 chosen = current;
 
             assignments[patient.PatientId] = chosen.Helper.MedicId;
@@ -76,10 +85,11 @@ public static class Dispatcher
         + (helper.MedicId == patient.PatientId ? SelfPenaltyUnits : 0)
         + (penalty?.Invoke(helper.MedicId, patient.PatientId) ?? 0);
 
-    private static bool Allowed(HelperSlot helper, PatientSlot patient, bool fullCovers) => helper.Mandate switch
+    /// <summary>Não-médico em outro paciente: só ameaça à vida, e só quando nenhum médico (ou substituto) está livre para ele.</summary>
+    private static bool Allowed(HelperSlot helper, PatientSlot patient, bool medicFree) => helper.Mandate switch
     {
         Mandate.Full => true,
-        Mandate.LifeSavingOnly => helper.MedicId == patient.PatientId || patient.Category == TriageCategory.Immediate && !fullCovers,
+        Mandate.LifeSavingOnly => helper.MedicId == patient.PatientId || patient.Category == TriageCategory.Immediate && !medicFree,
         Mandate.SelfOnly => helper.MedicId == patient.PatientId,
         _ => false,
     };

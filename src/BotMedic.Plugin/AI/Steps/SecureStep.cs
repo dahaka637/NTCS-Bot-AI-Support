@@ -40,11 +40,15 @@ internal sealed class SecureStep : IStepHandler
 
     /// <summary>Paciente incapacitado num compartimento perigoso ou com o traje sem oxigênio.</summary>
     internal static bool Needed(Character medic, Character patient) =>
-        patient != medic && patient.IsIncapacitated && (HullUnsafe(medic, patient) || SuitWithoutOxygen(patient) is not null);
+        patient != medic && Incapacitated(patient) && (HullUnsafe(medic, patient) || SuitWithoutOxygen(patient) is not null);
 
     /// <summary>Paciente incapacitado com o traje sem oxigênio, fora da espera depois de uma busca sem tanque.</summary>
     internal static bool SuitNeedsAir(StepContext ctx) =>
-        ctx.Patient != ctx.Medic && ctx.Patient.IsIncapacitated && ctx.Now >= ctx.Session.SuitRetryAt && SuitWithoutOxygen(ctx.Patient) is not null;
+        ctx.Patient != ctx.Medic && Incapacitated(ctx.Patient) && ctx.Now >= ctx.Session.SuitRetryAt && SuitWithoutOxygen(ctx.Patient) is not null;
+
+    /// <summary>Com a tolerância do coordenador: o paciente em parada não sai do passo só porque "acordou" por um instante.</summary>
+    private static bool Incapacitated(Character patient) =>
+        Runtime.Round?.RecentlyIncapacitated(patient, RoundCoordinator.Now) ?? patient.IsIncapacitated;
 
     public void Enter(StepContext ctx)
     {
@@ -161,13 +165,24 @@ internal sealed class SecureStep : IStepHandler
 
     private static StepResult Drag(StepContext ctx)
     {
+        var session = ctx.Session;
+        // Antes de começar, o médico entra no compartimento do paciente: "ir até o seguro" termina assim que ele está lá
+        // dentro, e do lado de fora da porta o arrasto acabava na hora, sem mover o paciente.
+        if (session.SafeHullId is null && ctx.Patient.CurrentHull is { } patientHull && ctx.Medic.CurrentHull != patientHull)
+        {
+            if (ctx.Medic.SelectedCharacter == ctx.Patient) ctx.Medic.DeselectCharacter();
+            var enter = ctx.RunChild($"enter:{patientHull.ID}", () =>
+                new AIObjectiveGoTo(patientHull, ctx.Medic, ctx.Manager, repeat: false, getDivingGearIfNeeded: true, ctx.PriorityModifier));
+            // Sem conseguir entrar, trata onde o paciente está.
+            if (enter == ChildState.Failed) session.SafeHullId = patientHull.ID;
+            return StepResult.Running();
+        }
         if (ctx.Medic.SelectedCharacter != ctx.Patient)
         {
             ctx.Medic.SelectCharacter(ctx.Patient);
             return StepResult.Running();
         }
 
-        var session = ctx.Session;
         if (session.SafeHullId is null)
         {
             var target = NearestSafeHull(ctx.Medic, ctx.Patient) ?? ctx.Patient.CurrentHull;

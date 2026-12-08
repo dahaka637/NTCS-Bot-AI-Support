@@ -65,6 +65,8 @@ Paciente morto → `None`, sem achados. As **faixas de ameaça** do seletor usam
    6. **gate de risco:** (1 − P) × `FailureHarm` > **0,05**;
    7. item exigido ausente ou não pronto (`Ready = false`), ou ETR inviável (a função `Etr` devolveu `null`).
 3. **Faixas:** só disputam os candidatos da **faixa de ameaça mais alta que tenha pelo menos um candidato viável**.
+   - **Sangramento coberto:** um achado do grupo M com uma intervenção que o trata confirmada (`Triggered`) no mesmo local há menos de **15 s** conta na faixa mais baixa. Cada local recebe o primeiro curativo antes de um segundo curativo no mesmo lugar.
+   - **Espera curta:** um candidato bloqueado só pelo lockout que se abre em até **3 s**, ou só por uma ferramenta reutilizável em recarga (`Ready = false` com carga; sem bateria não conta), é pontuado como se viável. Se ele for melhor que o escolhido (faixa mais alta, ou a mesma faixa com pontuação acima de 1,25 × a dele) e o escolhido exigir mais de **3 s** até a mão (ou não houver escolhido), a seleção não escolhe nada e sinaliza `Waiting`: o socorrista fica com o paciente e seleciona de novo a cada 0,5 s, por no máximo **5 s** seguidos; depois segue com a melhor opção disponível. Exemplo: ventilar a parada respiratória a cada 2 s em vez de ir ao armário.
 4. **Pontuação** dentro da faixa = ameaça × `Benefit` × P ÷ (1 + `SecondsToHand` + `ApplySeconds`) × peso do tier.
    - **Intervenções com ETR** (as que definem `Etr`): pontuação = ameaça ÷ (1 + ETR) × peso do tier. `Benefit` e P já estão dentro do ETR (§5).
    - **Item contaminado** (`Contaminated`) divide a pontuação por 2.
@@ -137,7 +139,7 @@ Paciente morto → `None`, sem achados. As **faixas de ameaça** do seletor usam
 | `fibrillation` | circulation | C | Body | `fibrillation` ≥ 1 → **0,9** se houve parada nos últimos 60 s; senão clamp(fibrillation/40; 0,3; 0,8) |
 | `increased_heart_rate` | circulation | C | Body | `increasedheartrate` ≥ 50 → clamp(valor/100 × 0,6; 0,3; 0,6) |
 | `blood_loss` | circulation | C | Body | `bloodloss` ≥ 45 → 0,9; ≥ 30 → 0,6; ≥ 15 → 0,3 |
-| `low_pressure` | circulation | C | Body | leitura de `bloodpressure` **presente** e < 70, com `bloodloss` < 30 → 0,5 |
+| `low_pressure` | circulation | C | Body | leitura de `bloodpressure` **presente** e < 70 → 0,5 (com perda de sangue alta, a transfusão vem antes pela faixa; sem sangue compatível, o soro segura a pressão) |
 | `respiratory_arrest` | airway | A | Body | `respiratoryarrest` > 0,1 → **0,95** |
 | `pneumothorax` | airway | R | Body | `pneumothorax` ≥ 10 → clamp(valor/40; 0,3; 0,9) |
 | `tamponade` | airway | C | Body | `tamponade` ≥ 10 → clamp(valor/40; 0,3; 0,9) |
@@ -185,7 +187,7 @@ Colunas:
 | `wrench_cold` | dislocation | idem | Linear 60 | 0,9 / 0,5 | 2 / 0 / 0 | não | — | — |
 | `head_bandage` | neck_fracture | `antibleeding1`, `antibleeding2` | Linear 10 | 0,8 / 0,05 | 2 / 0 / 6 | não | — | alvo **Head** |
 | `torso_bandage` | rib_fracture | `antibleeding1`, `antibleeding2` | Linear 10 | 0,8 / 0,05 | 2 / 0 / 6 | não | — | alvo **Torso** |
-| `morphine` | severe_pain | `antidama1` | VanillaXml 50 | 0,7 / 0,2 | 2 / 20 / 60 | **sim** | — | `opiateoverdose` > 20; `analgesia` > 40 |
+| `morphine` | severe_pain, dislocation (a analgesia libera `wrench_analgesic`; aplicada no corpo) | `antidama1` | VanillaXml 50 | 0,7 / 0,2 | 2 / 20 / 60 | **sim** | — | `opiateoverdose` > 20; `analgesia` > 40 |
 | `ointment` | burn | `ointment` | Linear 10 | 0,6 / 0 | 2 / 0 / 10 | não | — | — |
 | `tweezers` | foreign_body | `tweezers` | Linear 30 | 0,6 / 0,3 | 3 / 0 / 10 | não | **Delayed** | sem ferida aberta (`gunshotwound`/`explosiondamage` ≥ 1) |
 | `rebandage` | dirty_bandage | `antibleeding1`, `antibleeding2` | Linear 10 | 0,8 / 0,05 | 2 / 0 / 6 | não | — | — (a bandagem nova remove a suja) |
@@ -197,6 +199,7 @@ Colunas:
 - **Depois da `remove_tourniquet`:** a tesoura retira as bandagens do membro. O gesso nunca é retirado, porque a intervenção é bloqueada quando há gesso. Se o sangramento voltar, `limb_bleeding` reaparece e leva a `bandage`/`plastiseal`.
 - **Intervenções sem item** (`cpr`) não reservam nada.
 - **Conteúdo exigido por item** (`RequiredContent`, item → conteúdo; validado como os demais IDs, e só o item afetado sai se o conteúdo não existir): `bvm` → `oxygentank` (em `bvm_oxygen`) ou `oxygenitetank` (em `bvm_oxygenite`); `antisepticspray` → `antiseptic` (em `ointment_infection`).
+- **Item reutilizável** (`ReusableItem`: não se gasta no uso): `wrench_analgesic`, `wrench_cold`, `aed`, `defibrillator`, `bvm_oxygen`, `bvm_oxygenite`, `remove_tourniquet`, `tweezers`. Na coleta em lote, o socorrista leva no máximo uma unidade desses itens.
 - **Dependem do handler do perfil** (`UsesProfileHandler`; desativadas quando o NT fica "sem resposta"): todas, **exceto** `antibiotic_glue`, `naloxone`, `bvm_oxygen`, `bvm_oxygenite`, `morphine` (efeito só de XML) e `cpr` (mecânica do jogo).
 
 ## 9. Sangue

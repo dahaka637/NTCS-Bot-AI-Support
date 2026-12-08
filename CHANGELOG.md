@@ -52,5 +52,17 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versioname
 - Falas de continuidade, em português ou inglês conforme o idioma do jogo, com intervalo mínimo por fala: intervenção imediata, item em falta, cirurgia necessária, paciente inalcançável.
 - README com instalação, configurações, comandos, limitações e matriz de multiplayer.
 - Médico substituto ([ADR-0014](docs/adr/0014-medico-substituto.md)): sem médico bot disponível na equipe, o bot com mais medicina atende como médico.
+- Médico primeiro ([ADR-0015](docs/adr/0015-medico-primeiro.md)): com médico livre, ele atende o ferido grave mesmo longe; o não-médico só socorre outro sem médico livre, e só no que ameaça a vida. Quem já está trabalhando no paciente não o perde por distância. Uma viagem ao armário traz todos os itens necessários de lá. O socorro não é mais recusado a quem feriu o socorrista por acidente.
+- Ferido grave com vários problemas: na parada respiratória, o médico espera a nova dose ou a recarga do Ambu (no máximo 5 s seguidos) em vez de ir ao armário; sem sangue compatível, o soro segura a pressão; cada sangramento recebe o primeiro curativo antes de um segundo curativo no mesmo lugar; ao trocar o socorrista, as reservas do anterior são liberadas na hora (o único desfibrilador ficava preso por 60 s); veto por "paciente fugindo" dura 5 s, não 30; bot fugindo ou em combate não recebe paciente.
+
+- Luxação: sem skill para a redução a frio, o médico dá o analgésico antes e então usa a chave.
+- "Nada acionável" vale para toda a equipe por 30 s (salvo quem tem bem mais medicina): os médicos não se revezam mais indo até um paciente sem nada a fazer.
+- Smoke com granada (`BOTMEDIC_SMOKE=granada tools/smoke-server.sh`): tripulante sozinho numa sala longe de todos, linha do tempo completa do atendimento.
 - Traje sem oxigênio no paciente desmaiado: além de trocar o tanque que estiver à mão, o bot tira o traje onde há ar para respirar ou busca um tanque no submarino (nunca o de outro traje).
 - Smoke no servidor dedicado com os cenários de hemorragia, paciente morto, parada cardíaca, arrasto, não-médicos, configurações, NT sem resposta e degradação.
+
+### Corrigido
+- **Autocuidado nunca funcionava:** o atendimento de si mesmo ficava parado na aproximação (o "ir até" do jogo com o próprio bot como alvo não termina). Nenhum bot se tratava sozinho; agora o autocuidado pula a aproximação.
+- Arrasto: do lado de fora da porta, "ir até o compartimento seguro" terminava na hora sem mover o paciente; agora o médico entra no compartimento do paciente antes.
+- Sob o NT, o paciente em parada "acorda" e "desmaia" a cada atualização: o passo de assegurar (traje, arrasto) tolera 3 s de oscilação.
+- Guardar item no inventário sem a lista de espaços permitidos sempre falhava (o jogo recusa): a coleta em lote nunca levava nada, e pegar um item com as mãos ocupadas também falhava.

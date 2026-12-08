@@ -277,16 +277,19 @@ Uma única política (`PriorityPolicy`), usada pela instância autônoma e pela 
 4. sem ordem `rescue`, paciente em `UnsafeHulls` → só com mandato `Full` e proteção;
 5. paciente-bot sem combate nem busca de segurança ativos;
 6. nenhum hostil ativo no hull do paciente;
-7. `GetDamageDoneByAttacker(alvo) ≤ 0`.
+7. sem combate do socorrista contra o paciente; `GetDamageDoneByAttacker(alvo) ≤ 0` só vale com o paciente de pé ([ADR-0015](adr/0015-medico-primeiro.md): no jogo base, um acidente bastava para recusar socorro pelo resto da rodada).
 
 ### 6.5 Coordenação
 - **Despacho** a 1 Hz:
   1. Pacientes por ameaça decrescente.
   2. Custo = |dx| + 3·|dy| + 20 × max(0; 50 − skill médica).
-  3. O próprio paciente como ajudante custa 1000.
-  4. `LifeSavingOnly` só aceita `Immediate`, e só quando nenhum ajudante `Full` cobre o paciente com custo ≤ 1500; `SelfOnly` só a si mesmo.
-  5. O dono fica, salvo se estiver indisponível ou se outro custar < 50% **e** o dono ainda não estiver aplicando. O dono que está arrastando ou aplicando (passos Secure, Apply e Verify) fica até terminar, mesmo que o mandato dele não cubra mais o paciente; por exemplo, depois do torniquete o paciente cai para `Minor`. O prazo "sem progresso" continua valendo.
+  3. O próprio paciente como ajudante custa 1000. Quem é paciente `Immediate` não socorre outro nem conta como médico livre: cuida de si primeiro.
+  4. `LifeSavingOnly` só aceita `Immediate` de outro, e só se nenhum ajudante `Full` estiver livre para esse paciente ([ADR-0015](adr/0015-medico-primeiro.md)). Nesse caso, a seleção só considera achados com ameaça ≥ 0,8. `SelfOnly` só a si mesmo.
+  5. O dono fica, salvo se estiver indisponível ou se outro custar < 50% **e** o dono ainda estiver na aproximação. Depois dela (busca, posição, aplicação), a distância não tira o paciente do dono. Um dono `Full` nunca cede para quem não é `Full`; um dono não-`Full` sai quando um `Full` fica livre. O dono que está arrastando ou aplicando (passos Secure, Apply e Verify) fica até terminar, mesmo que o mandato dele não cubra mais o paciente; por exemplo, depois do torniquete o paciente cai para `Minor`. O prazo "sem progresso" continua valendo.
   6. Pares `UnreachablePatient` ficam excluídos; pares `ExpiredAssignment` recebem +5000 de custo.
+  7. Para assegurar (arrasto, traje), "incapacitado" vale por 3 s depois da última leitura incapacitada: sob o NT, a vitalidade de quem está em parada oscila em torno de 0. Antes de arrastar, o médico entra no compartimento do paciente.
+  8. Ao trocar o socorrista, a sessão antiga termina (`Cancelled: reatribuído`) e libera as reservas dela. Bot fugindo ou em combate (objetivo atual `FindSafety` ou `Combat`) não entra no despacho.
+  9. "Nada acionável" de um socorrista sem restrição exclui o paciente por 30 s para todo ajudante com skill médica até 10 pontos acima da dele (`NothingActionableBoard`): a falta de item é do submarino. A marca cai quando o paciente muda (piora, desmaia, troca de compartimento seguro/perigoso).
 - **Médico substituto** ([ADR-0014](adr/0014-medico-substituto.md)): antes de cada despacho, por equipe, se nenhum bot médico pela profissão estiver vivo e consciente, o bot com mais skill médica age como médico (mandato `Full`, prioridade de médico). O posto só troca para quem tiver mais de 10 pontos de skill a mais e acaba quando um médico volta. Sem `botmedic.nonmedic`, não há substituto.
 - **Reservas:** de `Item` exato, TTL de 60 s. Antes de criar a busca, de pegar e de aplicar, confere-se:
   - o dono na raiz não é outro personagem;
@@ -297,7 +300,7 @@ Uma única política (`PriorityPolicy`), usada pela instância autônoma e pela 
 
   | Tipo | Escopo | TTL | Quem lê |
   |---|---|---|---|
-  | `UnreachablePatient` | médico, paciente | 30 s | `IsValidTarget` e despacho (exclui) |
+  | `UnreachablePatient` | médico, paciente | 30 s; 5 s para veto passageiro (paciente fugindo ou em combate, hostil por perto) | `IsValidTarget` e despacho (exclui) |
   | `UnreachableItem` | médico, item | 30 s | `ItemFinder` (o item some das opções daquele médico) |
   | `ExpiredAssignment` | médico, paciente | 30 s | despacho (penalidade de +5000) |
 

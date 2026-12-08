@@ -18,6 +18,7 @@ Cada ADR registra **uma** decisão: contexto, decisão, alternativas e consequê
 | [0012](0012-runner-de-testes-proprio.md) | Runner de testes próprio, sem pacotes | Aceita |
 | [0013](0013-passos-como-handlers.md) | Passos de execução como handlers plugáveis | Aceita |
 | [0014](0014-medico-substituto.md) | Médico substituto quando a equipe fica sem médico | Aceita |
+| [0015](0015-medico-primeiro.md) | Médico primeiro; não-médico só como primeiro socorrista | Aceita |
 
 ## Modelo
 ```

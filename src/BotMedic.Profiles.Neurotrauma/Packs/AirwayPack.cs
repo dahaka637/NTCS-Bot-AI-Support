@@ -59,7 +59,7 @@ public sealed class AirwayPack : IProtocolPack
     // Só XML no NT: sem handler do mod. O tanque precisa estar dentro do ambu.
     private static InterventionDef Bvm(string id, string tank, float benefit, string missingTank) => new()
     {
-        Id = id, Treats = [RespiratoryArrestId], ItemIds = [NtIds.Bvm],
+        Id = id, Treats = [RespiratoryArrestId], ItemIds = [NtIds.Bvm], ReusableItem = true,
         Formula = SkillFormula.None, RequiredSkill = 0, Benefit = benefit, FailureHarm = 0, ApplySeconds = 1, RedoseSeconds = 2,
         RequiredAfflictionIds = [NtIds.OxygenLow, NtIds.RespiratoryArrest],
         RequiredContent = new Dictionary<string, string> { [NtIds.Bvm] = tank },

@@ -12,6 +12,77 @@ public static class SelectorTests
         Check.Equal("tourniquet", r.Chosen!.Intervention.Id);
     }
 
+    public static void LifeSavingOnly_DoesNotFallBackToMinorWork()
+    {
+        // Sem torniquete: o médico faz o que dá (luxação); o leigo socorrendo outro só cuida do que ameaça a vida.
+        var s = Snap.Patient().With("arterialcut", BodySite.LeftArm, 20).With("dislocation", BodySite.RightArm, 50).WithBody("analgesia", 10).At();
+        Check.True(Sel(s, Fx.Medic(), Fx.InHand("wrench")).Chosen?.Intervention.Id.StartsWith("wrench") == true);
+        Check.True(Sel(s, Fx.Medic(isMedic: false) with { LifeSavingOnly = true }, Fx.InHand("wrench")).Chosen is null);
+        Check.Equal("tourniquet", Sel(s, Fx.Medic(isMedic: false) with { LifeSavingOnly = true }, Fx.InHand("wrench"), Fx.InHand("tourniquet", 101)).Chosen?.Intervention.Id);
+    }
+
+    public static void TreatedBleeding_OtherSiteGoesFirst()
+    {
+        // Curativo eficaz há 1 s na perna esquerda: a direita, ainda sem curativo, vem antes de um segundo curativo na esquerda.
+        var h = new DoseHistory();
+        h.MarkTriggered(h.Record(1, 1, "bandage", BodySite.LeftLeg, 0, 2, 0).Id, 0);
+        var s = Snap.Patient().With("bleeding", BodySite.LeftLeg, 60).With("bleeding", BodySite.RightLeg, 40).At(1);
+        var r = TreatmentSelector.Select(Assessor.Assess(s, Fx.Nt.Conditions, null), Fx.Medic(), [Fx.InHand("antibleeding2"), Fx.InHand("antibleeding1", 101)], h, 1, null, Fx.Nt);
+        Check.Equal(BodySite.RightLeg, r.Chosen!.Site);
+    }
+
+    public static void WaitsForVentilation_InsteadOfFarTrip()
+    {
+        // Parada respiratória, Ambu na mão usado há 1 s (nova dose em 2 s): esperar é melhor que ir buscar sangue longe.
+        var h = new DoseHistory();
+        h.MarkTriggered(h.Record(1, 1, "bvm_oxygen", BodySite.Body, 0, 2, 0).Id, 0);
+        var s = Snap.Patient().WithBody("respiratoryarrest", 100).WithBody("bloodloss", 60).Unconscious().At(1);
+        var r = TreatmentSelector.Select(Assessor.Assess(s, Fx.Nt.Conditions, null), Fx.Medic(),
+            [Fx.InHand("bvm", 100, ["oxygentank"]), Fx.InWorld("antibloodloss2", 14, 201)], h, 1, null, Fx.Nt);
+        Check.True(r.Chosen is null && r.Waiting);
+    }
+
+    public static void DoesNotWait_WhenOtherWorkIsAtHand()
+    {
+        var h = new DoseHistory();
+        h.MarkTriggered(h.Record(1, 1, "bvm_oxygen", BodySite.Body, 0, 2, 0).Id, 0);
+        var s = Snap.Patient().WithBody("respiratoryarrest", 100).With("bleeding", BodySite.LeftArm, 60).Unconscious().At(1);
+        var r = TreatmentSelector.Select(Assessor.Assess(s, Fx.Nt.Conditions, null), Fx.Medic(),
+            [Fx.InHand("bvm", 100, ["oxygentank"]), Fx.InHand("antibleeding1", 101)], h, 1, null, Fx.Nt);
+        Check.Equal("bandage", r.Chosen?.Intervention.Id);
+    }
+
+    public static void WaitsForReusableToolCooldown()
+    {
+        // O Ambu do NT zera a condição por ~1 s depois do uso: é espera curta, não motivo para ir ao armário.
+        var s = Snap.Patient().WithBody("respiratoryarrest", 100).With("burn", BodySite.LeftArm, 20).Unconscious().At(1);
+        var bvm = Fx.InHand("bvm", 100, ["oxygentank"]) with { Ready = false };
+        var a = Assessor.Assess(s, Fx.Nt.Conditions, null);
+        var r = TreatmentSelector.Select(a, Fx.Medic(), [bvm, Fx.InWorld("ointment", 14, 201)], new DoseHistory(), 1, null, Fx.Nt);
+        Check.True(r.Chosen is null && r.Waiting);
+        // Passado o teto da espera, segue com o que dá.
+        Check.Equal("ointment", TreatmentSelector.Select(a, Fx.Medic(), [bvm, Fx.InWorld("ointment", 14, 201)], new DoseHistory(), 1, null, Fx.Nt, allowWait: false).Chosen?.Intervention.Id);
+    }
+
+    public static void DoesNotWait_ForShockDeviceWithoutBattery()
+    {
+        var s = Snap.Patient().WithBody("cardiacarrest", 100).With("burn", BodySite.LeftArm, 20).Unconscious().At(1);
+        var aed = Fx.InHand("aed", 100, charges: 0) with { Ready = false };
+        var r = TreatmentSelector.Select(Assessor.Assess(s, Fx.Nt.Conditions, null), Fx.Medic(simplePhysics: true), [aed, Fx.InWorld("ointment", 14, 201)], new DoseHistory(), 1, null, Fx.Nt);
+        Check.False(r.Waiting);
+    }
+
+    public static void DoesNotWait_ForLongLockout()
+    {
+        // Adrenalina dada há 1 s (nova dose em 60 s): não espera; segue com o que dá.
+        var h = new DoseHistory();
+        h.MarkTriggered(h.Record(1, 1, "adrenaline", BodySite.Body, 0, 2, 0).Id, 0);
+        var s = Snap.Patient().WithBody("cardiacarrest", 100).Unconscious().At(1);
+        var r = TreatmentSelector.Select(Assessor.Assess(s, Fx.Nt.Conditions, null), Fx.Medic(), [Fx.InHand("adrenaline", 100), Fx.InWorld("aed", 14, 201, charges: 100)], h, 1, null, Fx.Nt);
+        Check.False(r.Waiting);
+        Check.True(r.Chosen is not null);
+    }
+
     public static void NeverTourniquetOnHeadOrTorso()
     {
         var r = Sel(Snap.Patient().With("arterialcut", BodySite.Head, 20).At(), Fx.Medic(), Fx.InHand("tourniquet"));

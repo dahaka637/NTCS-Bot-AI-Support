@@ -14,6 +14,9 @@ public sealed class FailureMemory
     /// <summary>Validade usada para as falhas de alcance e de expiração.</summary>
     public const double TtlSeconds = 30;
 
+    /// <summary>Validade de um veto passageiro (paciente fugindo ou em combate, hostil por perto): logo vale tentar de novo.</summary>
+    public const double TransientTtlSeconds = 5;
+
     /// <summary>Espera antes de o médico reavaliar um paciente em que não havia nada acionável.</summary>
     public const double NothingActionableTtlSeconds = 10;
 

@@ -22,7 +22,8 @@ v1 completa no código (20 tarefas do [plano](docs/plano/2026-12-05-plano-v1.md)
 | Segurança | tirar o paciente desmaiado de compartimento sem ar, alagado, em chamas ou com pressão letal; traje sem oxigênio: trocar o tanque, tirar o traje onde há ar, ou buscar um tanque no submarino |
 
 - Um coordenador por rodada distribui pacientes por gravidade e distância; um único bot atende cada paciente, e os itens são reservados para ninguém buscar o mesmo.
-- O médico atende todos. Se a equipe fica sem médico (morto, desmaiado ou ausente), o bot com mais medicina assume como **médico substituto** e atende tudo. Os demais cuidam de si e socorrem ameaça imediata (ex.: torniquete) quando o médico está longe.
+- O médico atende todos e vai até o ferido grave mesmo longe. Se a equipe fica sem médico (morto, desmaiado ou ausente), o bot com mais medicina assume como **médico substituto**. Os demais cuidam de si e, só quando não há médico livre, socorrem outro em ameaça à vida (torniquete, bandagem em sangramento forte), sem mexer no resto.
+- Quem pega um item no armário leva junto os outros que o paciente precisa agora.
 - Cada aplicação é conferida pelo efeito no NT: sem evidência, a tentativa fica "incerta", nunca "sucesso".
 - O que pede cirurgia é anunciado, não executado.
 - Itens só vêm de armários, do chão ou do próprio bot: nunca do inventário de um jogador.
@@ -87,7 +88,7 @@ Em cada modo, os cenários são S1 (torniquete), ressuscitação e fratura ([06 
 | [docs/05-padroes-de-engenharia.md](docs/05-padroes-de-engenharia.md) | Regras invioláveis, código, erros, estado, testes, revisão, definição de pronto | Sempre; é o checklist de revisão |
 | [docs/06-estrategia-de-testes.md](docs/06-estrategia-de-testes.md) | Níveis de teste, organização da suíte, **cenários no jogo** (`CEN-xx`) | Ao testar ou validar uma tarefa |
 | [docs/07-roadmap.md](docs/07-roadmap.md) | v1, melhorias e expansões (cirurgia, diagnóstico, perfis) | Ao planejar o próximo passo |
-| [docs/adr/](docs/adr/README.md) | 14 decisões de arquitetura com contexto e alternativas | Para entender **por que** algo é assim |
+| [docs/adr/](docs/adr/README.md) | 15 decisões de arquitetura com contexto e alternativas | Para entender **por que** algo é assim |
 | [docs/plano/2026-12-05-plano-v1.md](docs/plano/2026-12-05-plano-v1.md) | Plano executável da v1: tarefas, arquivos, assinaturas, testes | Durante a implementação |
 | [docs/pesquisa/](docs/pesquisa/) | Fatos do jogo base, do NT CS e do addon antigo, com referências de arquivo e linha | Para checar uma premissa |
 | [docs/historico/](docs/historico/) | Design original com o registro completo do debate (não normativo) | Para ver a história das decisões |
@@ -130,7 +131,8 @@ O deploy gera `LocalMods/BotMedic/`, que é o mod em si e o que vai para o Works
 ## Compilar, testar e implantar
 ```bash
 tools/deploy.sh                                         # builds Client e Server + LocalMods/BotMedic/
-tools/smoke-server.sh                                   # servidor sem interface: rodada com bots e relatório da injeção
+tools/smoke-server.sh                                   # servidor sem interface: rodada com bots e os cenários A a G
+BOTMEDIC_SMOKE=granada tools/smoke-server.sh            # granada em cheio num tripulante sozinho: linha do tempo do atendimento
 dotnet run --project tests/BotMedic.Tests -c Release   # suíte: deve terminar com "N testes, 0 falhas, 0 ignorados"
 # A suíte lê o conteúdo real do jogo e do NT: defina BAROTRAUMA_CONTENT_DIR e NTCS_CONTENT_DIR.
 ```

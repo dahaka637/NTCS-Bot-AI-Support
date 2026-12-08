@@ -46,6 +46,14 @@ internal sealed class TreatmentSession(AssignmentKey key)
     /// <summary>Sem tanque no submarino: só volta a cuidar do traje depois disto.</summary>
     internal double SuitRetryAt;
 
+    /// <summary>Esperando uma opção melhor sair da janela de nova dose: só seleciona de novo a partir daqui.</summary>
+    internal double NextSelectAt;
+
+    internal bool Waiting;
+
+    /// <summary>Início da espera curta atual (teto em <c>AcquireStep.MaxWaitSeconds</c>).</summary>
+    internal double WaitingSince;
+
     internal int CprPumps;
 
     /// <summary>Recomeça para um novo mandato, depois que o anterior terminou.</summary>
@@ -62,5 +70,7 @@ internal sealed class TreatmentSession(AssignmentKey key)
         Secured = false;
         FetchingTank = false;
         SuitRetryAt = 0;
+        NextSelectAt = 0;
+        Waiting = false;
     }
 }

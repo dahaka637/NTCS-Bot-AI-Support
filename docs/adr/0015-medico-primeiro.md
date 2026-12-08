@@ -1,0 +1,25 @@
+# ADR-0015 — Médico primeiro; dono que trabalha não troca; uma viagem leva vários itens
+- **Status:** Aceita (2026-12-08)
+- **Contexto (teste no jogo, reproduzido no servidor):** o jogador explodiu uma granada sozinho numa sala, longe de todos. Um engenheiro com medicina baixa atendeu no lugar do médico livre e, sem torniquete nem Ambu, passou a recolocar ossos enquanto a parada respiratória e o corte arterial seguiam sem tratamento. O jogador morreu. No servidor, com a mesma granada, o médico ficou parado a 22 m por 90 s, quatro bots tomaram o paciente um do outro e o torniquete só entrou 38 s depois da explosão. Causas no código:
+  - com o médico a mais de 15 m, qualquer não-médico podia ficar com o paciente imediato, e ganhava o mais próximo;
+  - o médico nunca assumia: roubar o paciente exige custar menos da metade do dono;
+  - o dono que saía para buscar um item ficava mais longe e perdia o paciente para quem estivesse mais perto, até o médico para um não-médico;
+  - o não-médico dono tratava qualquer achado, inclusive os leves;
+  - cada item exigia uma viagem até o armário (~9 s por bandagem);
+  - o veto copiado do jogo base recusava socorro a quem tivesse ferido o socorrista, mesmo por acidente (granada, tiro perdido), pelo resto da rodada.
+- **Decisão:**
+  - Com médico (ou substituto) livre, o não-médico não fica com paciente de outro, por mais perto que esteja; o médico vai, por mais longe que esteja. Sem médico livre, o não-médico socorre ameaça imediata, como antes (o mais próximo).
+  - O dono que já passou da aproximação (busca o item, se posiciona, aplica) não perde o paciente por distância. Só um médico livre assume de um não-médico; um médico dono nunca cede para um não-médico.
+  - Ao pegar um item num armário, o socorrista leva junto, do mesmo armário, outros itens que o paciente ainda precisa (opções viáveis de qualquer faixa; até 4), na quantidade de aplicações distintas que cada um cobre menos o que ele já carrega. Ferramenta (item que não empilha: chave, desfibrilador, Ambu) só se ele ainda não tiver uma.
+  - O não-médico socorrendo outro só escolhe achados que ameaçam a vida (ameaça ≥ 0,8; `MedicProfile.LifeSavingOnly`). Sem nenhum viável, o resultado é "nada acionável", e o despacho passa o paciente adiante.
+  - Veto de agressor: só enquanto o socorrista tiver um objetivo de combate contra o paciente, ou se o paciente ainda estiver de pé depois de ferir o socorrista.
+- **Alternativas consideradas:**
+  - Não-médico à mão como primeiro socorro com o médico longe: sem dois socorristas no mesmo paciente, o médico nunca vinha enquanto o leigo fosse dono.
+  - Dois socorristas ao mesmo tempo (o leigo estanca enquanto o médico chega): exige posse compartilhada; fica para depois.
+  - Manter o veto do jogo base: um acidente deixa o ferido sem socorro pelo resto da rodada.
+- **Consequências:**
+  - (+) O médico vai ao paciente grave mesmo longe, e fica com ele.
+  - (+) O leigo não gasta o tempo do paciente com o que não salva.
+  - (+) Menos viagens ao armário.
+  - (−) Com o médico livre e longe, um leigo ao lado do ferido espera o médico chegar.
+- **Referências:** [02 §6.4 e §6.5](../02-arquitetura.md#65-coordenação); `src/BotMedic.Core/Coordination/Dispatcher.cs`; [registro de testes](../testes/registro.md).

@@ -8,6 +8,8 @@ public sealed record Candidate(InterventionDef Intervention, Finding Finding, Bo
 
 /// <summary>
 /// Resultado da seleção. <c>Ranked</c> traz os candidatos viáveis da faixa vencedora, em ordem de pontuação;
-/// <c>Rejected</c>, cada rejeição com o motivo. <c>Escalation</c> chega na Task 16.
+/// <c>Rejected</c>, cada rejeição com o motivo. <c>Escalation</c> chega na Task 16. <c>Viable</c>: todos os viáveis, de
+/// qualquer faixa. <c>Waiting</c>: sem escolha agora porque uma opção melhor sai da janela de nova dose em segundos.
 /// </summary>
-public sealed record Selection(Candidate? Chosen, IReadOnlyList<Candidate> Ranked, IReadOnlyList<(string Id, string Reason)> Rejected, string? Escalation = null);
+public sealed record Selection(Candidate? Chosen, IReadOnlyList<Candidate> Ranked, IReadOnlyList<(string Id, string Reason)> Rejected, string? Escalation = null,
+    IReadOnlyList<Candidate>? Viable = null, bool Waiting = false);

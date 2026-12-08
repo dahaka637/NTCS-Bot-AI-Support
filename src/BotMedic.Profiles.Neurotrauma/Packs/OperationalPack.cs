@@ -60,8 +60,9 @@ public sealed class OperationalPack : IProtocolPack
         SiteBandage("torso_bandage", "rib_fracture", BodySite.Torso),
         new()
         {
-            // Só XML no NT: sem handler do mod; a entrega leva 20 s.
-            Id = "morphine", Treats = ["severe_pain"], ItemIds = [NtIds.Morphine],
+            // Só XML no NT: sem handler do mod; a entrega leva 20 s. Também trata a luxação: a analgesia libera a redução com a
+            // chave (wrench_analgesic), que sem ela exige skill 60. Sistêmica: um só lockout, qualquer que seja o achado.
+            Id = "morphine", Treats = ["severe_pain", "dislocation"], ItemIds = [NtIds.Morphine], TargetSite = _ => BodySite.Body,
             Formula = SkillFormula.VanillaXml, RequiredSkill = 50, Benefit = 0.7f, FailureHarm = 0.2f,
             ApplySeconds = 2, DeliverySeconds = 20, RedoseSeconds = 60, NeedsModProcessing = true,
             RequiredAfflictionIds = [NtIds.OpiateOverdose, NtIds.Analgesia],
@@ -78,7 +79,7 @@ public sealed class OperationalPack : IProtocolPack
         },
         new()
         {
-            Id = "tweezers", Treats = ["foreign_body"], ItemIds = [NtIds.Tweezers],
+            Id = "tweezers", Treats = ["foreign_body"], ItemIds = [NtIds.Tweezers], ReusableItem = true,
             Formula = SkillFormula.Linear, RequiredSkill = 30, Benefit = 0.6f, FailureHarm = 0.3f, ApplySeconds = 3, RedoseSeconds = 10,
             MaxPatientCategory = TriageCategory.Delayed,
             RequiredAfflictionIds = [NtIds.ForeignBody, NtIds.GunshotWound, NtIds.ExplosionDamage, NtIds.InternalDamage], UsesProfileHandler = true,
@@ -100,7 +101,7 @@ public sealed class OperationalPack : IProtocolPack
 
     private static InterventionDef Wrench(string id, float requiredSkill, Func<BlockerContext, string?> blocker) => new()
     {
-        Id = id, Treats = ["dislocation"], ItemIds = NtIds.Wrenches,
+        Id = id, Treats = ["dislocation"], ItemIds = NtIds.Wrenches, ReusableItem = true,
         Formula = SkillFormula.Linear, RequiredSkill = requiredSkill, Benefit = 0.9f, FailureHarm = 0.5f, ApplySeconds = 2,
         RequiredAfflictionIds = [NtIds.Dislocation, NtIds.Analgesia, NtIds.AfAdrenaline, NtIds.FracturedExtremity], UsesProfileHandler = true,
         Blocker = blocker,

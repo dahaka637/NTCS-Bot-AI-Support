@@ -38,6 +38,9 @@ public sealed record InterventionDef
     /// <summary>A execução depende do handler do mod médico: desativada quando o mod está "sem resposta".</summary>
     public bool UsesProfileHandler { get; init; }
 
+    /// <summary>O item não se gasta no uso (ferramenta: chave, desfibrilador, Ambu): uma unidade basta para várias aplicações.</summary>
+    public bool ReusableItem { get; init; }
+
     /// <summary>Motivo para recusar, ou <c>null</c>.</summary>
     public Func<BlockerContext, string?> Blocker { get; init; } = _ => null;
 
