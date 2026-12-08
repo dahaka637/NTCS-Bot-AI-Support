@@ -71,6 +71,33 @@ public static class ProcedureSelectorTests
         Check.False(chosen.NeedsPropofol);
     }
 
+    private static Assessment OpenArm() => Assessor.Assess(Snap.Patient().With("cut", Arm, 50).With("incision", Arm, 100).Unconscious().At(), [Cut], null);
+
+    public static void OpenAndCannotContinue_ClosesIfAllowed()
+    {
+        // Cirurgião caiu e quem chegou não pode operar: fecha (desenho §7.3), com a sutura à mão.
+        var chosen = Pick(Proc("p"), Ctx(allowed: false, unconscious: true) with { MayClose = true }, OpenArm()).Chosen!;
+        Check.True(chosen.CloseOnly);
+        Check.Equal(Arm, chosen.Site);
+    }
+
+    public static void OpenButMayNotClose_Rejected()
+    {
+        Check.True(Rejected(Pick(Proc("p"), Ctx(allowed: false, unconscious: true), OpenArm()), "não pode operar"));
+        Check.True(Rejected(Pick(Proc("p"), Ctx(allowed: false, unconscious: true, items: false) with { MayClose = true }, OpenArm()), "não pode operar"));
+    }
+
+    public static void ClosedPatient_NeverEmergencyClose() =>
+        Check.True(Rejected(Pick(Proc("p"), Ctx(allowed: false, unconscious: true) with { MayClose = true }, Hurt(true)), "não pode operar"));
+
+    public static void CloseOnly_GoesBeforeEqualFirstAid()
+    {
+        var close = Pick(Proc("p", lifeSaving: false), Ctx(allowed: false, unconscious: true) with { MayClose = true }, OpenArm()).Chosen!;
+        var stable = Assessor.Assess(Snap.Patient().With("bleeding", BodySite.RightArm, 30).At(), Fx.Nt.Conditions, null);
+        var bandage = TreatmentSelector.Select(stable, Fx.Medic(), [Fx.InHand("antibleeding1")], new DoseHistory(), 0, null, Fx.Nt);
+        Check.True(ProcedureSelector.ShouldOperateNow(OpenArm(), bandage, close));
+    }
+
     public static void UnconsciousPatient_NoAnesthesiaNeeded()
     {
         var chosen = Pick(Proc("p", shock: 20), Ctx(unconscious: true), Hurt(true)).Chosen!;

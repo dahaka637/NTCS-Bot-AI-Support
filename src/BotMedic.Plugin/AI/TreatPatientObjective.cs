@@ -184,6 +184,7 @@ internal sealed class TreatPatientObjective : AIObjective
         var category = round.AssessmentOf(patient.ID)?.Category ?? TriageCategory.None;
         return PriorityPolicy.For(new PriorityInput(DutyReader.Mandate(character, objectiveManager), category,
             IsSelf: patient == character, HasExecutableWork: category != TriageCategory.None, IsOrder: false, OrderPriority: 0,
-            RescuerIsMedic: DutyReader.IsMedic(character), YieldToOrderInstance: false, OutsideUnprotected: false));
+            RescuerIsMedic: DutyReader.IsMedic(character), YieldToOrderInstance: false, OutsideUnprotected: false,
+            PatientOpen: session.Surgery is { WasOpen: true }));
     }
 }

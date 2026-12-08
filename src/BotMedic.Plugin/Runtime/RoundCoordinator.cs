@@ -30,6 +30,15 @@ internal sealed class RoundCoordinator
     private const int LivenessThreshold = 3;
 
     private readonly Dictionary<AssignmentKey, TreatmentSession> sessions = new();
+
+    /// <summary>Paciente → última vez que um jogador o tinha selecionado.</summary>
+    private readonly Dictionary<int, double> lastPlayerTouch = new();
+
+    /// <summary>Jogador com o paciente há menos disto: intocável para os bots (desenho da cirurgia §7.3).</summary>
+    private const double PlayerTouchSeconds = 10;
+
+    /// <summary>Cirurgia de jogador (etapa aberta sem cirurgia nossa): intocável enquanto ele interagiu há menos disto.</summary>
+    private const double PlayerSurgerySeconds = 60;
     private readonly Dictionary<int, double> spawnTimes = new();
     private readonly Dictionary<int, (PatientSnapshot Snapshot, Assessment Assessment)> board = new();
     private readonly Queue<int> refreshRequests = new();
@@ -131,6 +140,12 @@ internal sealed class RoundCoordinator
 
     internal IReadOnlyDictionary<int, int> Assignments => assignments;
 
+    /// <summary>O médico tem um paciente aberto em cirurgia (prioridade 80, desenho da cirurgia §7.3).</summary>
+    internal bool Operating(int medicId) => sessions.Values.Any(s => s.Outcome is null && s.Key.MedicId == medicId && s.Surgery is { WasOpen: true });
+
+    /// <summary>Segundos desde que um jogador esteve com o paciente selecionado (tratando, olhando ou arrastando).</summary>
+    internal double SincePlayerTouch(int patientId, double now) => lastPlayerTouch.TryGetValue(patientId, out var at) ? now - at : double.PositiveInfinity;
+
     /// <summary>O paciente entra na próxima fatia de leitura, à frente dos demais.</summary>
     internal void RequestRefresh(int patientId) => refreshRequests.Enqueue(patientId);
 
@@ -211,6 +226,7 @@ internal sealed class RoundCoordinator
                 Close(session, PatientGone(key.PatientId) ? new SessionOutcome(OutcomeKind.Cancelled, "paciente morto")
                     : new SessionOutcome(reason == "concluído" ? OutcomeKind.Completed : OutcomeKind.Cancelled, reason));
         }
+        NotePlayerTouches(now);
         CheckEvidence(now);
         Doses.ExpireUnresolved(now, ExecutionBoundSeconds);
         CheckLiveness();
@@ -235,8 +251,16 @@ internal sealed class RoundCoordinator
             var applying = session?.Step is SessionStep.Secure or SessionStep.Apply or SessionStep.Verify;
             var working = session is not null && session.Step != SessionStep.Approach;
             var prognosis = entry.Assessment.Prognosis ?? Prognosis.Stable;
+            // Aberto pela sessão dona: não muda de mão. Intocável (desenho da cirurgia §7.3): ordem Aguardar; cirurgia de jogador que
+            // ele mexeu há menos de 60 s; jogador com o paciente há pouco, para quem ainda não começou (só olhar a ficha não tira o
+            // médico que já está trabalhando; o cirurgião bot pausa ao lado).
+            var operating = session?.Surgery is { WasOpen: true };
+            var touched = SincePlayerTouch(id, now);
+            var playerSurgery = session?.Surgery is null && touched <= PlayerSurgerySeconds
+                && entry.Snapshot.Readings.Any(r => r.Strength > 0 && ActiveCatalog.SurgicalStageIds.Contains(r.Id));
+            var handsOff = DutyReader.HasWaitOrder(patient) || !operating && (playerSurgery || touched <= PlayerTouchSeconds && !working);
             patients.Add(new PatientSlot(id, entry.Assessment.MaxThreat, entry.Assessment.Category, patient.WorldPosition.X, patient.WorldPosition.Y,
-                owner, applying, working, prognosis.Expectant, prognosis.SecondsToDeath));
+                owner, applying, working, prognosis.Expectant, prognosis.SecondsToDeath, handsOff, operating));
         }
 
         var helpers = new List<HelperSlot>();
@@ -302,6 +326,12 @@ internal sealed class RoundCoordinator
             else actingMedics.Remove(team);
             if (current is { } previous) RefreshTargets(previous);
         }
+    }
+
+    private void NotePlayerTouches(double now)
+    {
+        foreach (var character in Character.CharacterList)
+            if (character.IsPlayer && character.SelectedCharacter is { } selected) lastPlayerTouch[selected.ID] = now;
     }
 
     private static IEnumerable<MedicRescueAllObjective> RescueObjectives(HumanAIController ai) =>

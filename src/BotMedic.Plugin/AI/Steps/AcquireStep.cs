@@ -102,9 +102,13 @@ internal sealed class AcquireStep : IStepHandler
         }
         planned = true;
         if (!ProcedureSelector.ShouldOperateNow(assessment, firstAid, choice)) return null;
-        session.Surgery = new SurgeryState(choice.Procedure.Id, choice.Site, choice.NeedsPropofol, choice.NeedsAnalgesia);
-        ctx.Round.Trace.Add(ctx.Medic.ID, ctx.Patient.ID,
-            $"cirurgia escolhida: {choice.Procedure.Id} em {choice.Site} por {choice.Finding.ConditionId}{(choice.NeedsPropofol ? ", com propofol" : choice.NeedsAnalgesia ? ", com analgesia" : "")}");
+        session.Surgery = new SurgeryState(choice.Procedure.Id, choice.Site, choice.NeedsPropofol, choice.NeedsAnalgesia)
+        {
+            // Quem chegou não pode seguir a cirurgia aberta: só fecha (desenho §7.3).
+            Closing = choice.CloseOnly ? "fechamento de emergência" : null,
+        };
+        ctx.Round.Trace.Add(ctx.Medic.ID, ctx.Patient.ID, $"cirurgia escolhida: {choice.Procedure.Id} em {choice.Site} por {choice.Finding.ConditionId}"
+            + (choice.CloseOnly ? ", só fechar" : choice.NeedsPropofol ? ", com propofol" : choice.NeedsAnalgesia ? ", com analgesia" : ""));
         return StepResult.Advance(SessionStep.Surgery, $"operar: {choice.Procedure.Id}");
     }
 

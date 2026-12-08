@@ -3,13 +3,15 @@ namespace BotMedic.Core;
 /// <summary>
 /// O que a seleção de um procedimento precisa saber do jogo: se este bot pode operar (desenho §7.2), se a rotina de cirurgia
 /// do mod está disponível, o material, o estado do paciente para a anestesia (§7.4) e o que falhou há pouco nele.
+/// <c>MayClose</c>: este bot pode fechar um paciente aberto que não pode operar (médico com mandato completo, §7.3).
 /// </summary>
 public readonly record struct SurgeryContext(bool SurgeonAllowed, bool PortAvailable, bool HasKit, Func<string, bool> HasItem,
     bool Unconscious, bool AnesthesiaSafe, bool PropofolAvailable, bool AnalgesiaPossible, bool PatientIsPlayer,
-    Func<string, bool>? RecentlyFailed = null);
+    Func<string, bool>? RecentlyFailed = null, bool MayClose = false);
 
-/// <summary>O procedimento escolhido, onde, e o preparo de anestesia que ele exige.</summary>
-public sealed record ProcedureChoice(ProcedureDef Procedure, Finding Finding, BodySite Site, bool NeedsPropofol, bool NeedsAnalgesia);
+/// <summary>O procedimento escolhido, onde, e o preparo de anestesia que ele exige. <c>CloseOnly</c>: só fechar (emergência).</summary>
+public sealed record ProcedureChoice(ProcedureDef Procedure, Finding Finding, BodySite Site, bool NeedsPropofol, bool NeedsAnalgesia,
+    bool CloseOnly = false);
 
 public sealed record ProcedureSelection(ProcedureChoice? Chosen, IReadOnlyList<(string Id, string Reason)> Rejected);
 
@@ -36,20 +38,23 @@ public static class ProcedureSelector
                     : procedure.Steps.Any(s => Risky(s, surgeon)) ? "risco de falha alto"
                     : ctx.PatientIsPlayer && !ctx.Unconscious ? "jogador acordado"
                     : null;
-                if (reason is not null)
-                {
-                    rejected.Add((procedure.Id, reason));
-                    continue;
-                }
                 // Acordado, a pele afastada e o osso aberto geram choque traumático; anestesia profunda ou inconsciência o anulam.
                 // O curto vai com analgesia: o propofol é raro e fica para o longo (AnesthesiaPlan decide igual).
-                if (ctx.Unconscious || ctx.AnesthesiaSafe) return new ProcedureSelection(new ProcedureChoice(procedure, finding, site, false, false), rejected);
-                if (procedure.ShockLoad < AwakeShockLimit && ctx.AnalgesiaPossible)
-                    return new ProcedureSelection(new ProcedureChoice(procedure, finding, site, false, true), rejected);
-                if (ctx.PropofolAvailable) return new ProcedureSelection(new ProcedureChoice(procedure, finding, site, true, false), rejected);
-                rejected.Add((procedure.Id, "precisa de propofol"));
+                if (reason is null)
+                {
+                    if (ctx.Unconscious || ctx.AnesthesiaSafe) return Chosen(new ProcedureChoice(procedure, finding, site, false, false));
+                    if (procedure.ShockLoad < AwakeShockLimit && ctx.AnalgesiaPossible) return Chosen(new ProcedureChoice(procedure, finding, site, false, true));
+                    if (ctx.PropofolAvailable) return Chosen(new ProcedureChoice(procedure, finding, site, true, false));
+                    reason = "precisa de propofol";
+                }
+                rejected.Add((procedure.Id, reason));
+                // Aberto e este bot não pode seguir (o cirurgião caiu, falta material, anestesia ou habilidade): fecha (§7.3).
+                if (ctx.MayClose && procedure.Open(a.Snapshot, site) && ProcedurePlanner.Close(procedure).Tools.Any(ctx.HasItem))
+                    return Chosen(new ProcedureChoice(procedure, finding, site, false, false, CloseOnly: true));
             }
         return new ProcedureSelection(null, rejected);
+
+        ProcedureSelection Chosen(ProcedureChoice choice) => new(choice, rejected);
     }
 
     /// <summary>
@@ -60,7 +65,8 @@ public static class ProcedureSelector
     public static bool ShouldOperateNow(Assessment a, Selection firstAid, ProcedureChoice choice)
     {
         if (firstAid.Waiting) return false;
-        if (choice.Procedure.LifeSaving) return firstAid.Chosen is not { } urgent || urgent.Finding.Threat < choice.Finding.Threat;
+        // Fechar um paciente aberto é rápido e não espera o paciente estabilizar.
+        if (choice.Procedure.LifeSaving || choice.CloseOnly) return firstAid.Chosen is not { } urgent || urgent.Finding.Threat < choice.Finding.Threat;
         var firstAidBand = firstAid.Chosen is { } chosen ? TreatmentSelector.Band(chosen.Finding.Threat) : -1;
         return a.Category != TriageCategory.Immediate && firstAidBand < TreatmentSelector.Band(choice.Finding.Threat);
     }

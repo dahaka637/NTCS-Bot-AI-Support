@@ -38,7 +38,8 @@ internal static class SurgeryReader
             PropofolAvailable: Has(profile.AnestheticItemId),
             AnalgesiaPossible: profile.CanOperateOn(patient) || Has(profile.AnalgesicItemId),
             PatientIsPlayer: ctx.Patient.IsPlayer,
-            RecentlyFailed: id => ctx.Round.Failures.Has(FailureMemory.FailedProcedure(ctx.Patient.ID, id), ctx.Now));
+            RecentlyFailed: id => ctx.Round.Failures.Has(FailureMemory.FailedProcedure(ctx.Patient.ID, id), ctx.Now),
+            MayClose: DutyReader.Mandate(ctx.Medic, ctx.Manager) == Mandate.Full);
     }
 
     /// <summary>Etapas cirúrgicas presentes (força &gt; 0), em qualquer local.</summary>

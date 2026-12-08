@@ -120,6 +120,7 @@ internal sealed class MedicRescueAllObjective : AIObjectiveRescueAll
         var hasWork = category != TriageCategory.None;
         return PriorityPolicy.For(new PriorityInput(MandatePolicy.For(duty, Runtime.Options), category,
             IsSelf: false, HasExecutableWork: hasWork, IsOrder: isOrder, OrderPriority: isOrder ? objectiveManager.GetOrderPriority(this) : 0,
-            RescuerIsMedic: duty.IsMedic, YieldToOrderInstance: !IsCanonical, OutsideUnprotected: duty.OutsideSub && !duty.HasDivingProtection));
+            RescuerIsMedic: duty.IsMedic, YieldToOrderInstance: !IsCanonical, OutsideUnprotected: duty.OutsideSub && !duty.HasDivingProtection,
+            PatientOpen: Runtime.Round?.Operating(character.ID) == true));
     }
 }

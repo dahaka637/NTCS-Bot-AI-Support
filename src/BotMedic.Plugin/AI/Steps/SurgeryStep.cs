@@ -27,6 +27,9 @@ internal sealed class SurgeryStep : IStepHandler
     /// <summary>Depois de medicar, espera o efeito aparecer antes de medicar de novo.</summary>
     private const double MedicationSeconds = 5;
 
+    /// <summary>Fala de quem começa já fechando (emergência): "fechar a incisão".</summary>
+    private const string CloseSpeechId = "close_incision";
+
     private enum Supply { Ready, Fetching, Missing }
 
     public SessionStep Step => SessionStep.Surgery;
@@ -197,7 +200,7 @@ internal sealed class SurgeryStep : IStepHandler
         }
         else item!.ApplyTreatment(ctx.Medic, ctx.Patient, LimbMap.FindLimb(ctx.Patient, state.Site));
 
-        if (!state.Acted) Speech.Operating(ctx.Medic, ctx.Patient, procedure.Id);
+        if (!state.Acted) Speech.Operating(ctx.Medic, ctx.Patient, state.Closing is null ? procedure.Id : CloseSpeechId);
         state.Acted = true;
         state.PendingStep = step.Id;
         state.ActedAt = ctx.Now;
