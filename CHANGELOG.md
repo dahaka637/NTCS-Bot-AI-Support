@@ -78,5 +78,5 @@ First public release.
 - Server-only package in multiplayer (ADR-0010): only the host or dedicated server installs the mod; clients join without
   downloading anything.
 - For contributors: documentation (vision and requirements, architecture, clinical model, extension guide, engineering
-  standards, testing strategy, roadmap and 20 ADRs), a unit test suite with its own runner, `tools/deploy.sh` and the
+  standards, testing strategy, roadmap and 21 ADRs), a unit test suite with its own runner, `tools/deploy.sh` and the
   dedicated-server smoke tests in `tools/smoke-server.sh`.

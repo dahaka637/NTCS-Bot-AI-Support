@@ -184,7 +184,7 @@ Principles, one line each:
 | [docs/05-engineering-standards.md](docs/05-engineering-standards.md) | Inviolable rules, code, errors, state, tests, review, definition of done | Always; it is the review checklist |
 | [docs/06-testing-strategy.md](docs/06-testing-strategy.md) | Test levels, suite organization, **in-game scenarios** (`CEN-xx`) | When testing or validating a change |
 | [docs/07-roadmap.md](docs/07-roadmap.md) | Improvements and expansions (surgery, diagnosis, profiles) | When planning the next step |
-| [docs/adr/](docs/adr/README.md) | 20 architecture decisions with context and alternatives | To understand **why** something is the way it is |
+| [docs/adr/](docs/adr/README.md) | 21 architecture decisions with context and alternatives | To understand **why** something is the way it is |
 
 **Precedence when documents disagree:** 01 → 02/03 → ADRs.
 
