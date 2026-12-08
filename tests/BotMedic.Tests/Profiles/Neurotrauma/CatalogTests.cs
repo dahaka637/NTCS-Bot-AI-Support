@@ -26,7 +26,7 @@ public static class CatalogTests
 
     public static void AllDefaultIdsAreNonEmptyAndUnique()
     {
-        var ids = Fx.Nt.Interventions.Select(i => i.Id).Concat(Fx.Nt.Conditions.Select(c => c.Id)).ToList();
+        var ids = Fx.Nt.Interventions.Select(i => i.Id).Concat(Fx.Nt.Conditions.Select(c => c.Id)).Concat(Fx.Nt.Procedures.Select(p => p.Id)).ToList();
         Check.Equal(ids.Count, ids.Distinct().Count());
         Check.True(ids.All(s => !string.IsNullOrWhiteSpace(s)));
     }
@@ -40,7 +40,9 @@ public static class CatalogTests
             .SelectMany(f => Regex.Matches(File.ReadAllText(f), "identifier=\"([^\"]+)\"", RegexOptions.IgnoreCase).Select(m => m.Groups[1].Value.ToLowerInvariant()))
             .ToHashSet();
         var needed = Fx.Nt.Conditions.SelectMany(c => c.RequiredAfflictionIds)
-            .Concat(Fx.Nt.Interventions.SelectMany(i => i.RequiredAfflictionIds.Concat(i.ItemIds).Concat(i.RequiredContent.Values)));
+            .Concat(Fx.Nt.Interventions.SelectMany(i => i.RequiredAfflictionIds.Concat(i.ItemIds).Concat(i.RequiredContent.Values)))
+            .Concat(Fx.Nt.Procedures.SelectMany(p => p.RequiredAfflictionIds.Concat(p.Steps.SelectMany(s => s.Tools))))
+            .Concat(Fx.Nt.SurgicalStageIds);
         foreach (var id in needed) Check.True(ids.Contains(id), $"ID ausente no conteúdo instalado: {id}");
     }
 }

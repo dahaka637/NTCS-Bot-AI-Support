@@ -55,6 +55,16 @@ public static class NtIds
     public const string CarotidArterialCut = "carotidarterialcut";
     public const string InternalBleeding = "internalbleeding";
     public const string Gangrene = "gangrene";
+    public const string FracturedSkull = "fracturedskull";
+    public const string SpinalCordInjury = "spinalcordinjury";
+    public const string Stroke = "stroke";
+
+    // Etapas cirúrgicas, por membro (pesquisa/04 §3)
+    public const string SurgeryIncision = "surgeryincision";
+    public const string ClampedBleeding = "clampedbleeding";
+    public const string RetractedSkin = "retractedskin";
+    public const string DrilledBones = "drilledbones";
+    public const string SawedBones = "sawedbones";
 
     // Itens
     public const string Tourniquet = "tourniquet";
@@ -80,6 +90,15 @@ public static class NtIds
     public const string TraumaShears = "traumashears";
     public const string AntisepticSpray = "antisepticspray";
     public const string Antiseptic = "antiseptic";
+
+    // Cirurgia: ferramentas do kit (acionadas pelos botões do NT) e consumíveis
+    public const string AdvScalpel = "advscalpel";
+    public const string AdvHemostat = "advhemostat";
+    public const string AdvRetractors = "advretractors";
+    public const string SurgicalDrill = "surgicaldrill";
+    public const string OsteosynthesisImplants = "osteosynthesisimplants";
+    public const string SpinalImplant = "spinalimplant";
+    public const string Drainage = "drainage";
 
     /// <summary>Ferramentas que reduzem uma luxação.</summary>
     public static readonly string[] Wrenches = ["wrench", "heavywrench", "wrenchhardened", "repairpack"];

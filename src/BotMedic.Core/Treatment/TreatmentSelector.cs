@@ -38,8 +38,8 @@ public static class TreatmentSelector
             foreach (var def in catalog.Interventions.Where(i => i.Treats.Contains(finding.ConditionId)))
                 Evaluate(def, finding, a, m, items, h, now, viable, waiting, rejected, catalog.SurgicalStageIds);
 
-        // Achado do grupo X não se trata aqui: vira um aviso de escalonamento (03 §10).
-        var escalation = a.Findings.Any(f => f.Tier == Tier.X) ? "precisa de cirurgia" : null;
+        // Achado do grupo X, ou que só a cirurgia trata, não se trata aqui: vira um aviso de escalonamento (03 §10).
+        var escalation = a.Findings.Any(f => f.Tier == Tier.X || SurgeryOnly(f, catalog)) ? "precisa de cirurgia" : null;
         if (viable.Count == 0 && waiting.Count == 0) return new Selection(null, [], rejected, escalation);
 
         // Sangramento recém-tratado cai para a faixa mais baixa por alguns segundos: cada local recebe o primeiro curativo
@@ -58,6 +58,9 @@ public static class TreatmentSelector
             return new Selection(null, ranked, rejected, escalation, viable, Waiting: true);
         return new Selection(chosen, ranked, rejected, escalation, viable);
     }
+
+    private static bool SurgeryOnly(Finding f, Catalog catalog) =>
+        catalog.Procedures.Any(p => p.Treats.Contains(f.ConditionId)) && !catalog.Interventions.Any(i => i.Treats.Contains(f.ConditionId));
 
     /// <summary>Achados de sangramento (grupo M) com uma intervenção que os trata confirmada no mesmo local há menos de <see cref="CoverSeconds"/>.</summary>
     private static HashSet<(string, BodySite)> CoveredBleeds(Assessment a, DoseHistory h, double now, Catalog catalog)

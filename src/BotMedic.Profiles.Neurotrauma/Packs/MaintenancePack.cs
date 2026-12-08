@@ -4,7 +4,7 @@ namespace BotMedic.Profiles.Neurotrauma;
 
 /// <summary>
 /// Manutenção e escalonamento (03 §7–8, §10): trocar bandagem suja, tirar o torniquete depois do reparo, tratar ferida
-/// infectada e avisar quando o paciente precisa de cirurgia (achado do grupo X, só informativo).
+/// infectada e avisar quando o paciente precisa de uma cirurgia que o pacote <c>surgery</c> ainda não faz (achado do grupo X, só informativo).
 /// </summary>
 public sealed class MaintenancePack : IProtocolPack
 {
@@ -23,9 +23,7 @@ public sealed class MaintenancePack : IProtocolPack
         new("tourniquet_after_repair", Tier.K, Extremities, [NtIds.Tourniqueted, NtIds.ArterialCut], (ctx, site) =>
             ctx.Patient.Get(NtIds.Tourniqueted, site) >= 1 && ctx.Patient.Get(NtIds.ArterialCut, site) <= 0 ? 0.4f : 0),
         new("infected_wound", Tier.K, Limbs, [NtIds.InfectedWound], (ctx, site) => ctx.Patient.Get(NtIds.InfectedWound, site) >= 20 ? 0.2f : 0),
-        new("needs_surgery", Tier.X, [BodySite.Body],
-            [NtIds.ArterialCut, NtIds.Tourniqueted, NtIds.AorticRupture, NtIds.CarotidArterialCut, NtIds.InternalBleeding, NtIds.Pneumothorax, NtIds.NeedleCatheter, NtIds.Gangrene],
-            (ctx, _) => NeedsSurgery(ctx.Patient) ? InformativeThreat : 0),
+        new("needs_surgery", Tier.X, [BodySite.Body], [NtIds.Gangrene], (ctx, _) => NeedsSurgery(ctx.Patient) ? InformativeThreat : 0),
     ];
 
     public IReadOnlyList<InterventionDef> Interventions { get; } =
@@ -61,12 +59,6 @@ public sealed class MaintenancePack : IProtocolPack
         },
     ];
 
-    /// <summary>Gatilhos de 03 §10.</summary>
-    private static bool NeedsSurgery(PatientSnapshot p) =>
-        Extremities.Any(s => p.Get(NtIds.ArterialCut, s) > 0 && p.Get(NtIds.Tourniqueted, s) >= 1)
-        || p.Max(NtIds.AorticRupture) > 0.1f
-        || p.Max(NtIds.CarotidArterialCut) > 0.1f
-        || p.Max(NtIds.InternalBleeding) >= 20
-        || p.Max(NtIds.Pneumothorax) > 0.1f && p.Max(NtIds.NeedleCatheter) > 20
-        || p.Max(NtIds.Gangrene) >= 15;
+    /// <summary>Gatilhos de 03 §10 que ainda não têm procedimento no pacote <c>surgery</c>.</summary>
+    private static bool NeedsSurgery(PatientSnapshot p) => p.Max(NtIds.Gangrene) >= 15;
 }
