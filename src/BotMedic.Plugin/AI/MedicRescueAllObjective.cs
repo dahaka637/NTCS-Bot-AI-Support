@@ -88,7 +88,8 @@ internal sealed class MedicRescueAllObjective : AIObjectiveRescueAll
             return "outro submarino";
         if (!duty.HasRescueOrder && character.AIController is HumanAIController ai && ai.UnsafeHulls.Contains(target.CurrentHull) && !duty.HasDivingProtection)
             return "compartimento perigoso sem proteção";
-        if (target.AIController is HumanAIController targetAi
+        // Como no jogo base, só vale para o paciente ativo: incapacitado, o "fugir" que ficou no gerenciador dele não conta.
+        if (target != character && !target.IsIncapacitated && target.AIController is HumanAIController targetAi
             && (targetAi.ObjectiveManager.HasActiveObjective<AIObjectiveCombat>() || targetAi.ObjectiveManager.HasActiveObjective<AIObjectiveFindSafety>()))
             return "paciente em combate ou fugindo";
         if (Character.CharacterList.Any(c => c.CurrentHull == target.CurrentHull && !HumanAIController.IsFriendly(character, c) && HumanAIController.IsActive(c)))

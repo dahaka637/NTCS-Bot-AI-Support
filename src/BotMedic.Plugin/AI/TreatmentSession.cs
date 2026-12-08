@@ -39,6 +39,13 @@ internal sealed class TreatmentSession(AssignmentKey key)
     internal float? ChargeBefore;
 
     internal double NextCprCheck;
+
+    /// <summary>Compartimento seguro escolhido pelo passo Secure.</summary>
+    internal int? SafeHullId;
+
+    /// <summary>O passo Secure já rodou neste mandato; evita alternar Secure ↔ Acquire quando não há para onde levar.</summary>
+    internal bool Secured;
+
     internal int CprPumps;
 
     /// <summary>Recomeça para um novo mandato, depois que o anterior terminou.</summary>
@@ -54,5 +61,6 @@ internal sealed class TreatmentSession(AssignmentKey key)
         Before = null;
         ChargeBefore = null;
         CprPumps = 0;
+        Secured = false;
     }
 }

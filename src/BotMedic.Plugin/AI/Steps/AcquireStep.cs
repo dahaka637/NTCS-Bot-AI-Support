@@ -21,6 +21,8 @@ internal sealed class AcquireStep : IStepHandler
     public StepResult Tick(StepContext ctx)
     {
         var session = ctx.Session;
+        // Checado a cada ciclo, não só na chegada: o paciente pode desmaiar ou o compartimento piorar durante o atendimento.
+        if (!session.Secured && SecureStep.Needed(ctx.Medic, ctx.Patient)) return StepResult.Advance(SessionStep.Secure, "assegurar o paciente");
         if (session.Current is null && Choose(ctx) is { } noChoice) return noChoice;
         var chosen = session.Current!;
         if (chosen.Item?.ItemEntityId is not { } itemId) return StepResult.Advance(SessionStep.Position, $"{chosen.Intervention.Id} não usa item");

@@ -4,6 +4,7 @@ namespace BotMedic;
 internal static class StepRegistry
 {
     private static readonly IStepHandler Approach = new ApproachStep();
+    private static readonly IStepHandler Secure = new SecureStep();
     private static readonly IStepHandler Acquire = new AcquireStep();
     private static readonly IStepHandler Position = new PositionStep();
     private static readonly IStepHandler Apply = new ApplyStep();
@@ -14,6 +15,7 @@ internal static class StepRegistry
     internal static IStepHandler For(SessionStep step) => step switch
     {
         SessionStep.Approach => Approach,
+        SessionStep.Secure => Secure,
         SessionStep.Acquire => Acquire,
         SessionStep.Position => Position,
         SessionStep.Apply => Apply,

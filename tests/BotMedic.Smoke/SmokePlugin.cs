@@ -27,12 +27,19 @@ public sealed class SmokePlugin : IBarotraumaPlugin
     private static readonly Identifier Bleeding = "bleeding".ToIdentifier();
     private static readonly Identifier MedicalDoctor = "medicaldoctor".ToIdentifier();
 
-    private enum Phase { Lobby, Starting, ScenarioA, ScenarioB, ScenarioBKilled, ScenarioC, Done }
+    private enum Phase { Lobby, Starting, ScenarioA, ScenarioB, ScenarioBKilled, ScenarioC, ScenarioD, Done }
 
     /// <summary>Tempo para escolher e aplicar a ressuscitação no cenário C.</summary>
     private const double ArrestSeconds = 30;
 
+    private static readonly PropertyInfo EndRoundTimer = typeof(GameServer).GetProperty(nameof(GameServer.EndRoundTimer))!;
+
     private static readonly Identifier CardiacArrest = "cardiacarrest".ToIdentifier();
+
+    /// <summary>Tempo para o médico pegar o traje e arrastar o paciente para fora do compartimento sem oxigênio (cenário D).</summary>
+    private const double SecureSeconds = 75;
+
+    private const double SuitCheckSeconds = 5;
 
     private IDebugConsole? console;
     private ISimpleHookService? hooks;
@@ -42,6 +49,9 @@ public sealed class SmokePlugin : IBarotraumaPlugin
     private Character? patientA;
     private Character? patientB;
     private Character? patientC;
+    private Character? patientD;
+    private Hull? unsafeHull;
+    private double nextSuitCheck;
 
     public void Init()
     {
@@ -65,6 +75,22 @@ public sealed class SmokePlugin : IBarotraumaPlugin
         var now = Environment.TickCount64 / 1000.0;
         if (phaseAt < 0) phaseAt = now;
         var elapsed = now - phaseAt;
+        // Sem clientes, o servidor encerra a rodada por "nenhum jogador de pé" depois de ~120 s; o harness segura a rodada.
+        if (server.GameStarted) EndRoundTimer.SetValue(server, 0f);
+        // Cenário D: quando o paciente desmaia (antes disso ele sai andando), tira o oxigênio do compartimento (segurança 39, abaixo do corte 40).
+        // Água não serve: forçada a cada quadro, vaza pelas portas e alaga o submarino inteiro.
+        if (phase == Phase.ScenarioD && unsafeHull is null && patientD is { IsIncapacitated: true, CurrentHull: { } hull })
+        {
+            unsafeHull = hull;
+            Say($"cenário D: {patientD.Name} desmaiou; compartimento sem oxigênio: {hull.DisplayName}");
+        }
+        if (unsafeHull is not null) unsafeHull.Oxygen = 0;
+        // Sem necessidade, os bots tiram e guardam o traje: repõe enquanto durar o cenário D.
+        if (phase == Phase.ScenarioD && now >= nextSuitCheck)
+        {
+            nextSuitCheck = now + SuitCheckSeconds;
+            GiveDivingSuits();
+        }
         switch (phase)
         {
             case Phase.Lobby when elapsed >= LobbyWaitSeconds:
@@ -75,6 +101,12 @@ public sealed class SmokePlugin : IBarotraumaPlugin
                 break;
             case Phase.Starting when server.GameStarted && elapsed >= RoundWaitSeconds:
                 ReportInjection();
+                // Sem jogadores, todo bot fica em física simplificada (sem ragdoll: sem arrasto nem RCP). Desliga para os testes.
+                foreach (var bot in Bots())
+                {
+                    bot.Params.SimplePhysicsDistanceIndoors = float.MaxValue;
+                    bot.Params.SimplePhysicsDistanceOutdoors = float.MaxValue;
+                }
                 patientA = Patients().FirstOrDefault();
                 Say($"cenário A: {StartBleeding(patientA)}");
                 Next(Phase.ScenarioA, now);
@@ -104,6 +136,28 @@ public sealed class SmokePlugin : IBarotraumaPlugin
                 if (patientC is not null)
                     foreach (var line in BotMedic("PatientLines", patientC.Name)) Say($"cenário C: {line}");
                 Say($"cenário C: simple physics dos médicos: {string.Join(", ", Bots().Where(IsMedic).Select(m => $"{m.Name}={m.AnimController.SimplePhysicsEnabled}"))}");
+                patientD = Patients().Skip(3).FirstOrDefault();
+                Say($"cenário D: {StartArrest(patientD)}");
+                Next(Phase.ScenarioD, now);
+                break;
+            case Phase.ScenarioD when elapsed >= SecureSeconds:
+                Say($"cenário D: paciente {Describe(patientD)}; fora do compartimento sem oxigênio: {patientD?.CurrentHull != unsafeHull}");
+                ReportMedics("cenário D");
+                Say($"cenário D: médicos de traje: {string.Join(", ", Bots().Where(IsMedic).Select(m => $"{m.Name}={HumanAIController.HasDivingSuit(m)}"))}");
+                foreach (var bot in Bots())
+                    foreach (var line in FullTrace(bot).Where(l => patientD is not null && l.Contains(patientD.Name)).Distinct())
+                        Say($"cenário D: rastro de {bot.Name}: {line}");
+                foreach (var medic in Bots().Where(IsMedic))
+                    Say($"cenário D: roupa de {medic.Name}: {string.Join(", ", medic.Inventory.AllItems.Where(i => i.HasTag(Tags.DivingGear)).Select(i => $"{i.Name}[{string.Join("+", i.OwnInventory?.AllItems.Select(c => c.Name) ?? [])}] vestido {medic.HasEquippedItem(i)}"))}");
+                if (patientD is not null)
+                {
+                    foreach (var line in BotMedic("PatientLines", patientD.Name)) Say($"cenário D: {line}");
+                    // O paciente pode ter ficado com um não-médico: mostra o rastro de quem cuidou dele.
+                    foreach (var bot in Bots().Where(b => !IsMedic(b)))
+                        foreach (var line in BotMedic("WhyLines", bot.Name).Where(l => l.Contains(patientD.Name)))
+                            Say($"cenário D: {bot.Name}: {line}");
+                }
+                unsafeHull = null;
                 foreach (var line in BotMedic("StatusLines")) Say($"status: {line}");
                 Finish();
                 break;
@@ -120,7 +174,8 @@ public sealed class SmokePlugin : IBarotraumaPlugin
 
     private static bool IsMedic(Character c) => c.Info?.Job?.Prefab.Identifier == MedicalDoctor;
 
-    private static IEnumerable<Character> Patients() => Bots().Where(c => !IsMedic(c));
+    // Só pacientes no submarino de algum médico: o shuttle desacoplado é outro submarino, e o veto ali é correto.
+    private static IEnumerable<Character> Patients() => Bots().Where(c => !IsMedic(c) && Bots().Any(m => IsMedic(m) && m.Submarine == c.Submarine));
 
     private static string StartBleeding(Character? patient)
     {
@@ -139,6 +194,14 @@ public sealed class SmokePlugin : IBarotraumaPlugin
         if (patient is null || torso is null) return "sem paciente";
         patient.CharacterHealth.ApplyAffliction(torso, AfflictionPrefab.Prefabs[CardiacArrest].Instantiate(100f));
         return $"parada cardíaca em {patient.Name}";
+    }
+
+    // CEN-09: o médico só entra em compartimento perigoso com traje (veto do jogo base).
+    private static void GiveDivingSuits()
+    {
+        foreach (var medic in Bots().Where(IsMedic).Where(m => !HumanAIController.HasDivingSuit(m)))
+            Entity.Spawner.AddItemToSpawnQueue(ItemPrefab.Prefabs["divingsuit"], medic.Inventory, slot: InvSlotType.OuterClothes,
+                onSpawned: suit => Entity.Spawner.AddItemToSpawnQueue(ItemPrefab.Prefabs["oxygentank"], suit.OwnInventory));
     }
 
     private void ReportInjection()
@@ -177,6 +240,15 @@ public sealed class SmokePlugin : IBarotraumaPlugin
         var botMedic = AppDomain.CurrentDomain.GetAssemblies().LastOrDefault(a => a.GetName().Name == "BotMedic");
         var target = botMedic?.GetType("BotMedic.Commands")?.GetMethod(method, BindingFlags.NonPublic | BindingFlags.Static);
         return target?.Invoke(null, args) as IEnumerable<string> ?? [$"BotMedic.Commands.{method} não encontrado"];
+    }
+
+    // O `why` mostra só as 10 últimas linhas; o harness lê o rastro inteiro (Runtime.Round.Trace.ForMedic) por reflexão.
+    private static IEnumerable<string> FullTrace(Character medic)
+    {
+        var botMedic = AppDomain.CurrentDomain.GetAssemblies().LastOrDefault(a => a.GetName().Name == "BotMedic");
+        var round = botMedic?.GetType("BotMedic.Runtime")?.GetField("Round", BindingFlags.NonPublic | BindingFlags.Static)?.GetValue(null);
+        var trace = round?.GetType().GetProperty("Trace", BindingFlags.NonPublic | BindingFlags.Instance)?.GetValue(round);
+        return trace?.GetType().GetMethod("ForMedic", BindingFlags.NonPublic | BindingFlags.Instance)?.Invoke(trace, [(int)medic.ID]) as IEnumerable<string> ?? ["rastro indisponível"];
     }
 
     // Harness fora do produto: identifica o objetivo pelo assembly, sem referenciar o BotMedic.
