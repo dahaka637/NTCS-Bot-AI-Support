@@ -1,0 +1,75 @@
+using BotMedic.Core;
+
+namespace BotMedic.Tests;
+
+public static class ProcedurePlannerTests
+{
+    private const BodySite Arm = BodySite.LeftArm;
+
+    private static ProcedureStep S(string id, Func<PatientSnapshot, BodySite, bool> done, Func<PatientSnapshot, BodySite, bool>? ready = null,
+        bool repeat = false, float shock = 0) => new()
+    {
+        Id = id, Action = StepAction.KitTool, Tools = [id], RequiredSkill = 30, FailureHarm = 0.1f,
+        Done = done, Ready = ready ?? ((_, _) => true), Repeat = repeat, ShockSeconds = shock,
+    };
+
+    // Receita fictícia: abrir (incisão → pinça → afastar), reparar e fechar com a sutura.
+    private static readonly ProcedureDef Repair = new()
+    {
+        Id = "repair", Treats = ["cut"], Site = f => f.Site, RequiredAfflictionIds = [],
+        Indicated = (p, s) => p.Get("cut", s) > 0,
+        Open = (p, s) => p.Get("incision", s) > 0 || p.Get("clamp", s) > 0 || p.Get("retract", s) > 0,
+        Steps =
+        [
+            S("incisao", (p, s) => p.Get("incision", s) >= 1),
+            S("pinca", (p, s) => p.Get("clamp", s) >= 1, (p, s) => p.Get("incision", s) >= 99),
+            S("afastar", (p, s) => p.Get("retract", s) >= 1, (p, s) => p.Get("clamp", s) >= 99, shock: 10),
+            S("sutura", (_, _) => false, (p, s) => p.Get("retract", s) >= 99),
+        ],
+    };
+
+    // A serra repete até o osso chegar a 100.
+    private static readonly ProcedureDef Saw = Repair with
+    {
+        Id = "saw",
+        Steps = [S("serra", (p, s) => p.Get("sawed", s) >= 100, repeat: true, shock: 10), S("sutura", (_, _) => false)],
+    };
+
+    private static PlanState Plan(ProcedureDef procedure, Snap patient) => ProcedurePlanner.Next(procedure, patient.At(), Arm);
+
+    public static void NotIndicatedAndClosed_IsDone() =>
+        Check.Equal(PlanKind.Done, Plan(Repair, Snap.Patient()).Kind);
+
+    public static void FreshPatient_FirstStep() =>
+        Check.Equal("incisao", Plan(Repair, Snap.Patient().With("cut", Arm, 50)).Step?.Id);
+
+    public static void PreviousStageNotMature_Maturing()
+    {
+        var state = Plan(Repair, Snap.Patient().With("cut", Arm, 50).With("incision", Arm, 40));
+        Check.Equal(PlanKind.Maturing, state.Kind);
+        Check.Equal("pinca", state.Step?.Id);
+    }
+
+    public static void MidProcedure_ResumesWhereLeft()
+    {
+        // Outro cirurgião encontra a incisão e a pinça prontas: segue pela terceira etapa.
+        var state = Plan(Repair, Snap.Patient().With("cut", Arm, 50).With("incision", Arm, 100).With("clamp", Arm, 100));
+        Check.Equal(PlanKind.Step, state.Kind);
+        Check.Equal("afastar", state.Step?.Id);
+    }
+
+    public static void RepeatStep_StaysUntilDone() =>
+        Check.Equal("serra", Plan(Saw, Snap.Patient().With("cut", Arm, 50).With("sawed", Arm, 60)).Step?.Id);
+
+    public static void ResolvedButOpen_Closes()
+    {
+        var state = Plan(Repair, Snap.Patient().With("incision", Arm, 100).With("retract", Arm, 100));
+        Check.Equal(PlanKind.Step, state.Kind);
+        Check.Equal("sutura", state.Step?.Id);
+    }
+
+    public static void ShockLoad_SumsShockSeconds() =>
+        Check.Near(34, (Repair with { Steps = [S("a", (_, _) => false, shock: 10), S("b", (_, _) => false, shock: 7)] }).ShockLoad);
+
+    public static void Close_IsTheLastStep() => Check.Equal("sutura", ProcedurePlanner.Close(Repair).Id);
+}
