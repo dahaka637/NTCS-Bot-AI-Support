@@ -53,6 +53,9 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versioname
 - README com instalação, configurações, comandos, limitações e matriz de multiplayer.
 - Médico substituto ([ADR-0014](docs/adr/0014-medico-substituto.md)): sem médico bot disponível na equipe, o bot com mais medicina atende como médico.
 - Itens do corpo de um morto ([ADR-0019](docs/adr/0019-itens-de-corpos.md)): o médico pode usar o material de quem morreu (o kit do cirurgião caído, por exemplo); personagem vivo continua intocável.
+- Toxicologia: calyxanida para a infecção husk, antídotos para cianeto, sufforina, morbusina e deliriumina, antirad para a radiação e o antibiótico sistêmico do NT para a sepse (auditoria das aflições: sob o NT a IA do jogo base não trata nada, e estas não tinham protocolo).
+- O Ambu vazio do armário (o NT o põe sem tanque) é preparado: o médico busca um tanque solto e o põe antes de ventilar; nunca o tanque de um traje.
+- Desacordado afogando, sem ar ou em fogo, sem outro ferimento, entra no despacho (`unsafe_unconscious`) e é assegurado.
 - Cirurgia pelos bots ([ADR-0018](docs/adr/0018-cirurgia-pelos-bots.md)): sem jogador médico em condições, o médico bot opera com o kit cirúrgico do NT, pela mesma rotina dos botões da interface de saúde:
   - reparo arterial sob torniquete, carótida, aorta, sangramento interno, AVC e dreno do tórax;
   - fixação de fraturas de crânio, pescoço, costelas e membro sem gesso, e implante na coluna;
@@ -75,6 +78,11 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versioname
 - Smoke no servidor dedicado com os cenários de hemorragia, paciente morto, parada cardíaca, arrasto, não-médicos, configurações, NT sem resposta e degradação.
 
 ### Corrigido
+- RCP contínua na parada ([ADR-0020](docs/adr/0020-ressuscitacao-continua-e-emergencia.md)): só a reversão da parada e a hemorragia maciça imediata interrompem a massagem; a histerese passa a valer na reavaliação; a consciência que oscila não tira mais a RCP.
+- Paciente esquecido: a ordem Aguardar cede na emergência que o bot não resolve sozinho (só o que salva a vida, nunca cirurgia); a marca "nada acionável" não exclui quem carrega o item que faltou; o despacho só junta a mesma equipe.
+- Escolha revalidada com leitura nova imediatamente antes de aplicar e reavaliada a cada 1 s durante a busca do item.
+- Cirurgia: a pausa do jogador olhando a ficha cede à parada; perigo no compartimento leva a assegurar e retomar; a analgesia passa pelas travas da morfina e entra no mesmo histórico.
+- Paciente na bolsa de estase fica sem achados; a pinça espera o choque traumático cair abaixo de 20; queimadura acima de 50 vira aviso de cirurgia.
 - **Autocuidado nunca funcionava:** o atendimento de si mesmo ficava parado na aproximação (o "ir até" do jogo com o próprio bot como alvo não termina). Nenhum bot se tratava sozinho; agora o autocuidado pula a aproximação.
 - Arrasto: do lado de fora da porta, "ir até o compartimento seguro" terminava na hora sem mover o paciente; agora o médico entra no compartimento do paciente antes.
 - Sob o NT, o paciente em parada "acorda" e "desmaia" a cada atualização: o passo de assegurar (traje, arrasto) tolera 3 s de oscilação.

@@ -20,6 +20,7 @@ v1 completa no código (20 tarefas do [plano](docs/plano/2026-12-05-plano-v1.md)
 | Operacional | bandagem e gesso em fratura, morfina, pomada, pinça |
 | Manutenção | trocar bandagem suja, tirar torniquete depois do reparo, tratar infecção |
 | Cirurgia | reparo arterial, carótida, aorta, sangramento interno, AVC, dreno do tórax, fixação de fraturas (crânio, pescoço, costelas, membro), implante na coluna, amputação do membro necrosado |
+| Toxicologia | infecção husk (calyxanida), venenos (antídotos), radiação (antirad), sepse (antibiótico sistêmico) |
 | Segurança | tirar o paciente desmaiado de compartimento sem ar, alagado, em chamas ou com pressão letal; traje sem oxigênio: trocar o tanque, tirar o traje onde há ar, ou buscar um tanque no submarino |
 
 - Um coordenador por rodada distribui pacientes por gravidade e distância; um único bot atende cada paciente, e os itens são reservados para ninguém buscar o mesmo.
@@ -30,7 +31,7 @@ v1 completa no código (20 tarefas do [plano](docs/plano/2026-12-05-plano-v1.md)
   - com um jogador médico em condições na equipe, a cirurgia é dele, e os bots só estabilizam e avisam;
   - sem ele, o médico bot opera com o kit cirúrgico do NT;
   - não-médico só opera sem médico e com medicina ≥ 60, ou com mais medicina que o médico;
-  - nenhum bot mexe numa cirurgia em andamento (de outro bot ou de jogador), e o bot com a ordem Aguardar fica intocável;
+  - nenhum bot mexe numa cirurgia em andamento (de outro bot ou de jogador), e o bot com a ordem Aguardar fica intocável, salvo desacordado e em risco de vida sem jogador com ele ([ADR-0020](docs/adr/0020-ressuscitacao-continua-e-emergencia.md));
   - o paciente nunca é deixado aberto.
   - Precisa do kit no submarino; procedimentos longos num paciente acordado precisam de propofol.
 - Itens vêm de armários, do chão, do próprio bot ou do corpo de quem morreu: nunca de um personagem vivo, jogador ou bot ([ADR-0019](docs/adr/0019-itens-de-corpos.md)).
