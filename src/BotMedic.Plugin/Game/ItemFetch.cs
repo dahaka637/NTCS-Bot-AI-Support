@@ -22,7 +22,7 @@ internal static class ItemFetch
         round.Ownership.ReportProgress(key, $"acquire:{item.ID}", ctx.Now);
         // Ao alcance (o corpo ao lado do paciente, o armário à frente), pega sem esperar a caminhada terminar: o "ir até" do jogo não
         // termina diante de um corpo (exige interagir com o personagem) nem de um item guardado (a posição dele fica onde foi pego).
-        if (!ctx.Medic.CanInteractWith(item))
+        if (!ItemFinder.CanReach(ctx.Medic, item))
         {
             // Guardado no inventário de alguém (o corpo de quem morreu), o alvo é o portador.
             ISpatialEntity target = ItemFinder.Holder(item) is { } holder ? holder : item;

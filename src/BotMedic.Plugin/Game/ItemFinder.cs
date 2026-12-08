@@ -52,7 +52,7 @@ internal static class ItemFinder
         !item.Removed && item.Condition > 0 && !InBreathingGear(item)
         && (item.GetRootInventoryOwner() is not Character owner || owner == medic || owner.IsDead)
         && !round.Reservations.IsReservedByOther(item.ID, key, now) && !InsideReservedByOther(item, round, key, now)
-        && (!requireReach || medic.CanInteractWith(item));
+        && (!requireReach || CanReach(medic, item));
 
     /// <summary>Dentro de um item reservado por outra dupla (a bateria do AED que outro médico foi buscar).</summary>
     private static bool InsideReservedByOther(Item item, RoundCoordinator round, AssignmentKey key, double now)
@@ -80,6 +80,19 @@ internal static class ItemFinder
     /// onde o item foi pego; vale a do portador.
     /// </summary>
     internal static Vector2 WhereIs(Item item) => Holder(item)?.WorldPosition ?? item.WorldPosition;
+
+    /// <summary>A distância de onde o médico pega algo do corpo de um morto.</summary>
+    private const float CorpseReach = 150;
+
+    /// <summary>
+    /// Ao alcance para pegar. No corpo de um morto, o alcance é a distância e o inventário acessível (o jogo deixa abrir o de quem
+    /// morreu): a checagem do jogo exige interagir com o personagem, o que um corpo nunca permite a um bot (smoke saque, sonda), e
+    /// nada era pego. O resto, a do jogo.
+    /// </summary>
+    internal static bool CanReach(Character medic, Item item) =>
+        Holder(item) is { IsDead: true } corpse
+            ? Vector2.Distance(medic.WorldPosition, corpse.WorldPosition) <= CorpseReach && corpse.IsInventoryAccessibleTo(medic) && !corpse.Inventory.Locked
+            : medic.CanInteractWith(item);
 
     /// <summary>O personagem em cujo inventário (mesmo aninhado) o item está, ou <c>null</c>.</summary>
     internal static Character? Holder(Item item) => item.GetRootInventoryOwner() as Character;
