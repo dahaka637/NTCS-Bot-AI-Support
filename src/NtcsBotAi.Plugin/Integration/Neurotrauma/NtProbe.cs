@@ -63,6 +63,14 @@ internal sealed class NtProbe : IMedicalRuntimeProbe
             $"NT interval: {UpdateIntervalSeconds:0.##} s",
         ];
 
+    /// <summary>Round start: looks again even in reflection mode, since NT may have been reloaded into a new assembly.</summary>
+    public void Rediscover()
+    {
+        var before = Mode;
+        Discover();
+        if (Mode != before) Log.Info("probe", $"probe mode: {Mode}");
+    }
+
     public void RetryIfHeuristic()
     {
         if (Mode == ProbeModes.Reflection) return;

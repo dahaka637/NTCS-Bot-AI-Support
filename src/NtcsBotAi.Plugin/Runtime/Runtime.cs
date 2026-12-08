@@ -50,18 +50,34 @@ internal static class Runtime
     internal static bool IsMultiplayerClient => GameMain.NetworkMember is { IsClient: true };
 
     /// <summary>Turns NtcsBotAi off and records the reason; only the first call counts.</summary>
-    internal static void Degrade(string reason)
+    /// <summary>The circuit breaker degraded the mod: the next round starts fresh (an initialization failure does not).</summary>
+    internal static bool DegradedByBreaker;
+
+    internal static void Degrade(string reason, bool byBreaker = false)
     {
         if (Degraded) return;
         Enabled = false;
         DegradedReason = reason;
+        DegradedByBreaker = byBreaker;
         Log.Warn("degraded", $"degraded mode: {reason}");
+    }
+
+    /// <summary>Round start after a circuit-breaker degradation: the breaker lasts for one round.</summary>
+    internal static void RecoverFromBreaker()
+    {
+        if (!Degraded || !DegradedByBreaker) return;
+        Guard.Reset();
+        Enabled = true;
+        DegradedReason = null;
+        DegradedByBreaker = false;
+        Log.Info("degraded", "circuit breaker reset for the new round");
     }
 
     internal static void Reset()
     {
         Enabled = false;
         DegradedReason = null;
+        DegradedByBreaker = false;
         FactoryHits = 0;
         InjectedBots.Clear();
         Probe = null;

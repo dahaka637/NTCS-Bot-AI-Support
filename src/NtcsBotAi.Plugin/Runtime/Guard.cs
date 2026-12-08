@@ -45,6 +45,6 @@ internal static class Guard
         // The log is throttled per area; the circuit breaker count is not.
         Log.Error(where, "exception caught", ex);
         if (breaker.RecordFailure(Runtime.RealTime))
-            Runtime.Degrade($"more than {BreakerLimit} exceptions in {BreakerWindowSeconds} s (the last in \"{where}\")");
+            Runtime.Degrade($"more than {BreakerLimit} exceptions in {BreakerWindowSeconds} s (the last in \"{where}\")", byBreaker: true);
     }
 }

@@ -27,6 +27,7 @@ internal sealed class TreatPatientObjective : AIObjective
     {
         public AIObjective Objective { get; } = objective;
         public ChildState State = ChildState.Running;
+        public int BestBucket = int.MaxValue;
     }
 
     public TreatPatientObjective(Character medic, Character patient, AIObjectiveManager manager, RoundCoordinator round, float priorityModifier)
@@ -50,6 +51,12 @@ internal sealed class TreatPatientObjective : AIObjective
         round.Trace.Add(medic.ID, patient.ID, "owned by another");
         Abandon = true;
     }
+
+    /// <summary>
+    /// Steps keep ticking while a walk runs: the fetch recheck, the drag revalidation and the surgery supply fetch rely on it.
+    /// Children are created once per key (<see cref="RunChild"/>) and cancelled when a step exits.
+    /// </summary>
+    protected override bool ConcurrentObjectives => true;
 
     public override Identifier Identifier { get; set; } = "ntcsbotai.treat".ToIdentifier();
 
@@ -102,11 +109,18 @@ internal sealed class TreatPatientObjective : AIObjective
         if (!IsCurrent) return;
         round.Ownership.Suspend(key, RoundCoordinator.Now);
         if (character.SelectedCharacter == patient) character.DeselectCharacter();
+        FullPhysics.Release(character);
         round.Trace.Add(key.MedicId, key.PatientId, "suspended: the bot went to another task");
     }
 
     internal void CancelChildren()
     {
+        // The game stops movement only when a walk completes or is abandoned; one dropped half-way would keep steering the bot.
+        if (children.Values.Any(c => c.State == ChildState.Running && subObjectives.Contains(c.Objective)))
+        {
+            SteeringManager?.Reset();
+            if (SteeringManager == PathSteering) PathSteering?.ResetPath();
+        }
         children.Clear();
         subObjectives.Clear();
     }
@@ -132,6 +146,21 @@ internal sealed class TreatPatientObjective : AIObjective
             return;
         }
         if (session.Step == SessionStep.Approach) ReportDistanceProgress();
+        else ReportWalkProgress();
+    }
+
+    // Fetching, positioning and dragging count too: ownership expires after 20 s without a new milestone, and a repeated one
+    // does not count, so getting closer to the walk's target is the progress.
+    private void ReportWalkProgress()
+    {
+        foreach (var (childKey, child) in children)
+        {
+            if (child.State != ChildState.Running || child.Objective is not AIObjectiveGoTo { Target: { } target }) continue;
+            var bucket = (int)(Vector2.Distance(character.WorldPosition, target.WorldPosition) / 100);
+            if (bucket >= child.BestBucket) continue;
+            child.BestBucket = bucket;
+            round.Ownership.ReportProgress(key, $"walk:{childKey}:{bucket}", RoundCoordinator.Now);
+        }
     }
 
     // Only a distance band smaller than the best already reached becomes a new milestone (02 §6.1).

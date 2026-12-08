@@ -125,10 +125,13 @@ public sealed class NtcsBotAiPlugin : IBarotraumaPlugin
         if (Runtime.Catalog is null || Runtime.Profile is null) return;
         // Character IDs repeat between rounds: the physics held from the previous round is released first.
         FullPhysics.ReleaseAll();
+        Runtime.RecoverFromBreaker();
+        // A debug switch from the previous round does not carry over.
+        Runtime.DebugNtSilent = false;
         Runtime.Round = new RoundCoordinator(Runtime.Catalog);
         if (Readiness.PackageEnabled(Runtime.Profile.ContentPackageName, out var version) && !Runtime.Profile.SupportedVersions.Contains(version ?? ""))
             Log.Warn("profile", $"{Runtime.Profile.ContentPackageName} {version} not tested; supported versions: {string.Join(", ", Runtime.Profile.SupportedVersions)}");
-        Runtime.Probe?.RetryIfHeuristic();
+        Runtime.Probe?.Rediscover();
         // Always again: NT may have been reloaded into a new assembly between rounds.
         Runtime.Surgery?.Discover();
     }

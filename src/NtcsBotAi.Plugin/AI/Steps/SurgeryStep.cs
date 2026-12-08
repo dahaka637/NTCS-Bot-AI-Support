@@ -62,6 +62,9 @@ internal sealed class SurgeryStep : IStepHandler
                 state.PausedStages ??= SurgeryReader.Stages(patient, stageIds);
                 ctx.Round.Ownership.KeepAlive(ctx.Session.Key, ctx.Now);
                 Deselect(ctx);
+                // Walks stop with the pause (a fetch restarts from the best option afterwards).
+                ctx.CancelChildren();
+                state.FetchTarget = null;
                 return StepResult.Running();
         }
         state.PausedStages = null;
@@ -109,8 +112,10 @@ internal sealed class SurgeryStep : IStepHandler
         var next = Plan(procedure, state, patient);
         if (next.Kind == PlanKind.Done)
             return state.Closing is null ? Complete(ctx, state) : Abort(ctx, procedure, $"closed: {state.Closing}");
-        if (Approach(ctx) is { } moving) return moving;
-        if (next.Kind == PlanKind.Maturing || ctx.Now - state.ActedAt < ActionSeconds) return Stay(ctx);
+        // A supply fetch under way (FetchTarget) finishes first: walking back to the patient would abandon it at the cabinet.
+        var fetching = state.FetchTarget is not null;
+        if (!fetching && Approach(ctx) is { } moving) return moving;
+        if (next.Kind == PlanKind.Maturing || ctx.Now - state.ActedAt < ActionSeconds) return fetching ? StepResult.Running() : Stay(ctx);
         var step = next.Step!;
 
         // The mod closed without curing (e.g. aorta in NT's hard mode): repeating changes nothing, so it does not restart this round. Waits
@@ -285,7 +290,11 @@ internal sealed class SurgeryStep : IStepHandler
             var option = SurgeryReader.Items(ctx).Where(o => ids.Contains(o.ItemId) && o.Source == ItemSource.World && o.ItemEntityId is not null)
                 .MinBy(o => o.SecondsToHand);
             target = option is null ? null : ItemFinder.Resolve(option.ItemEntityId!.Value);
-            if (target is null) return Supply.Missing;
+            if (target is null)
+            {
+                state.FetchTarget = null;
+                return Supply.Missing;
+            }
             state.FetchTarget = target.ID;
         }
         var result = ItemFetch.Fetch(ctx, target, out var shelf);
@@ -321,7 +330,7 @@ internal sealed class SurgeryStep : IStepHandler
 
     private static StepResult? Approach(StepContext ctx)
     {
-        if (Vector2.Distance(ctx.Medic.WorldPosition, ctx.Patient.WorldPosition) <= PositionStep.Reach) return null;
+        if (Vector2.Distance(ctx.Medic.WorldPosition, ctx.Patient.WorldPosition) <= PositionStep.Reach && PositionStep.CanTreat(ctx)) return null;
         Deselect(ctx);
         var walk = ctx.RunChild("goto-patient-surgery", () =>
             new AIObjectiveGoTo(ctx.Patient, ctx.Medic, ctx.Manager, repeat: false, getDivingGearIfNeeded: true, ctx.PriorityModifier) { CloseEnough = PositionStep.Reach });

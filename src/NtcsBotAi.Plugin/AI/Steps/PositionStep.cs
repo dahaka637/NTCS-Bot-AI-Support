@@ -13,15 +13,22 @@ internal sealed class PositionStep : IStepHandler
 
     public void Enter(StepContext ctx) { }
 
+    /// <summary>
+    /// The game's own rule for treating someone through the health window (<c>Character.CanBeHealedBy</c>): the medic can act,
+    /// has a hand, is not climbing and is within 160 units, with no line-of-sight test. Self-care needs none of it.
+    /// </summary>
+    internal static bool CanTreat(StepContext ctx) => ctx.Patient == ctx.Medic || ctx.Patient.CanBeHealedBy(ctx.Medic);
+
     public StepResult Tick(StepContext ctx)
     {
         // Without an item (CPR) the treatment is continuous; with an item, a single application.
         var next = ctx.Session.Current?.Item is null ? SessionStep.Cpr : SessionStep.Apply;
-        if (Vector2.Distance(ctx.Medic.WorldPosition, ctx.Patient.WorldPosition) <= Reach) return StepResult.Advance(next, "next to the patient");
+        if (Vector2.Distance(ctx.Medic.WorldPosition, ctx.Patient.WorldPosition) <= Reach && CanTreat(ctx)) return StepResult.Advance(next, "next to the patient");
         return ctx.RunChild("goto-patient-apply", () =>
                 new AIObjectiveGoTo(ctx.Patient, ctx.Medic, ctx.Manager, repeat: false, getDivingGearIfNeeded: true, ctx.PriorityModifier) { CloseEnough = Reach }) switch
         {
-            ChildState.Completed => StepResult.Advance(next, "next to the patient"),
+            // Arrived but cannot treat yet (climbing, stunned): the check above advances once that passes.
+            ChildState.Completed => CanTreat(ctx) ? StepResult.Advance(next, "next to the patient") : StepResult.Running(),
             ChildState.Failed => Unreachable(ctx),
             _ => StepResult.Running(),
         };

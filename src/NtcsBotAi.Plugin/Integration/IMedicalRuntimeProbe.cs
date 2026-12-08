@@ -23,6 +23,9 @@ internal interface IMedicalRuntimeProbe
 
     /// <summary>In heuristic mode, looks for the mod again: it may have loaded after the plugin.</summary>
     void RetryIfHeuristic();
+
+    /// <summary>Looks for the mod again in any mode: at round start it may have been reloaded into a new assembly.</summary>
+    void Rediscover();
 }
 
 /// <summary>Values of <see cref="IMedicalRuntimeProbe.Mode"/>.</summary>

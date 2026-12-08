@@ -33,6 +33,11 @@ internal sealed class ApplyStep : IStepHandler
             return StepResult.Running();
         }
         if (ctx.Now - session.ApplyStartedAt < chosen.Intervention.ApplySeconds) return StepResult.Running();
+        // A player who just had the patient's health window open may have given the same delayed-effect drug (morphine,
+        // naloxone, adrenaline, antibiotics); the reading cannot show it before delivery, so both windows must pass first.
+        if (chosen.Intervention.DeliverySeconds > 0
+            && ctx.Round.SincePlayerTouch(ctx.Patient.ID, ctx.Now) <= Math.Max(RoundCoordinator.PlayerTouchSeconds, chosen.Intervention.DeliverySeconds))
+            return StepResult.Running();
         // Last clinical check, with a fresh reading: another rescuer may have resolved the finding, or a contraindication
         // or recent dose may have appeared during the fetch (03 §4).
         ctx.Round.RefreshNow(ctx.Patient);
@@ -63,6 +68,6 @@ internal sealed class ApplyStep : IStepHandler
         ctx.Patient.IsDead || ctx.Patient.Removed ? "patient dead"
         : !ctx.Round.Ownership.IsOwner(ctx.Session.Key) ? "ownership lost"
         : item is null || !ItemFinder.IsWithMedic(ctx.Medic, item) || item.Condition <= 0 ? "the item is no longer with the medic"
-        : Vector2.Distance(ctx.Medic.WorldPosition, ctx.Patient.WorldPosition) > PositionStep.Reach * 1.5f ? "far from the patient"
+        : !PositionStep.CanTreat(ctx) ? "out of reach of the patient"
         : null;
 }

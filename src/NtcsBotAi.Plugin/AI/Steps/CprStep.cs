@@ -27,6 +27,10 @@ internal sealed class CprStep : IStepHandler
         var session = ctx.Session;
         if (session.Current is not { } current) return StepResult.Advance(SessionStep.Acquire, "no choice");
         if (ctx.Patient.IsDead || ctx.Patient.Removed) return StepResult.Advance(SessionStep.Release, "patient dead");
+        // Dragged away, or the medic cannot act right now: walk back instead of pumping at a distance.
+        if (!PositionStep.CanTreat(ctx)) return StepResult.Advance(SessionStep.Position, "out of reach of the patient");
+        // Every tick: a suspension released it, and Enter does not run again when the session resumes.
+        FullPhysics.Hold(ctx.Medic);
         if (ctx.Now >= session.NextCprCheck)
         {
             session.NextCprCheck = ctx.Now + RecheckSeconds;
@@ -52,5 +56,6 @@ internal sealed class CprStep : IStepHandler
     {
         if (ctx.Medic.AnimController.Anim == AnimController.Animation.CPR) ctx.Medic.AnimController.Anim = AnimController.Animation.None;
         if (ctx.Medic.SelectedCharacter == ctx.Patient) ctx.Medic.DeselectCharacter();
+        FullPhysics.Release(ctx.Medic);
     }
 }

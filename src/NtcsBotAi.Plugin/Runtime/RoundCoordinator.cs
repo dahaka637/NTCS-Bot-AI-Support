@@ -35,7 +35,7 @@ internal sealed class RoundCoordinator
     private readonly Dictionary<int, double> lastPlayerTouch = new();
 
     /// <summary>Player with the patient for less than this: untouchable for the bots (surgery design §7.3).</summary>
-    private const double PlayerTouchSeconds = 10;
+    internal const double PlayerTouchSeconds = 10;
 
     /// <summary>Player surgery (open stage with no surgery of ours): untouchable while the player interacted less than this ago.</summary>
     private const double PlayerSurgerySeconds = 60;
@@ -421,7 +421,7 @@ internal sealed class RoundCoordinator
         for (var i = pendingEvidence.Count - 1; i >= 0; i--)
         {
             var pending = pendingEvidence[i];
-            var signal = Runtime.DebugNtSilent || SnapshotOf(pending.Key.PatientId) is not { } after || after.Time <= pending.AppliedAt
+            var signal = Runtime.DebugNtSilent && Settings.Debug || SnapshotOf(pending.Key.PatientId) is not { } after || after.Time <= pending.AppliedAt
                 ? ExecutionSignal.None
                 : pending.Chosen.Intervention.Evidence(EvidenceFor(pending, after));
             var id = pending.Chosen.Intervention.Id;
@@ -462,7 +462,8 @@ internal sealed class RoundCoordinator
     }
 
     private static bool CanAct(int medicId) =>
-        Entity.FindEntityByID((ushort)medicId) is Character { IsDead: false, IsUnconscious: false, IsIncapacitated: false } medic && medic.Stun <= 0;
+        Entity.FindEntityByID((ushort)medicId) is Character { IsDead: false, IsUnconscious: false, IsIncapacitated: false } medic && medic.Stun <= 0
+        && medic.CanInteract && !medic.HasLostAllHands;
 
     private static bool PatientGone(int patientId) =>
         Entity.FindEntityByID((ushort)patientId) is not Character { Removed: false, IsDead: false };
@@ -474,8 +475,11 @@ internal sealed class RoundCoordinator
     {
         session.Outcome = outcome;
         Reservations.ReleaseAll(session.Key);
-        if (Entity.FindEntityByID((ushort)session.Key.MedicId) is Character medic && medic.SelectedCharacter?.ID == session.Key.PatientId)
-            medic.DeselectCharacter();
+        if (Entity.FindEntityByID((ushort)session.Key.MedicId) is Character medic)
+        {
+            if (medic.SelectedCharacter?.ID == session.Key.PatientId) medic.DeselectCharacter();
+            FullPhysics.Release(medic);
+        }
         Trace.Add(session.Key.MedicId, session.Key.PatientId, $"{outcome.Kind}: {outcome.Reason}");
     }
 }
