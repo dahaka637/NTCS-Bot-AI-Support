@@ -19,13 +19,20 @@ v1 completa no código (20 tarefas do [plano](docs/plano/2026-12-05-plano-v1.md)
 | Via aérea e respiração | parada respiratória, naloxona, agulha (pneumotórax e tamponamento) |
 | Operacional | bandagem e gesso em fratura, morfina, pomada, pinça |
 | Manutenção | trocar bandagem suja, tirar torniquete depois do reparo, tratar infecção |
+| Cirurgia | reparo arterial, carótida, aorta, sangramento interno, AVC, dreno do tórax, fixação de fraturas (crânio, pescoço, costelas, membro), implante na coluna, amputação do membro necrosado |
 | Segurança | tirar o paciente desmaiado de compartimento sem ar, alagado, em chamas ou com pressão letal; traje sem oxigênio: trocar o tanque, tirar o traje onde há ar, ou buscar um tanque no submarino |
 
 - Um coordenador por rodada distribui pacientes por gravidade e distância; um único bot atende cada paciente, e os itens são reservados para ninguém buscar o mesmo.
 - O médico atende todos e vai até o ferido grave mesmo longe. Se a equipe fica sem médico (morto, desmaiado ou ausente), o bot com mais medicina assume como **médico substituto**. Os demais cuidam de si e, só quando não há médico livre, socorrem outro em ameaça à vida (torniquete, bandagem em sangramento forte), sem mexer no resto.
 - Quem pega um item no armário leva junto os outros que o paciente precisa agora.
 - Cada aplicação é conferida pelo efeito no NT: sem evidência, a tentativa fica "incerta", nunca "sucesso".
-- O que pede cirurgia é anunciado, não executado.
+- **Cirurgia** ([ADR-0018](docs/adr/0018-cirurgia-pelos-bots.md)):
+  - com um jogador médico em condições na equipe, a cirurgia é dele, e os bots só estabilizam e avisam;
+  - sem ele, o médico bot opera com o kit cirúrgico do NT;
+  - não-médico só opera sem médico e com medicina ≥ 60, ou com mais medicina que o médico;
+  - nenhum bot mexe numa cirurgia em andamento (de outro bot ou de jogador), e o bot com a ordem Aguardar fica intocável;
+  - o paciente nunca é deixado aberto.
+  - Precisa do kit no submarino; procedimentos longos num paciente acordado precisam de propofol.
 - Itens só vêm de armários, do chão ou do próprio bot: nunca do inventário de um jogador.
 
 ## Instalação
@@ -46,21 +53,21 @@ No menu de configurações do jogo (seção de mods). No multiplayer, quem manda
 | `botmedic.enabled` | ligado | Liga o BotMedic. Desligado, os bots largam os atendimentos na hora. |
 | `botmedic.nonmedic` | ligado | Sem médico disponível, outros bots socorrem ameaças imediatas; sem médico na equipe, o bot com mais medicina vira médico substituto. |
 | `botmedic.selfcare` | ligado | Bots feridos sem médico disponível tratam a si mesmos. |
-| `botmedic.speech` | ligado | Falas no chat: intervenção imediata, item em falta, cirurgia necessária, paciente inalcançável. Cada fala tem intervalo mínimo (15 a 120 s). |
+| `botmedic.speech` | ligado | Falas no chat: intervenção imediata, item em falta, cirurgia necessária, cirurgia começando e concluída, material de cirurgia em falta, paciente inalcançável. Cada fala tem intervalo mínimo (15 a 120 s). |
 | `botmedic.debug` | desligado | Habilita os subcomandos `botmedic debug`. |
 
 ## Comandos no console
 
-- `botmedic status`: se está ativo, configurações, sonda do NT, pacote do perfil, catálogo, posses, atribuições, médico substituto e tick médio.
+- `botmedic status`: se está ativo, configurações, sonda do NT, cirurgia disponível, pacote do perfil, catálogo, posses, atribuições, médico substituto e tick médio.
 - `botmedic why "<bot>"`: o que o bot está fazendo e por quê (passo atual e rastro de decisões).
-- `botmedic patient "<nome>"`: leituras por parte do corpo, achados, categoria de triagem, última seleção com as rejeições e as tentativas.
+- `botmedic patient "<nome>"`: leituras por parte do corpo, achados, categoria de triagem, última seleção com as rejeições, cirurgia em andamento (próxima etapa) e recusas de cirurgia, e as tentativas.
 - Com `botmedic.debug`: `botmedic debug throw` (força 25 exceções para testar a degradação) e `botmedic debug nt-silent` (simula o NT sem resposta).
 
 ## Limitações conhecidas
 
 - **Física simplificada:** o jogo a liga para bots longe de qualquer jogador, e nela não há arrasto nem RCP. O BotMedic dá física completa só ao socorrista enquanto ele arrasta ou faz RCP, e devolve depois.
 - **Doses de jogadores ainda em andamento não são detectáveis.** Se um jogador e um bot medicarem o mesmo paciente ao mesmo tempo, pode haver dose dupla.
-- **Cirurgia fora do escopo.** O bot avisa que o paciente precisa de cirurgia e cuida do resto.
+- **Cirurgia:** transplante e prótese ainda não. Balão e stent da aorta e o dreno quase não aparecem nos submarinos: a aorta vai pela via aberta, e sem dreno o pneumotórax fica com a agulha. Com o modo difícil da aorta do NT, a sutura não a cura, e o bot desiste dela por 2 min.
 - Paciente fora do submarino só é atendido por médico, ou por quem recebeu ordem, com traje.
 - Se o NT parar de responder (3 pacientes seguidos sem efeito confirmado), o BotMedic desativa as intervenções que dependem dele até o fim da rodada. Mais de 20 erros internos em 60 s desligam o BotMedic na rodada (modo degradado), sem afetar o jogo.
 

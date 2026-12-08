@@ -372,7 +372,7 @@ internal interface IStepHandler {
 | E-01 | **Pacote de protocolos** | `IProtocolPack { string Id; IReadOnlyList<ConditionDef> Conditions; IReadOnlyList<InterventionDef> Interventions; }`, registrado na lista `Packs` do perfil | v1 (5 pacotes) |
 | E-02 | **Perfil médico** | Projeto `BotMedic.Profiles.<Mod>` com uma classe que implementa `IMedicalProfile` (IDs, metadados, pacotes, sangue, contaminação) + `Integration/<Mod>/` com `IMedicalRuntimeProbe` e `IItemInspector` + seleção na raiz de composição pelo pacote ativo (nunca por `<Conditional>` no `plugin.xml`: [ADR-0010](adr/0010-pacote-so-servidor.md)) | v1 (Neurotrauma) |
 | E-03 | **Passo de execução** | Novo valor de `SessionStep` + `IStepHandler` registrado no `StepRegistry` (§6.6). O passo `Surgery` executa os procedimentos ([ADR-0018](adr/0018-cirurgia-pelos-bots.md)) | 9 passos |
-| E-09 | **Procedimento cirúrgico** | `ProcedureDef` na lista `Procedures` de um pacote, com `SurgicalStageIds`; o perfil implementa `ISurgeryProfile` | 11 procedimentos (NT) |
+| E-09 | **Procedimento cirúrgico** | `ProcedureDef` na lista `Procedures` de um pacote, com `SurgicalStageIds`; o perfil implementa `ISurgeryProfile` | 10 procedimentos (NT) |
 | E-04 | **Política de percepção** | Filtro entre `PatientReader` e `Assessor` que esconde o que o bot ainda não diagnosticou | planejado (diagnóstico) |
 | E-05 | **Papéis na coordenação** | Mais de um ajudante por paciente com papéis explícitos (ressuscitação, hemorragia) | planejado |
 | E-06 | **Comando de diagnóstico** | Subcomando na tabela de `Commands` | v1 |

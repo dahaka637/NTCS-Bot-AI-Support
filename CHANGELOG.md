@@ -52,6 +52,16 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versioname
 - Falas de continuidade, em português ou inglês conforme o idioma do jogo, com intervalo mínimo por fala: intervenção imediata, item em falta, cirurgia necessária, paciente inalcançável.
 - README com instalação, configurações, comandos, limitações e matriz de multiplayer.
 - Médico substituto ([ADR-0014](docs/adr/0014-medico-substituto.md)): sem médico bot disponível na equipe, o bot com mais medicina atende como médico.
+- Cirurgia pelos bots ([ADR-0018](docs/adr/0018-cirurgia-pelos-bots.md)): sem jogador médico em condições, o médico bot opera com o kit cirúrgico do NT, pela mesma rotina dos botões da interface de saúde:
+  - reparo arterial sob torniquete, carótida, aorta, sangramento interno, AVC e dreno do tórax;
+  - fixação de fraturas de crânio, pescoço, costelas e membro sem gesso, e implante na coluna;
+  - amputação do membro necrosado (gangrena ≥ 50);
+  - anestesia pelo procedimento: morfina no curto, propofol no longo com o paciente acordado;
+  - nenhum bot mexe numa cirurgia em andamento; paciente com a ordem Aguardar é intocável;
+  - não-médico só opera sem médico e com medicina ≥ 60, ou acima do médico;
+  - nenhum paciente fica aberto: falha, choque alto ou falta de material fecham, e quem chega e não pode seguir fecha a incisão.
+
+  O `botmedic patient` mostra a cirurgia em andamento e as recusas; o `botmedic status`, se a cirurgia está disponível.
 - Assegurar o paciente desacordado ([ADR-0017](docs/adr/0017-assegurar-desacordado.md)): água no chão, cabeça na água ou tanque de lastro, porão e eclusa contam como perigo, e o destino precisa ser seco; médico sem traje busca equipamento; o local é conferido a cada 15 s; o socorrista recebe física completa para arrastar e fazer RCP longe dos jogadores; a inconsciência vem da fisiologia do NT (o paciente em parada não tenta se tratar sozinho), com tolerância de 5 s à oscilação do jogo base.
 - Triagem por chance de sobrevivência ([ADR-0016](docs/adr/0016-triagem-por-chance-de-sobrevivencia.md)): com vários feridos, o médico atende primeiro o grave recuperável; quem morre antes de dar tempo de reverter a causa (expectante) vem depois, sem ser abandonado. O `botmedic patient` mostra o prognóstico.
 - Médico primeiro ([ADR-0015](docs/adr/0015-medico-primeiro.md)): com médico livre, ele atende o ferido grave mesmo longe; o não-médico só socorre outro sem médico livre, e só no que ameaça a vida. Quem já está trabalhando no paciente não o perde por distância. Uma viagem ao armário traz todos os itens necessários de lá. O socorro não é mais recusado a quem feriu o socorrista por acidente.
