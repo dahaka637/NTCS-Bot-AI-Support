@@ -1,0 +1,147 @@
+using Barotrauma;
+using Microsoft.Xna.Framework;
+
+namespace BotMedic.Smoke;
+
+/// <summary>
+/// Relatos do usuário e revisão (ADR-0020). Um médico só, os outros médicos mortos.
+/// <list type="bullet">
+/// <item><c>BOTMEDIC_SMOKE=parada</c>: a paciente tem a ordem Aguardar e entra em parada cardíaca e respiratória com perda de sangue.
+/// O médico tem Ambu carregado e sangue O− à mão. Espera-se atendimento apesar da ordem e RCP sem interrupção por ventilação ou
+/// transfusão enquanto durar a parada.</item>
+/// <item><c>BOTMEDIC_SMOKE=massa</c>: quatro desacordados em compartimentos diferentes (parada; corte arterial; parada respiratória com o
+/// Ambu vazio do armário e tanques soltos; um só desacordado num compartimento alagado). Mede o primeiro atendimento de cada um, se
+/// o tanque foi posto no Ambu e quem sobrevive.</item>
+/// </list>
+/// </summary>
+public sealed partial class SmokePlugin
+{
+    private const double ArrestRunSeconds = 120;
+    private const double MassRunSeconds = 180;
+
+    private static readonly string? ArrestMode = Environment.GetEnvironmentVariable("BOTMEDIC_SMOKE") is var mode && mode is "parada" or "massa" ? mode : null;
+
+    private readonly List<(string Label, Character Patient)> arrestPatients = [];
+    private readonly HashSet<string> seenArrestTrace = [];
+    private readonly Dictionary<string, double> firstCare = [];
+    private Character? arrestMedic;
+    private double arrestAt = -1;
+    private double nextArrestReport;
+    private bool arrestInjured;
+    private int cprInterruptions;
+    private bool tankLoaded;
+
+    private void StartArrest(double now)
+    {
+        var medics = Bots().Where(IsMedic).ToList();
+        arrestMedic = medics.MaxBy(m => m.GetSkillLevel("medical".ToIdentifier()));
+        foreach (var medic in medics.Where(m => m != arrestMedic)) medic.Kill(CauseOfDeathType.Unknown, null);
+        var count = ArrestMode == "parada" ? 1 : 4;
+        var crew = Crew().Take(count).ToList();
+        if (arrestMedic is null || crew.Count < count)
+        {
+            Say($"{ArrestMode}: INCONCLUSIVO, {crew.Count} tripulantes e médico {arrestMedic?.Name ?? "nenhum"}");
+            Finish();
+            return;
+        }
+        var dry = Hull.HullList.Where(h => h.Submarine == Submarine.MainSub && !h.IsWetRoom && h.Rect.Width >= 200 && h.Rect.Height >= 150 && h.WaterPercentage < 10)
+            .OrderByDescending(h => Vector2.Distance(h.WorldPosition, arrestMedic.WorldPosition)).ToList();
+        if (ArrestMode == "parada")
+        {
+            arrestPatients.Add(("parada com Aguardar", crew[0]));
+            var order = OrderPrefab.Prefabs["wait"].CreateInstance(OrderPrefab.OrderTargetType.Entity, crew[0]).WithManualPriority(CharacterInfo.HighestManualOrderPriority);
+            crew[0].SetOrder(order, isNewOrder: true, speak: false, force: true);
+            Entity.Spawner.AddItemToSpawnQueue(ItemPrefab.Prefabs["bvm"], arrestMedic.Inventory, onSpawned: bvm =>
+                Entity.Spawner.AddItemToSpawnQueue(ItemPrefab.Prefabs["oxygentank"], bvm.OwnInventory));
+            for (var i = 0; i < 2; i++) Entity.Spawner.AddItemToSpawnQueue(ItemPrefab.Prefabs["antibloodloss2"], arrestMedic.Inventory);
+        }
+        else
+        {
+            string[] labels = ["parada", "corte arterial", "parada respiratória (Ambu vazio)", "afogando"];
+            for (var i = 0; i < 3; i++) arrestPatients.Add((labels[i], crew[i]));
+            arrestPatients.Add((labels[3], crew[3]));
+            for (var i = 0; i < 3 && i < dry.Count; i++) TeleportInto(crew[i], dry[i]);
+            // O afogando vai para o compartimento molhado (lastro, porão) mais próximo do médico.
+            if (Hull.HullList.Where(h => h.Submarine == Submarine.MainSub && h.IsWetRoom).MinBy(h => Vector2.Distance(h.WorldPosition, arrestMedic.WorldPosition)) is { } wet)
+            {
+                TeleportInto(crew[3], wet);
+                wet.WaterVolume = wet.Volume;
+            }
+            // Material limitado: um torniquete com o médico; tanques soltos para o Ambu vazio do armário.
+            Entity.Spawner.AddItemToSpawnQueue(ItemPrefab.Prefabs["tourniquet"], arrestMedic.Inventory);
+            for (var i = 0; i < 2; i++) Entity.Spawner.AddItemToSpawnQueue(ItemPrefab.Prefabs["oxygentank"], arrestMedic.WorldPosition + new Vector2(40 * i, 0));
+        }
+        Say($"{ArrestMode}: médico {arrestMedic.Name}, medicina {arrestMedic.GetSkillLevel("medical".ToIdentifier()):0}");
+        foreach (var (label, patient) in arrestPatients)
+            Say($"{ArrestMode}: {label}: {patient.Name} em {patient.CurrentHull?.DisplayName}, a {Vector2.Distance(patient.WorldPosition, arrestMedic.WorldPosition) / 100:0} m");
+        arrestAt = now;
+    }
+
+    private static void TeleportInto(Character c, Hull hull) => c.TeleportTo(new Vector2(hull.WorldPosition.X, hull.WorldRect.Y - hull.Rect.Height + 60));
+
+    private void TickArrest(double now)
+    {
+        if (arrestAt < 0) return;
+        var t = now - arrestAt;
+        if (!arrestInjured && t >= 1)
+        {
+            arrestInjured = true;
+            if (ArrestMode == "parada")
+                Injure(arrestPatients[0].Patient, ("cardiacarrest", LimbType.Torso, 100), ("respiratoryarrest", LimbType.Torso, 100), ("bloodloss", LimbType.Torso, 50));
+            else
+            {
+                Injure(arrestPatients[0].Patient, ("cardiacarrest", LimbType.Torso, 100));
+                Injure(arrestPatients[1].Patient, ("arterialcut", LimbType.LeftLeg, 60), ("bleeding", LimbType.LeftLeg, 50), ("bloodloss", LimbType.Torso, 20));
+                Injure(arrestPatients[2].Patient, ("respiratoryarrest", LimbType.Torso, 100));
+                // Desacordado por choque elétrico forte, sem outro ferimento: só a água o mata.
+                Injure(arrestPatients[3].Patient, ("stun", LimbType.Torso, 30));
+            }
+            Say($"{ArrestMode}: ferimentos aplicados");
+            nextArrestReport = now + 2;
+            return;
+        }
+        if (!arrestInjured) return;
+
+        var arrest = arrestPatients[0].Patient;
+        foreach (var line in FullTrace(arrestMedic!))
+        {
+            if (!seenArrestTrace.Add(line)) continue;
+            foreach (var (label, patient) in arrestPatients.Where(p => line.Contains(p.Patient.Name)))
+            {
+                if (line.Contains("atribuído") || line.Contains("aplicou") || line.Contains("escolha:") || line.Contains("posto em") || line.Contains("assegurar")
+                    || line.Contains("nada acionável") || line.Contains("RCP"))
+                    Say($"{ArrestMode}: [{arrestMedic!.Name}] ({label}) {line}");
+                if ((line.Contains("aplicou") || line.Contains("escolha:") || line.Contains("assegurar")) && !firstCare.ContainsKey(label)) firstCare[label] = t - 1;
+                // Interrupção: durante a parada, uma escolha que não reverte a parada nem é hemorragia maciça.
+                if (patient == arrest && line.Contains("escolha:") && Affliction(arrest, "cardiacarrest") > 0.1f
+                    && !(line.Contains("cpr") || line.Contains("aed") || line.Contains("defibrillator") || line.Contains("adrenaline") || line.Contains("tourniquet")))
+                    cprInterruptions++;
+                if (line.Contains("posto em") && line.Contains("Ambu", StringComparison.OrdinalIgnoreCase) || line.Contains("posto em") && line.Contains("bvm")) tankLoaded = true;
+            }
+        }
+
+        if (now >= nextArrestReport)
+        {
+            nextArrestReport = now + 10;
+            foreach (var (label, patient) in arrestPatients)
+                Say($"{ArrestMode}: t={t - 1:0} s: {label}: {(patient.IsDead ? "MORTO" : "vivo")}; " + string.Join(", ",
+                    new[] { "cardiacarrest", "respiratoryarrest", "neurotrauma", "bloodloss", "hypoxemia" }.Select(id => (id, s: Affliction(patient, id))).Where(v => v.s >= 0.5f)
+                        .Select(v => $"{v.id} {v.s:0}")));
+        }
+        var limit = ArrestMode == "parada" ? ArrestRunSeconds : MassRunSeconds;
+        if (t - 1 < limit && !arrestPatients.All(p => p.Patient.IsDead)) return;
+
+        Say($"{ArrestMode}: FIM em t={t - 1:0} s");
+        foreach (var (label, patient) in arrestPatients)
+            Say($"{ArrestMode}: desfecho {label}: {(patient.IsDead ? $"MORTO ({patient.CauseOfDeath?.Type})" : "vivo")}; primeiro atendimento "
+                + (firstCare.TryGetValue(label, out var first) ? $"em {first:0} s" : "NENHUM"));
+        if (ArrestMode == "parada")
+            Say($"parada: {(firstCare.ContainsKey(arrestPatients[0].Label) ? "atendida apesar da ordem Aguardar" : "FALHA: ignorada pela ordem Aguardar")}; "
+                + $"interrupções da RCP durante a parada: {cprInterruptions} {(cprInterruptions == 0 ? "(ok)" : "(FALHA)")}");
+        else
+            Say($"massa: tanque posto no Ambu: {(tankLoaded ? "sim" : "NÃO")}; atendidos: {firstCare.Count}/{arrestPatients.Count}");
+        Finish();
+    }
+
+    private static float Affliction(Character c, string id) => c.CharacterHealth.GetAllAfflictions(a => a.Identifier == id).Sum(a => a.Strength);
+}
