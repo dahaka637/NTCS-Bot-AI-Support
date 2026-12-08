@@ -67,6 +67,20 @@ public static class DispatcherTests
 
     private static PatientSlot Dying(int id, float x) => P(id, 1.0f, x) with { Expectant = true, SecondsToDeath = 30 };
 
+    public static void HandsOffPatient_OnlySelf()
+    {
+        // Paciente com ordem Aguardar ou sob cuidado de jogador: nenhum outro bot; ele mesmo pode se tratar.
+        var handsOff = P(10, 0.95f, 0) with { HandsOff = true };
+        Check.False(Dispatcher.Assign([handsOff], [H(1, 10)], (_, _) => false).ContainsKey(10));
+        Check.Equal(10, Dispatcher.Assign([handsOff], [H(1, 10), H(10, 0)], (_, _) => false)[10]);
+    }
+
+    public static void OperatingOwner_KeptEvenIfMuchFarther() =>
+        Check.Equal(1, Dispatcher.Assign([P(10, 0.5f, 0, owner: 1) with { OwnerOperating = true }], [H(1, 3000), H(2, 10)], (_, _) => false)[10]);
+
+    public static void OperatingOwner_ReleasedWhenUnavailable() =>
+        Check.Equal(2, Dispatcher.Assign([P(10, 0.5f, 0, owner: 1) with { OwnerOperating = true }], [H(1, 3000) with { Available = false }, H(2, 10)], (_, _) => false)[10]);
+
     public static void SalvageableBeforeExpectant()
     {
         // Um médico e três feridos: o grave recuperável vem antes do que morre antes de dar tempo de reverter; o leve por último.

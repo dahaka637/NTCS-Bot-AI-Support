@@ -1,8 +1,9 @@
 namespace BotMedic.Core;
 
 /// <summary>Tudo o que decide a prioridade de um objetivo de atendimento.</summary>
+/// <remarks><c>PatientOpen</c>: o paciente está com incisão aberta por esta sessão de cirurgia.</remarks>
 public readonly record struct PriorityInput(Mandate Mandate, TriageCategory Category, bool IsSelf, bool HasExecutableWork,
-    bool IsOrder, float OrderPriority, bool RescuerIsMedic, bool YieldToOrderInstance, bool OutsideUnprotected);
+    bool IsOrder, float OrderPriority, bool RescuerIsMedic, bool YieldToOrderInstance, bool OutsideUnprotected, bool PatientOpen = false);
 
 /// <summary>Política única de prioridade, usada pela instância autônoma e pela de ordem (02 §6.4).</summary>
 public static class PriorityPolicy
@@ -19,6 +20,9 @@ public static class PriorityPolicy
     public const float Urgent = 65;
     public const float Operational = 45;
 
+    /// <summary>Paciente aberto pela sessão de cirurgia: acima das ordens (60 a 70), abaixo do perigo real (100).</summary>
+    public const float OpenSurgery = 80;
+
     /// <summary>Manutenção: só com mandato <see cref="Mandate.Full"/>.</summary>
     public const float Maintenance = 20;
 
@@ -26,6 +30,7 @@ public static class PriorityPolicy
     {
         if (!i.HasExecutableWork || i.YieldToOrderInstance || i.OutsideUnprotected || i.Mandate == Mandate.None) return 0;
         var computed = i.IsSelf ? SelfCare(i.Category) : OtherPatient(i);
+        if (i.PatientOpen) computed = Math.Max(computed, OpenSurgery);
         return i.IsOrder ? Math.Max(computed, i.OrderPriority) : computed;
     }
 

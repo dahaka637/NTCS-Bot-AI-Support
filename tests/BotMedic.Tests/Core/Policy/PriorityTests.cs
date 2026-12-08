@@ -10,6 +10,16 @@ public static class PriorityTests
 
     public static void SelfImmediate_Is90() => Check.Near(90, PriorityPolicy.For(P(self: true)));
 
+    public static void OpenSurgery_PriorityAtLeast80()
+    {
+        // Paciente aberto pela sessão: acima das ordens (60 a 70), abaixo do perigo real (100).
+        Check.Near(80, PriorityPolicy.For(P(c: TriageCategory.Minor) with { PatientOpen = true }));
+        Check.Near(80, PriorityPolicy.For(P(c: TriageCategory.Minor, order: true, orderPrio: 70) with { PatientOpen = true }));
+        Check.Near(85, PriorityPolicy.For(P() with { PatientOpen = true }));
+    }
+
+    public static void OpenSurgery_DoesNotRaiseNone() => Check.Near(0, PriorityPolicy.For(P(work: false) with { PatientOpen = true }));
+
     public static void OtherImmediate_Medic_Is85_AboveFindSafety80() => Check.Near(85, PriorityPolicy.For(P()));
 
     public static void OtherImmediate_NonMedic_Is75() => Check.Near(75, PriorityPolicy.For(P(m: Mandate.LifeSavingOnly, medic: false)));

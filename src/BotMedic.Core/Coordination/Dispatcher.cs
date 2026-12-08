@@ -3,10 +3,11 @@ namespace BotMedic.Core;
 /// <summary>
 /// Um paciente que precisa de atendimento, como o despacho o vê. <c>OwnerApplying</c>: o dono está assegurando, aplicando ou
 /// conferindo. <c>OwnerWorking</c>: o dono já passou da aproximação (busca o item, se posiciona, aplica). <c>Expectant</c> e
-/// <c>SecondsToDeath</c> vêm do prognóstico (03 §2.6).
+/// <c>SecondsToDeath</c> vêm do prognóstico (03 §2.6). <c>HandsOff</c>: intocável para os outros bots (ordem Aguardar,
+/// cuidado de jogador). <c>OwnerOperating</c>: o dono está com o paciente aberto em cirurgia.
 /// </summary>
 public sealed record PatientSlot(int PatientId, float MaxThreat, TriageCategory Category, float X, float Y, int? Owner, bool OwnerApplying,
-    bool OwnerWorking = false, bool Expectant = false, float SecondsToDeath = float.PositiveInfinity);
+    bool OwnerWorking = false, bool Expectant = false, float SecondsToDeath = float.PositiveInfinity, bool HandsOff = false, bool OwnerOperating = false);
 
 /// <summary>Um bot que pode atender, como o despacho o vê.</summary>
 public sealed record HelperSlot(int MedicId, float X, float Y, float MedicalSkill, Mandate Mandate, bool Available);
@@ -44,7 +45,7 @@ public static class Dispatcher
         // Quem tem ameaça imediata à própria vida cuida de si antes de socorrer outro (e não conta como médico livre).
         var inOwnDanger = patients.Where(p => p.Category == TriageCategory.Immediate).Select(p => p.PatientId).ToHashSet();
         bool Usable(HelperSlot h, PatientSlot patient) => h.Available && !excluded(h.MedicId, patient.PatientId)
-            && (h.MedicId == patient.PatientId || !busyWithOthers.Contains(h.MedicId) && !inOwnDanger.Contains(h.MedicId));
+            && (h.MedicId == patient.PatientId || !patient.HandsOff && !busyWithOthers.Contains(h.MedicId) && !inOwnDanger.Contains(h.MedicId));
         void Take(PatientSlot patient, int helperId)
         {
             assignments[patient.PatientId] = helperId;
@@ -54,7 +55,8 @@ public static class Dispatcher
         // Primeiro, o dono no meio da aplicação fica até conferir a evidência, mesmo que o mandato não cubra mais o paciente
         // (ex.: depois do torniquete o paciente cai para Minor) e mesmo que outro paciente seja mais grave: interromper um
         // curativo pela metade perderia o curativo e a evidência.
-        foreach (var patient in patients.Where(p => p.OwnerApplying))
+        // O dono operando também fica: o paciente aberto não muda de mão por distância ou mandato (desenho §7.3).
+        foreach (var patient in patients.Where(p => p.OwnerApplying || p.OwnerOperating))
             if (helpers.FirstOrDefault(h => h.MedicId == patient.Owner) is { } applying && Usable(applying, patient))
                 Take(patient, applying.MedicId);
 
