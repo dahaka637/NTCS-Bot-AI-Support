@@ -15,6 +15,8 @@ internal static class Speech
     private const double EscalationCooldown = 120;
     private const double UnreachableCooldown = 60;
     private const double ActingMedicCooldown = 120;
+    private const double SurgeryCooldown = 60;
+    private const double SurgeryNeedCooldown = 120;
 
     // Chave → última fala (Timing.TotalTime, monotônico entre rodadas). Zerado no Reset do Runtime.
     private static readonly Dictionary<string, double> LastSaid = new();
@@ -28,6 +30,19 @@ internal static class Speech
         [BodySite.RightArm] = ("no braço direito", "right arm"),
         [BodySite.LeftLeg] = ("na perna esquerda", "left leg"),
         [BodySite.RightLeg] = ("na perna direita", "right leg"),
+    };
+
+    private static readonly Dictionary<string, (string Pt, string En)> Procedures = new()
+    {
+        ["repair_artery"] = ("reparo da artéria", "artery repair"),
+        ["repair_carotid"] = ("reparo da carótida", "carotid repair"),
+        ["repair_aorta"] = ("reparo da aorta", "aortic repair"),
+        ["repair_internal_bleeding"] = ("contenção do sangramento interno", "internal bleeding repair"),
+        ["repair_stroke"] = ("cirurgia do AVC", "stroke surgery"),
+        ["osteosynthesis"] = ("fixação da fratura", "fracture fixation"),
+        ["spinal_implant"] = ("implante na coluna", "spinal implant"),
+        ["drain_chest"] = ("dreno no tórax", "chest drain"),
+        ["close_incision"] = ("fechar a incisão", "closing the incision"),
     };
 
     /// <summary>Uma fala por ocorrência: a mesma chave, dita por qualquer bot, só volta depois do intervalo.</summary>
@@ -60,6 +75,19 @@ internal static class Speech
 
     internal static void Escalation(Character medic, Character patient) =>
         SayOnce(medic, $"surgery.{patient.ID}", T($"{patient.Name} precisa de cirurgia.", $"{patient.Name} needs surgery."), EscalationCooldown);
+
+    internal static void Operating(Character medic, Character patient, string procedureId)
+    {
+        var (pt, en) = Procedures.TryGetValue(procedureId, out var name) ? name : (procedureId, procedureId);
+        SayOnce(medic, $"operate.{patient.ID}", T($"Vou operar {patient.Name}: {pt}.", $"Operating on {patient.Name}: {en}."), SurgeryCooldown);
+    }
+
+    internal static void SurgeryDone(Character medic, Character patient) =>
+        SayOnce(medic, $"operated.{patient.ID}", T($"Cirurgia de {patient.Name} concluída.", $"{patient.Name}'s surgery is done."), SurgeryCooldown);
+
+    internal static void SurgeryNeeds(Character medic, Character patient, string itemId) =>
+        SayOnce(medic, $"surgery-need.{itemId}", T($"Precisamos de {ItemName(itemId)} para operar {patient.Name}.",
+            $"We need {ItemName(itemId)} to operate on {patient.Name}."), SurgeryNeedCooldown);
 
     internal static void Unreachable(Character medic, Character patient) =>
         SayOnce(medic, $"unreachable.{patient.ID}", T($"Não consigo chegar até {patient.Name}.", $"I can't reach {patient.Name}."), UnreachableCooldown);

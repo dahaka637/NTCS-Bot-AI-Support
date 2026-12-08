@@ -9,8 +9,6 @@ namespace BotMedic;
 /// </summary>
 internal sealed class AcquireStep : IStepHandler
 {
-    private const float ItemReach = 50;
-
     /// <summary>Durante a espera curta por uma nova dose, de quanto em quanto tempo selecionar de novo.</summary>
     private const double WaitRecheckSeconds = 0.5;
 
@@ -40,20 +38,13 @@ internal sealed class AcquireStep : IStepHandler
         if (ItemFinder.Resolve(itemId) is not { } item || item.Removed) return Reselect(ctx, "o item sumiu", null);
         if (ItemFinder.IsWithMedic(ctx.Medic, item)) return StepResult.Advance(SessionStep.Position, $"com {item.Name}");
 
-        var round = ctx.Round;
-        if (!round.Reservations.TryReserve(item.ID, session.Key, ctx.Now) || !ItemFinder.IsSafeToTake(ctx.Medic, item, round, session.Key, ctx.Now, requireReach: false))
-            return Reselect(ctx, "item reservado por outro ou inseguro", null);
-        round.Ownership.ReportProgress(session.Key, $"acquire:{item.ID}", ctx.Now);
-        var walk = ctx.RunChild($"goto-item:{item.ID}", () =>
-            new AIObjectiveGoTo(item, ctx.Medic, ctx.Manager, repeat: false, getDivingGearIfNeeded: true, ctx.PriorityModifier) { CloseEnough = ItemReach });
-        if (walk == ChildState.Running) return StepResult.Running();
-        if (walk == ChildState.Failed) return Reselect(ctx, "item inalcançável", item);
-
-        // O item pode ter mudado de dono durante a caminhada: confere de novo, já ao alcance, antes de pegar.
-        var shelf = item.ParentInventory;
-        if (!ItemFinder.IsSafeToTake(ctx.Medic, item, round, session.Key, ctx.Now, requireReach: true) || !ItemFinder.TakeItem(ctx.Medic, item))
-            return Reselect(ctx, "não deu para pegar o item com segurança", item);
-        round.Ownership.ReportProgress(session.Key, $"pickup:{item.ID}", ctx.Now);
+        switch (ItemFetch.Fetch(ctx, item, out var shelf))
+        {
+            case FetchResult.Walking: return StepResult.Running();
+            case FetchResult.Reserved: return Reselect(ctx, "item reservado por outro ou inseguro", null);
+            case FetchResult.Unreachable: return Reselect(ctx, "item inalcançável", item);
+            case FetchResult.Unsafe: return Reselect(ctx, "não deu para pegar o item com segurança", item);
+        }
         TakeExtras(ctx, item, shelf);
         return StepResult.Advance(SessionStep.Position, $"pegou {item.Name}");
     }
@@ -69,15 +60,60 @@ internal sealed class AcquireStep : IStepHandler
         var selection = TreatmentSelector.Select(assessment, DutyReader.MedicProfileOf(ctx.Medic, ctx.Patient, ctx.Manager), items, ctx.Round.Doses, ctx.Now, null,
             ctx.Round.ActiveCatalog, allowWait);
         ctx.Round.LastSelection[ctx.Patient.ID] = selection;
-        if (selection.Escalation is { } escalation
-            && (!ctx.Round.LastEscalation.TryGetValue(ctx.Patient.ID, out var last) || ctx.Now - last >= EscalationCooldownSeconds))
-        {
-            ctx.Round.LastEscalation[ctx.Patient.ID] = ctx.Now;
-            ctx.Round.Trace.Add(ctx.Medic.ID, ctx.Patient.ID, $"escalonar: {escalation}");
-            Speech.Escalation(ctx.Medic, ctx.Patient);
-        }
         return selection;
     }
+
+    /// <summary>Avisa que o paciente precisa de cirurgia quando este bot não vai operar (no máximo uma vez a cada 120 s).</summary>
+    private static void Escalate(StepContext ctx, Selection selection)
+    {
+        if (selection.Escalation is not { } escalation
+            || ctx.Round.LastEscalation.TryGetValue(ctx.Patient.ID, out var last) && ctx.Now - last < EscalationCooldownSeconds) return;
+        ctx.Round.LastEscalation[ctx.Patient.ID] = ctx.Now;
+        ctx.Round.Trace.Add(ctx.Medic.ID, ctx.Patient.ID, $"escalonar: {escalation}");
+        Speech.Escalation(ctx.Medic, ctx.Patient);
+    }
+
+    /// <summary>
+    /// Cirurgia (desenho da cirurgia §7.1): em andamento, volta a ela salvo ameaça imediata nos primeiros socorros; senão, entra
+    /// quando há procedimento possível para este bot e é a hora dele.
+    /// </summary>
+    /// <param name="planned">Este bot tem cirurgia em andamento ou possível (agora ou depois dos primeiros socorros).</param>
+    private static StepResult? SurgeryEntry(StepContext ctx, Selection firstAid, out bool planned)
+    {
+        var session = ctx.Session;
+        planned = session.Surgery is not null;
+        if (session.Surgery is { } ongoing)
+            return firstAid.Chosen is { Finding.Threat: >= TreatmentSelector.ImmediateThreat } ? null
+                : StepResult.Advance(SessionStep.Surgery, $"retoma a cirurgia: {ongoing.ProcedureId}");
+        var catalog = ctx.Round.ActiveCatalog;
+        if (Runtime.Profile?.Surgery is not { } profile || ctx.Round.AssessmentOf(ctx.Patient.ID) is not { } assessment
+            || !assessment.Findings.Any(f => catalog.Procedures.Any(p => p.Treats.Contains(f.ConditionId)))) return null;
+        var items = SurgeryReader.Items(ctx);
+        var surgeon = DutyReader.MedicProfileOf(ctx.Medic, ctx.Patient, ctx.Manager);
+        var selection = ProcedureSelector.Select(assessment, surgeon, SurgeryReader.Context(ctx, assessment, items, profile), catalog);
+        ctx.Round.LastProcedureSelection[ctx.Patient.ID] = selection;
+        if (selection.Chosen is not { } choice)
+        {
+            // Pede o que falta só para quem corre risco: para casos leves a fala viraria ruído.
+            if (assessment.Category is TriageCategory.Immediate or TriageCategory.Urgent
+                && selection.Rejected.Select(r => Missing(r.Reason, profile)).FirstOrDefault(id => id is not null) is { } missing)
+                Speech.SurgeryNeeds(ctx.Medic, ctx.Patient, missing);
+            return null;
+        }
+        planned = true;
+        if (!ProcedureSelector.ShouldOperateNow(assessment, firstAid, choice)) return null;
+        session.Surgery = new SurgeryState(choice.Procedure.Id, choice.Site, choice.NeedsPropofol, choice.NeedsAnalgesia);
+        ctx.Round.Trace.Add(ctx.Medic.ID, ctx.Patient.ID,
+            $"cirurgia escolhida: {choice.Procedure.Id} em {choice.Site} por {choice.Finding.ConditionId}{(choice.NeedsPropofol ? ", com propofol" : choice.NeedsAnalgesia ? ", com analgesia" : "")}");
+        return StepResult.Advance(SessionStep.Surgery, $"operar: {choice.Procedure.Id}");
+    }
+
+    /// <summary>Item que faltou numa recusa da escolha de cirurgia (motivos do <see cref="ProcedureSelector"/>).</summary>
+    private static string? Missing(string reason, ISurgeryProfile profile) =>
+        reason == "sem kit cirúrgico" ? profile.KitItemId
+        : reason == "precisa de propofol" ? profile.AnestheticItemId
+        : reason.StartsWith("sem ", StringComparison.Ordinal) ? reason[4..]
+        : null;
 
     /// <summary>Seleciona o tratamento; devolve um resultado só quando não há o que escolher ainda.</summary>
     private static StepResult? Choose(StepContext ctx)
@@ -86,6 +122,8 @@ internal sealed class AcquireStep : IStepHandler
         var session = ctx.Session;
         if (ctx.Now < session.NextSelectAt) return StepResult.Running();
         var selection = Select(ctx);
+        if (SurgeryEntry(ctx, selection, out var planned) is { } surgery) return surgery;
+        if (!planned) Escalate(ctx, selection);
         if (selection.Waiting)
         {
             // Fica com o paciente: a opção melhor (ex.: ventilar de novo) libera em segundos; ir ao armário seria pior.

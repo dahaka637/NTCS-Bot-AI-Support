@@ -2,10 +2,11 @@ namespace BotMedic.Core;
 
 /// <summary>
 /// O que a seleção de um procedimento precisa saber do jogo: se este bot pode operar (desenho §7.2), se a rotina de cirurgia
-/// do mod está disponível, o material, e o estado do paciente para a anestesia (§7.4).
+/// do mod está disponível, o material, o estado do paciente para a anestesia (§7.4) e o que falhou há pouco nele.
 /// </summary>
 public readonly record struct SurgeryContext(bool SurgeonAllowed, bool PortAvailable, bool HasKit, Func<string, bool> HasItem,
-    bool Unconscious, bool AnesthesiaSafe, bool PropofolAvailable, bool AnalgesiaPossible, bool PatientIsPlayer);
+    bool Unconscious, bool AnesthesiaSafe, bool PropofolAvailable, bool AnalgesiaPossible, bool PatientIsPlayer,
+    Func<string, bool>? RecentlyFailed = null);
 
 /// <summary>O procedimento escolhido, onde, e o preparo de anestesia que ele exige.</summary>
 public sealed record ProcedureChoice(ProcedureDef Procedure, Finding Finding, BodySite Site, bool NeedsPropofol, bool NeedsAnalgesia);
@@ -28,6 +29,7 @@ public static class ProcedureSelector
                 if (!procedure.Indicated(a.Snapshot, site) && !procedure.Open(a.Snapshot, site)) continue;
                 var reason =
                     !ctx.SurgeonAllowed ? "não pode operar"
+                    : ctx.RecentlyFailed?.Invoke(procedure.Id) == true ? "falhou há pouco"
                     : !ctx.PortAvailable ? "cirurgia indisponível"
                     : !ctx.HasKit ? "sem kit cirúrgico"
                     : MissingItem(procedure, ctx.HasItem) is { } item ? $"sem {item}"
@@ -40,10 +42,11 @@ public static class ProcedureSelector
                     continue;
                 }
                 // Acordado, a pele afastada e o osso aberto geram choque traumático; anestesia profunda ou inconsciência o anulam.
+                // O curto vai com analgesia: o propofol é raro e fica para o longo (AnesthesiaPlan decide igual).
                 if (ctx.Unconscious || ctx.AnesthesiaSafe) return new ProcedureSelection(new ProcedureChoice(procedure, finding, site, false, false), rejected);
-                if (ctx.PropofolAvailable) return new ProcedureSelection(new ProcedureChoice(procedure, finding, site, true, false), rejected);
                 if (procedure.ShockLoad < AwakeShockLimit && ctx.AnalgesiaPossible)
                     return new ProcedureSelection(new ProcedureChoice(procedure, finding, site, false, true), rejected);
+                if (ctx.PropofolAvailable) return new ProcedureSelection(new ProcedureChoice(procedure, finding, site, true, false), rejected);
                 rejected.Add((procedure.Id, "precisa de propofol"));
             }
         return new ProcedureSelection(null, rejected);

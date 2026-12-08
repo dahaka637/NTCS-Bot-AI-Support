@@ -27,6 +27,10 @@ internal static class DutyReader
         OutsideSub: character.CurrentHull is null,
         HasDivingProtection: HasDivingProtection(character));
 
+    /// <summary>Bot com a ordem Aguardar: intocável para os outros bots (desenho da cirurgia §7.3).</summary>
+    internal static bool HasWaitOrder(Character character) =>
+        character.AIController is HumanAIController ai && ai.ObjectiveManager.CurrentOrders.Any(o => o.Identifier == WaitOrder);
+
     internal static Mandate Mandate(Character character, AIObjectiveManager manager) => MandatePolicy.For(Read(character, manager), Runtime.Options);
 
     internal static float MedicalSkillOf(Character character) => character.GetSkillLevel(MedicalSkill);

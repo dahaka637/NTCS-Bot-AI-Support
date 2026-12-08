@@ -2,7 +2,7 @@ using BotMedic.Core;
 
 namespace BotMedic;
 
-internal enum SessionStep { Approach, Secure, Acquire, Position, Apply, Verify, Cpr, Release, Done }
+internal enum SessionStep { Approach, Secure, Acquire, Position, Apply, Verify, Cpr, Surgery, Release, Done }
 
 internal enum OutcomeKind { Completed, Failed, Cancelled, Suspended }
 
@@ -59,6 +59,9 @@ internal sealed class TreatmentSession(AssignmentKey key)
 
     internal int CprPumps;
 
+    /// <summary>Cirurgia em andamento; sobrevive às idas aos primeiros socorros no meio (a trava continua).</summary>
+    internal SurgeryState? Surgery;
+
     /// <summary>Recomeça para um novo mandato, depois que o anterior terminou.</summary>
     internal void Restart()
     {
@@ -70,6 +73,7 @@ internal sealed class TreatmentSession(AssignmentKey key)
         ApplyStartedAt = null;
         AttemptId = null;
         CprPumps = 0;
+        Surgery = null;
         Secured = false;
         SecureRetryAt = 0;
         FetchingTank = false;

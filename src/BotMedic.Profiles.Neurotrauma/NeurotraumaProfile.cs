@@ -20,6 +20,8 @@ public sealed class NeurotraumaProfile : IMedicalProfile
     public IReadOnlyList<IProtocolPack> Packs { get; } = [new HemorrhagePack(), new CirculationPack(), new AirwayPack(), new OperationalPack(), new MaintenancePack(), new SurgeryPack()];
     public string ArrestConditionId => NtIds.ArrestCondition;
 
+    public ISurgeryProfile Surgery { get; } = new NtSurgeryProfile();
+
     /// <summary>O tipo sanguíneo é uma affliction oculta com o nome do grupo (ex.: <c>o_negative</c>).</summary>
     public BloodGroup? BloodGroupOfAffliction(string afflictionId) => GroupByName.TryGetValue(afflictionId, out var group) ? group : null;
 

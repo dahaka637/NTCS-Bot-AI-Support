@@ -1,9 +1,9 @@
 namespace BotMedic.Core;
 
-public enum FailureKind { UnreachablePatient, UnreachableItem, ExpiredAssignment, NothingActionable }
+public enum FailureKind { UnreachablePatient, UnreachableItem, ExpiredAssignment, NothingActionable, FailedProcedure }
 
-/// <summary>Chave de uma falha lembrada: o tipo e os dois ids que lhe dão escopo.</summary>
-public readonly record struct FailureKey(FailureKind Kind, int A, int B);
+/// <summary>Chave de uma falha lembrada: o tipo e os ids (e, se preciso, um nome) que lhe dão escopo.</summary>
+public readonly record struct FailureKey(FailureKind Kind, int A, int B, string? Tag = null);
 
 /// <summary>
 /// Falhas lembradas por um tempo, com escopo (02 §6.5). Falhas de intervenção não ficam aqui:
@@ -19,6 +19,9 @@ public sealed class FailureMemory
 
     /// <summary>Espera antes de o médico reavaliar um paciente em que não havia nada acionável.</summary>
     public const double NothingActionableTtlSeconds = 10;
+
+    /// <summary>Procedimento que fechou sem curar ou não pôde seguir: não recomeça no mesmo paciente por este tempo.</summary>
+    public const double ProcedureTtlSeconds = 120;
 
     private readonly Dictionary<FailureKey, double> expiresAt = new();
 
@@ -36,6 +39,9 @@ public sealed class FailureMemory
     /// em vez de reabrir o atendimento a cada segundo.
     /// </summary>
     public static FailureKey NothingActionable(int medicId, int patientId) => new(FailureKind.NothingActionable, medicId, patientId);
+
+    /// <summary>O procedimento falhou no paciente (B), com qualquer cirurgião: a seleção o recusa por um tempo.</summary>
+    public static FailureKey FailedProcedure(int patientId, string procedureId) => new(FailureKind.FailedProcedure, 0, patientId, procedureId);
 
     public void Remember(FailureKey key, double now, double ttlSeconds) => expiresAt[key] = now + ttlSeconds;
 

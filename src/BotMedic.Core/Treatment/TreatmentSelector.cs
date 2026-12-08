@@ -12,7 +12,7 @@ public static class TreatmentSelector
     /// <summary>Risco máximo aceito: (1 − P) × dano da falha.</summary>
     public const float RiskLimit = 0.05f;
 
-    private const float ImmediateThreat = 0.8f;
+    public const float ImmediateThreat = 0.8f;
     private const float UrgentThreat = 0.5f;
     private const int MaxRecentFailures = 2;
 

@@ -29,4 +29,7 @@ public interface IMedicalProfile
 
     /// <summary>Prognóstico sem tratamento (03 §2.6). Sem modelo, ninguém é expectante.</summary>
     Prognosis Prognose(PatientSnapshot snapshot) => Prognosis.Stable;
+
+    /// <summary>Fatos da cirurgia do mod; <c>null</c> = o perfil não opera.</summary>
+    ISurgeryProfile? Surgery => null;
 }

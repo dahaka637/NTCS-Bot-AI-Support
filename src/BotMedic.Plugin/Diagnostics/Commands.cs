@@ -1,5 +1,6 @@
 using Barotrauma;
 using Barotrauma.Plugins;
+using BotMedic.Core;
 
 namespace BotMedic;
 
@@ -101,6 +102,15 @@ internal static class Commands
             lines.Add($"última escolha: {(selection.Chosen is { } c ? $"{c.Intervention.Id} em {c.Site}, pontuação {c.Score:0.000}" : "nenhuma")}");
             foreach (var (id, reason) in selection.Rejected.Distinct().Take(6)) lines.Add($"rejeitada: {id} ({reason})");
         }
+        foreach (var session in round.Sessions.Where(x => x.Outcome is null && x.Key.PatientId == patient.ID && x.Surgery is not null))
+        {
+            var surgery = session.Surgery!;
+            var plan = round.ActiveCatalog.FindProcedure(surgery.ProcedureId) is { } procedure ? ProcedurePlanner.Next(procedure, assessment.Snapshot, surgery.Site) : default;
+            lines.Add($"cirurgia: {surgery.ProcedureId} em {surgery.Site} por {Trace.NameOf(session.Key.MedicId)}; próxima etapa {plan.Step?.Id ?? "-"} ({plan.Kind})"
+                + (surgery.Closing is { } closing ? $"; fechando: {closing}" : "") + (surgery.PausedStages is not null ? "; pausada (jogador)" : ""));
+        }
+        if (round.LastProcedureSelection.TryGetValue(patient.ID, out var procedures))
+            foreach (var (id, reason) in procedures.Rejected.Distinct().Take(4)) lines.Add($"cirurgia recusada: {id} ({reason})");
         foreach (var attempt in round.Doses.For(patient.ID).TakeLast(6))
             lines.Add($"tentativa: {attempt.InterventionId} em {attempt.Site}, {attempt.State}, registrada em {attempt.RecordedAt:0.0} s");
         return lines;

@@ -60,6 +60,17 @@ public static class ProcedureSelectorTests
 
     public static void AwakePlayer_Rejected() => Check.True(Rejected(Pick(Proc("p"), Ctx(player: true)), "jogador acordado"));
 
+    public static void RecentlyFailed_Rejected() =>
+        Check.True(Rejected(Pick(Proc("p"), Ctx() with { RecentlyFailed = id => id == "p" }), "falhou há pouco"));
+
+    public static void AwakeShortProcedure_SavesPropofol()
+    {
+        // O propofol é raro: o procedimento curto vai com analgesia mesmo havendo propofol.
+        var chosen = Pick(Proc("p", shock: 10), Ctx(propofol: true)).Chosen!;
+        Check.True(chosen.NeedsAnalgesia);
+        Check.False(chosen.NeedsPropofol);
+    }
+
     public static void UnconsciousPatient_NoAnesthesiaNeeded()
     {
         var chosen = Pick(Proc("p", shock: 20), Ctx(unconscious: true), Hurt(true)).Chosen!;

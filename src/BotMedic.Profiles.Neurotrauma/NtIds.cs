@@ -58,6 +58,8 @@ public static class NtIds
     public const string FracturedSkull = "fracturedskull";
     public const string SpinalCordInjury = "spinalcordinjury";
     public const string Stroke = "stroke";
+    public const string Unconsciousness = "unconsciousness";
+    public const string Anesthesia = "anesthesia";
 
     // Etapas cirúrgicas, por membro (pesquisa/04 §3)
     public const string SurgeryIncision = "surgeryincision";
@@ -99,6 +101,8 @@ public static class NtIds
     public const string OsteosynthesisImplants = "osteosynthesisimplants";
     public const string SpinalImplant = "spinalimplant";
     public const string Drainage = "drainage";
+    public const string SurgeryKit = "surgerykit";
+    public const string Propofol = "propofol";
 
     /// <summary>Ferramentas que reduzem uma luxação.</summary>
     public static readonly string[] Wrenches = ["wrench", "heavywrench", "wrenchhardened", "repairpack"];

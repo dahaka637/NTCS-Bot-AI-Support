@@ -18,6 +18,9 @@ internal sealed class NtSurgeryPort
 
     private const string KitId = "surgerykit";
 
+    /// <summary>Recusa pelo intervalo mínimo: tentar no próximo quadro, não é falha.</summary>
+    internal const string TooSoon = "cedo demais";
+
     /// <summary>Ferramenta que prova o registro das rotinas: sem ela o NT ainda não terminou de carregar.</summary>
     private const string ProbeTool = "advscalpel";
 
@@ -104,7 +107,7 @@ internal sealed class NtSurgeryPort
             : limb is null ? "membro ausente"
             : surgeon.Inventory?.FindItemByIdentifier(KitId.ToIdentifier(), recursive: true) is null ? "sem kit cirúrgico"
             : patient != surgeon && !surgeon.CanInteractWith(patient, Reach) ? "fora de alcance"
-            : lastUse.TryGetValue(surgeon.ID, out var last) && now < last + MinIntervalSeconds ? "cedo demais"
+            : lastUse.TryGetValue(surgeon.ID, out var last) && now < last + MinIntervalSeconds ? TooSoon
             : null;
         if (refusal is not null) return false;
         try

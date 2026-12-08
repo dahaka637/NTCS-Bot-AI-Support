@@ -59,6 +59,10 @@ internal sealed class RoundCoordinator
         if (report.DisabledConditions.Count + report.DisabledInterventions.Count > 0)
             Log.Warn("catálogo", $"desativadas por conteúdo ausente: {string.Join(", ", report.DisabledConditions.Concat(report.DisabledInterventions))}");
         ItemIds = ActiveCatalog.Interventions.SelectMany(i => i.ItemIds).ToHashSet();
+        SurgeryItemIds = Runtime.Profile?.Surgery is { } surgery
+            ? ActiveCatalog.Procedures.SelectMany(p => p.Steps).Where(s => s.Action == StepAction.Item).SelectMany(s => s.Tools)
+                .Append(surgery.KitItemId).Append(surgery.AnestheticItemId).Append(surgery.AnalgesicItemId).ToHashSet()
+            : [];
         foreach (var character in Character.CharacterList) OnCharacterCreated(character);
     }
 
@@ -70,6 +74,9 @@ internal sealed class RoundCoordinator
 
     /// <summary>Itens que alguma intervenção ativa usa.</summary>
     internal IReadOnlySet<string> ItemIds { get; }
+
+    /// <summary>Kit, anestésico, analgésico e consumíveis dos procedimentos ativos.</summary>
+    internal IReadOnlySet<string> SurgeryItemIds { get; }
 
     /// <summary>O mod médico deixou de responder: as intervenções que dependem do handler dele saíram do catálogo ativo.</summary>
     internal bool ModUnresponsive { get; private set; }
@@ -87,6 +94,9 @@ internal sealed class RoundCoordinator
 
     /// <summary>Última seleção feita para cada paciente, para o <c>botmedic patient</c>.</summary>
     internal Dictionary<int, Selection> LastSelection { get; } = new();
+
+    /// <summary>Última escolha de cirurgia por paciente, para o <c>botmedic patient</c>.</summary>
+    internal Dictionary<int, ProcedureSelection> LastProcedureSelection { get; } = new();
 
     /// <summary>Último aviso de escalonamento por paciente (cooldown de 120 s).</summary>
     internal Dictionary<int, double> LastEscalation { get; } = new();

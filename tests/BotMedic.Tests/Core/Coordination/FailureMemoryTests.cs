@@ -12,6 +12,15 @@ public static class FailureMemoryTests
         Check.False(m.Has(FailureMemory.UnreachableItem(2, 500), 1));
     }
 
+    public static void FailedProcedure_IsScopedByPatientAndProcedure()
+    {
+        var memory = new FailureMemory();
+        memory.Remember(FailureMemory.FailedProcedure(7, "repair_aorta"), 0, FailureMemory.ProcedureTtlSeconds);
+        Check.True(memory.Has(FailureMemory.FailedProcedure(7, "repair_aorta"), 1));
+        Check.False(memory.Has(FailureMemory.FailedProcedure(7, "osteosynthesis"), 1));
+        Check.False(memory.Has(FailureMemory.FailedProcedure(8, "repair_aorta"), 1));
+    }
+
     public static void ForgottenAfterTtl()
     {
         var m = new FailureMemory();
