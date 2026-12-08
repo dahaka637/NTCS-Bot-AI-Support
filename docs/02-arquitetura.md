@@ -312,7 +312,7 @@ Uma única política (`PriorityPolicy`), usada pela instância autônoma e pela 
       - **Paciente aberto que este bot não pode seguir:** se ele for `Full` e tiver sutura, fecha (emergência).
 - **Médico substituto** ([ADR-0014](adr/0014-medico-substituto.md)): antes de cada despacho, por equipe, se nenhum bot médico pela profissão estiver vivo e consciente, o bot com mais skill médica age como médico (mandato `Full`, prioridade de médico). O posto só troca para quem tiver mais de 10 pontos de skill a mais e acaba quando um médico volta. Sem `botmedic.nonmedic`, não há substituto.
 - **Reservas:** de `Item` exato, TTL de 60 s. Antes de criar a busca, de pegar e de aplicar, confere-se:
-  - o dono na raiz não é outro personagem vivo (o corpo de um morto pode, [ADR-0019](adr/0019-itens-de-corpos.md));
+  - o dono na raiz não é outro personagem vivo (o corpo de um morto pode, [ADR-0019](adr/0019-itens-de-corpos.md); a busca vai até o corpo, porque a posição do item guardado não acompanha o portador);
   - `CanInteractWith`;
   - condição e conteúdo (bateria);
   - posse da reserva.
