@@ -93,3 +93,46 @@ Each line has at least one test named in the plan:
 - Each scenario run is recorded with the date, the NTCS Bot AI Support version, the NT version, the scenario, the result (ok/failed) and notes.
 - A failed scenario opens a bug with the scenario as its reproduction ([05 §8](05-engineering-standards.md#8-change-process)).
 - Before each release, the CEN-14 matrix and all the scenarios of the delivered tasks are run again.
+
+Status of 1.0.0:
+
+| Mode | Status |
+|---|---|
+| Dedicated server | Smoke runs (§6) pass: the default battery and every mode |
+| Singleplayer | Manual run pending |
+| Hosted from the menu | Manual run pending |
+| Client without the mod joining a server that has it | Manual run pending (the package is not synchronized; the client should join without downloading anything) |
+| Client with the mod on a server | Manual run pending (it must not act locally: speech and debug commands stay with the server) |
+| Singleplayer → multiplayer → singleplayer | Manual run pending |
+
+## 6. Dedicated-server smoke runs
+
+`tools/smoke-server.sh` deploys the mod, installs a test harness plugin in `LocalMods/NtcsBotAiSmoke/`, starts a private
+dedicated server without a user interface and runs a sandbox round with 10 bots. While it runs it edits
+`config_player.xml` (enables LuaCs, Neurotrauma CS, the mod and the harness) and `serversettings.xml`; on exit it restores
+both and removes the harness. It is written for Linux (bash, python3, Workshop mods under `~/.local/share`), needs
+Neurotrauma CS and LuaCs installed from the Workshop and refuses to start while the game or a dedicated server is running.
+It prints the `smoke:` and `[NtcsBotAi]` lines, keeps the full log in `build/smoke/server.log`, and fails if the round does
+not finish or the mod caught an unexpected exception.
+
+Without a mode, the run covers bleeding, a patient who dies during the approach, cardiac arrest, dragging an unconscious
+patient out of an airless hull, a non-medic applying a tourniquet with every medic dead, nobody acting with non-medic help
+and self-care off, the acting medic taking a diving suit without oxygen off an unconscious patient, the mod switched off,
+Neurotrauma not responding and degraded mode. Other scenarios run with `NTCSBOTAI_SMOKE=<mode> tools/smoke-server.sh`:
+
+| Mode | Scenario |
+|---|---|
+| `arrest` | A patient on a Wait order goes into cardiac and respiratory arrest with blood loss: the patient is treated despite the order, and no ventilation or transfusion interrupts CPR |
+| `mass-casualty` | One medic and four unconscious casualties in different hulls: cardiac arrest, arterial cut, respiratory arrest with the cabinet's empty BVM, drowning |
+| `refill` | An AED with a dead battery and a BVM with an empty tank: both are refilled and used |
+| `leg` | Arterial cuts on both legs, one blown off below the knee: the tourniquet is confirmed on both |
+| `surgery` | Skull fracture, internal bleeding and an arterial cut under tourniquet: everything cured and closed |
+| `surgery-fetch` | A skull fracture with the sutures left in the room farthest from the patient: the surgeon fetches them and comes back |
+| `gangrene` | A necrotic leg (gangrene 60): amputated and closed |
+| `wait-order` | A bleeding crewmate on a Wait order: no other bot is assigned for 40 seconds |
+| `surgeon-down` | The surgeon dies after the incision: another one resumes or closes |
+| `loot` | Like `surgeon-down`, but the only surgical supplies are on the dead surgeon's body |
+| `triage` | Three casualties (minor, severe but recoverable, near death) and one medic: order of care and outcome |
+| `triage-no-medic` | The same with no medic: the acting medic steps in |
+| `grenade` | A frag grenade hits a lone crewmate far from the medic: full timeline of the care |
+| `ballast` | Cardiac arrest inside a half-flooded ballast tank with no suits handed out: the medic fetches gear and drags the patient to a dry hull |
