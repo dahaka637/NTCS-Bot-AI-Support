@@ -25,10 +25,12 @@ public static class TreatmentSelector
             foreach (var def in catalog.Interventions.Where(i => i.Treats.Contains(finding.ConditionId)))
                 Evaluate(def, finding, a, m, items, h, now, viable, rejected);
 
-        if (viable.Count == 0) return new Selection(null, [], rejected);
+        // Achado do grupo X não se trata aqui: vira um aviso de escalonamento (03 §10).
+        var escalation = a.Findings.Any(f => f.Tier == Tier.X) ? "precisa de cirurgia" : null;
+        if (viable.Count == 0) return new Selection(null, [], rejected, escalation);
         var band = viable.Max(c => Band(c.Finding.Threat));
         var ranked = viable.Where(c => Band(c.Finding.Threat) == band).OrderBy(c => c, Ranking).ToList();
-        return new Selection(Hysteresis(ranked, current, band), ranked, rejected);
+        return new Selection(Hysteresis(ranked, current, band), ranked, rejected, escalation);
     }
 
     private static void Evaluate(InterventionDef def, Finding finding, Assessment a, MedicProfile m, IReadOnlyList<ItemOption> items, DoseHistory h, double now,

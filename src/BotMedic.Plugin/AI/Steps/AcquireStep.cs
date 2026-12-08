@@ -11,6 +11,9 @@ internal sealed class AcquireStep : IStepHandler
 {
     private const float ItemReach = 50;
 
+    /// <summary>O aviso de escalonamento sai no máximo uma vez a cada 120 s por paciente.</summary>
+    private const double EscalationCooldownSeconds = 120;
+
     public SessionStep Step => SessionStep.Acquire;
 
     public void Enter(StepContext ctx) { }
@@ -49,6 +52,12 @@ internal sealed class AcquireStep : IStepHandler
         var items = ItemFinder.Options(ctx.Medic, ctx.Round.ItemIds, ctx.Round, ctx.Session.Key, ctx.Now);
         var selection = TreatmentSelector.Select(assessment, DutyReader.MedicProfileOf(ctx.Medic), items, ctx.Round.Doses, ctx.Now, null, ctx.Round.ActiveCatalog);
         ctx.Round.LastSelection[ctx.Patient.ID] = selection;
+        if (selection.Escalation is { } escalation
+            && (!ctx.Round.LastEscalation.TryGetValue(ctx.Patient.ID, out var last) || ctx.Now - last >= EscalationCooldownSeconds))
+        {
+            ctx.Round.LastEscalation[ctx.Patient.ID] = ctx.Now;
+            ctx.Round.Trace.Add(ctx.Medic.ID, ctx.Patient.ID, $"escalonar: {escalation}");
+        }
         return selection;
     }
 

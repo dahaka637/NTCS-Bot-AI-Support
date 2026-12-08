@@ -71,6 +71,9 @@ internal sealed class RoundCoordinator
     /// <summary>Última seleção feita para cada paciente, para o <c>botmedic patient</c>.</summary>
     internal Dictionary<int, Selection> LastSelection { get; } = new();
 
+    /// <summary>Último aviso de escalonamento por paciente (cooldown de 120 s).</summary>
+    internal Dictionary<int, double> LastEscalation { get; } = new();
+
     internal Assessment? AssessmentOf(int patientId) => board.TryGetValue(patientId, out var entry) ? entry.Assessment : null;
 
     internal PatientSnapshot? SnapshotOf(int patientId) => board.TryGetValue(patientId, out var entry) ? entry.Snapshot : null;

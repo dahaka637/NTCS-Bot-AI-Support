@@ -47,6 +47,12 @@ public static class NtIds
     public const string Ointmented = "ointmented";
     public const string ForeignBody = "foreignbody";
 
+    public const string InfectedWound = "infectedwound";
+    public const string AorticRupture = "aorticrupture";
+    public const string CarotidArterialCut = "carotidarterialcut";
+    public const string InternalBleeding = "internalbleeding";
+    public const string Gangrene = "gangrene";
+
     // Itens
     public const string Tourniquet = "tourniquet";
     public const string AntiBleeding1 = "antibleeding1";
@@ -68,6 +74,9 @@ public static class NtIds
     public const string Morphine = "antidama1";
     public const string Ointment = "ointment";
     public const string Tweezers = "tweezers";
+    public const string TraumaShears = "traumashears";
+    public const string AntisepticSpray = "antisepticspray";
+    public const string Antiseptic = "antiseptic";
 
     /// <summary>Ferramentas que reduzem uma luxação.</summary>
     public static readonly string[] Wrenches = ["wrench", "heavywrench", "wrenchhardened", "repairpack"];
