@@ -70,6 +70,9 @@ public sealed partial class SmokePlugin
         {
             arrestPatients.Add(("perna arrancada", crew[0]));
             arrestPatients.Add(("perna inteira", crew[1]));
+            // Só o médico trata: o paciente consciente e os não-médicos poriam o torniquete antes dele (primeira rodada).
+            SetBotMedicSetting("nonMedic", false);
+            SetBotMedicSetting("selfCare", false);
             for (var i = 0; i < 2; i++) Entity.Spawner.AddItemToSpawnQueue(ItemPrefab.Prefabs["tourniquet"], arrestMedic.Inventory);
         }
         else if (ArrestMode == "parada")
