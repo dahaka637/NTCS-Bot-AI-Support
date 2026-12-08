@@ -67,7 +67,7 @@ No menu de configurações do jogo (seção de mods). No multiplayer, quem manda
 
 - **Física simplificada:** o jogo a liga para bots longe de qualquer jogador, e nela não há arrasto nem RCP. O BotMedic dá física completa só ao socorrista enquanto ele arrasta ou faz RCP, e devolve depois.
 - **Doses de jogadores ainda em andamento não são detectáveis.** Se um jogador e um bot medicarem o mesmo paciente ao mesmo tempo, pode haver dose dupla.
-- **Cirurgia:** transplante e prótese ainda não. Balão e stent da aorta e o dreno quase não aparecem nos submarinos: a aorta vai pela via aberta, e sem dreno o pneumotórax fica com a agulha. Com o modo difícil da aorta do NT, a sutura não a cura, e o bot desiste dela por 2 min.
+- **Cirurgia:** transplante e prótese ainda não. Balão e stent da aorta e o dreno quase não aparecem nos submarinos: a aorta vai pela via aberta, e sem dreno o pneumotórax fica com a agulha. Com o modo difícil da aorta do NT, a sutura não a cura: o bot tenta uma vez e não repete na rodada.
 - Paciente fora do submarino só é atendido por médico, ou por quem recebeu ordem, com traje.
 - Se o NT parar de responder (3 pacientes seguidos sem efeito confirmado), o BotMedic desativa as intervenções que dependem dele até o fim da rodada. Mais de 20 erros internos em 60 s desligam o BotMedic na rodada (modo degradado), sem afetar o jogo.
 

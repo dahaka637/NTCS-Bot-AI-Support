@@ -35,12 +35,13 @@
     - **Trava de cirurgia:**
       - o dono com o paciente aberto não muda de mão e tem prioridade 80;
       - o seletor recusa primeiros socorros no local aberto, para todos.
-    - **Paciente que fica intocável no meio** (`SurgeryHold`): jogador selecionando, pausa ao lado; jogador avançou as etapas, entrega; ordem Aguardar, para na hora.
+    - **Paciente que fica intocável no meio** (`SurgeryHold`): jogador selecionando, pausa ao lado sem perder a posse (com o choque crítico, fecha); jogador avançou as etapas, entrega; ordem Aguardar, para na hora.
   - **Sempre terminar ou fechar:**
     - **Quando fecha:** duas falhas na mesma etapa, choque alto ou falta de material ou de anestesia → fecha com a sutura.
     - **Cirurgião caiu:** o próximo elegível retoma pelo estado do paciente. Quem não pode seguir, se for médico com mandato completo e tiver sutura, fecha (emergência).
     - **Local aberto sem nada indicado:** vira o achado `open_incision`, que o procedimento `close_incision` fecha.
-    - **Fechou sem curar** (ex.: aorta no modo difícil do NT): o procedimento não recomeça naquele paciente por 120 s.
+    - **Fechou sem curar** (ex.: aorta no modo difícil do NT): o procedimento não recomeça naquele paciente nesta rodada.
+    - **Nunca espera aberto:** o restaurador aberto com o paciente instável fecha; o paciente que acorda com o local aberto num procedimento longo fecha na hora (esperar o propofol deixaria o choque subir); sutura e dreno não pedem anestesia.
   - **Cobertura:**
     - **Fase A:** reparo arterial sob torniquete, carótida, aorta pela via aberta, sangramento interno, AVC, drenagem do tórax com a agulha já posta, osteossíntese (crânio, pescoço, costelas e membro sem gesso), implante espinhal.
     - **Fase B:** amputação do membro necrosado (gangrena ≥ 50), irreversível e só com essa indicação.

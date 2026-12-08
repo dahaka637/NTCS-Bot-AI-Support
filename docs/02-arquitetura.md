@@ -303,7 +303,7 @@ Uma única política (`PriorityPolicy`), usada pela instância autônoma e pela 
         - bot com a ordem Aguardar;
         - etapa cirúrgica aberta sem cirurgia nossa, com um jogador mexendo no paciente há menos de 60 s (cirurgia de jogador);
         - paciente que um jogador selecionou há menos de 10 s, para quem ainda não começou a atendê-lo.
-      - **Trava:** o dono com o paciente aberto (`OwnerOperating`) fica com ele mesmo com outro mais perto, e o seletor recusa primeiros socorros no local aberto, para todos.
+      - **Trava:** o dono com o paciente aberto (`OwnerOperating`) fica com ele mesmo com outro mais perto, e o seletor recusa primeiros socorros no local aberto, para todos. Esperas legítimas do dono (jogador olhando, anestesia agindo) renovam a posse (`Ownership.KeepAlive`).
       - **Quem opera:**
         - nunca com jogador médico capaz na equipe;
         - médico bot;
@@ -323,7 +323,7 @@ Uma única política (`PriorityPolicy`), usada pela instância autônoma e pela 
   | `UnreachablePatient` | médico, paciente | 30 s; 5 s para veto passageiro (paciente fugindo ou em combate, hostil por perto) | `IsValidTarget` e despacho (exclui) |
   | `UnreachableItem` | médico, item | 30 s | `ItemFinder` (o item some das opções daquele médico) |
   | `ExpiredAssignment` | médico, paciente | 30 s | despacho (penalidade de +5000) |
-  | `FailedProcedure` | paciente, procedimento | 120 s | escolha da cirurgia (recusa "falhou há pouco"): fechou sem curar, faltou material ou anestesia, ou não conseguiu fechar |
+  | `FailedProcedure` | paciente, procedimento | 120 s; a rodada inteira quando o mod fechou sem curar | escolha da cirurgia (recusa "falhou há pouco"): faltou material ou anestesia, ou não conseguiu fechar |
 
   Falhas de **intervenção** não ficam aqui: o backoff (≥ 2 falhas em 60 s) vem de `DoseHistory.RecentFailures`.
 

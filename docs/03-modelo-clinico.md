@@ -295,24 +295,26 @@ A fratura de membro usa o achado `fractured_extremity` (§7): a osteossíntese �
 
 ### 13.3 Quando operar
 - O que **salva a vida** (e fechar um paciente aberto) começa se os primeiros socorros não tiverem achado de ameaça igual ou maior; no empate, os primeiros socorros vão antes. O **restaurador** só com o paciente estável: categoria abaixo de `Immediate` e sem primeiros socorros na mesma faixa ou acima. Nunca com os primeiros socorros prestes a agir (espera curta).
-- No meio da cirurgia, só primeiros socorros de ameaça imediata (≥ 0,8) a interrompem; o paciente continua com o cirurgião.
+- Local já aberto e não é hora de seguir (ex.: restaurador com o paciente instável), ou quem chegou não pode seguir: **fecha** (sutura), se for médico com mandato completo e tiver a sutura. Nunca fica aberto esperando.
+- No meio da cirurgia, só primeiros socorros de ameaça imediata (≥ 0,8) a interrompem; o paciente continua com o cirurgião. Com um jogador olhando o paciente, o cirurgião pausa ao lado sem perder a posse; com o choque acima de 35, fecha mesmo assim.
 - Paciente jogador só é operado desacordado.
 
 ### 13.4 Anestesia
-O NT só deixa operar com `analgesia` ≥ 1 ou `unconsciousness` ≥ 0,1, e a anestesia ≥ 15 (`safesurgery`) anula o choque das etapas. Antes de cada etapa que abre ou mexe:
+O NT só deixa operar com `analgesia` ≥ 1 ou `unconsciousness` ≥ 0,1, e a anestesia ≥ 15 (`safesurgery`) anula o choque das etapas. Sutura e dreno não pedem isso: fechar nunca espera anestesia. Antes de cada outra etapa:
 
 | Paciente | Faz |
 |---|---|
 | Inconsciente, ou com anestesia ≥ 15, e operável | opera |
 | Acordado, procedimento curto (carga < 25), com analgesia | opera |
-| Anestesia subindo (entre 0 e 15) | espera ao lado |
+| **Local já aberto** e não pronto | morfina, se resolver (curto, ou desacordado); senão **fecha** (esperar o propofol deixaria o choque subir) |
+| Anestesia subindo (entre 0 e 15) | espera ao lado, sem perder a posse (o propofol leva ~47 s) |
 | Sem analgesia, curto ou inconsciente | morfina (`antidama1`) |
 | Longo e acordado | propofol, e espera a anestesia chegar a 15 |
-| Longo, acordado e sem propofol | não abre ("precisamos de propofol"); se já estiver aberto, fecha |
+| Longo, acordado e sem propofol | não abre ("precisamos de propofol") |
 
 Choque traumático > 35 durante a cirurgia → fecha e encerra.
 
 ### 13.5 Fechar e encerrar
 - Cada ação é conferida no paciente: o plano saiu da etapa, ou a etapa repetida avançou. Duas ações sem efeito na mesma etapa → fecha.
 - Falta de material ou de anestesia no meio → fecha. Sem sutura para fechar, ou duas suturas sem efeito → encerra; o local aberto vira `open_incision` para o próximo.
-- Fechou com a indicação ainda presente (ex.: aorta no modo difícil do NT, que a sutura não cura) → o procedimento não recomeça naquele paciente por 120 s.
+- Fechou com a indicação ainda presente (ex.: aorta no modo difícil do NT, que a sutura não cura) → o procedimento não recomeça naquele paciente nesta rodada. Os demais encerramentos sem concluir o bloqueiam por 120 s.
