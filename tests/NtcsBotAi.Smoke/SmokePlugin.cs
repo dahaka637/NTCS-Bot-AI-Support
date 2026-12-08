@@ -282,6 +282,8 @@ public sealed partial class SmokePlugin : IBarotraumaPlugin
                 // Last before degradation: "NT unresponsive" holds for the rest of the round and would take the tourniquet away from scenario E.
                 // Liveness: with nt-silent, Verify ignores the evidence; 3 distinct uncertain patients → "NT unresponsive".
                 // An arterial cut calls for a tourniquet, which depends on NT's handler (antibiotic glue does not count, 03 §8).
+                // nt-silent only acts with the debug setting on, as for a player using the debug command.
+                SetNtcsBotAiSetting("debug", true);
                 SetRuntimeField("DebugNtSilent", true);
                 // Three distinct patients; without enough fresh crew, fills up with any standing bot in the submarine.
                 silentPatients = Crew().Where(c => c != patientD && c != patientE && c != patientF && c != patientG && !c.IsIncapacitated)
