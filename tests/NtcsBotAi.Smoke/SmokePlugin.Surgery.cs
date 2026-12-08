@@ -23,7 +23,7 @@ public sealed partial class SmokePlugin
     private const float Anesthesia = 30;
 
     private static readonly string? SurgeryMode =
-        Environment.GetEnvironmentVariable("NTCSBOTAI_SMOKE") is var mode && mode is "surgery" or "wait-order" or "surgeon-down" or "gangrene" or "loot" ? mode : null;
+        Environment.GetEnvironmentVariable("NTCSBOTAI_SMOKE") is var mode && mode is "surgery" or "surgery-fetch" or "wait-order" or "surgeon-down" or "gangrene" or "loot" ? mode : null;
 
     private static readonly string[] SurgicalStages = ["surgeryincision", "clampedbleeding", "retractedskin", "drilledbones", "sawedbones"];
 
@@ -56,7 +56,11 @@ public sealed partial class SmokePlugin
             return;
         }
         if (SurgeryMode != "wait-order")
-            foreach (var medic in medics) GiveSurgeryKit(medic);
+            foreach (var medic in medics) GiveSurgeryKit(medic, withSutures: SurgeryMode != "surgery-fetch");
+        // surgery-fetch: the sutures lie where the surgeon starts, the patient goes to the farthest room, so the supply fetch walks
+        // away from the patient and back (release review: the surgeon used to turn back at the cabinet forever).
+        if (SurgeryMode == "surgery-fetch" && medics.FirstOrDefault() is { } fetcher)
+            for (var i = 0; i < 3; i++) Entity.Spawner.AddItemToSpawnQueue(ItemPrefab.Prefabs["suture"], fetcher.WorldPosition + new Vector2(40 * i, 0));
         var anchor = medics.FirstOrDefault() ?? Bots().First(b => !crew.Contains(b));
         var hull = Hull.HullList
             .Where(h => h.Submarine == Submarine.MainSub && !h.IsWetRoom && h.Rect.Width >= 300 && h.Rect.Height >= 150 && h.WaterPercentage < 10)
@@ -233,9 +237,9 @@ public sealed partial class SmokePlugin
             patient.CharacterHealth.ApplyAffliction(target, prefab.Instantiate(strength));
     }
 
-    private void GiveSurgeryKit(Character medic)
+    private void GiveSurgeryKit(Character medic, bool withSutures)
     {
-        foreach (var id in new[] { "surgerykit", "suture", "suture", "suture", "osteosynthesisimplants" })
+        foreach (var id in withSutures ? new[] { "surgerykit", "suture", "suture", "suture", "osteosynthesisimplants" } : ["surgerykit", "osteosynthesisimplants"])
             Entity.Spawner.AddItemToSpawnQueue(ItemPrefab.Prefabs[id], medic.Inventory);
     }
 }
