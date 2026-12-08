@@ -67,9 +67,9 @@ PY
 
 pw="$(od -An -N8 -tx1 /dev/urandom | tr -d ' \n')"
 cd "$game"
-timeout 300 ./DedicatedServer -public false -upnp false -name BotMedicSmoke -password "$pw" -port 27115 -queryport 27116 </dev/null >"$log" 2>&1 &
+timeout 420 ./DedicatedServer -public false -upnp false -name BotMedicSmoke -password "$pw" -port 27115 -queryport 27116 </dev/null >"$log" 2>&1 &
 pid=$!
-for _ in $(seq 1 280); do
+for _ in $(seq 1 400); do
   grep -q 'smoke: fim' "$log" && break
   kill -0 "$pid" 2>/dev/null || break
   sleep 1

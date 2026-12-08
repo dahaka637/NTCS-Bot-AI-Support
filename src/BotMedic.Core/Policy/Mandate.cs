@@ -25,6 +25,8 @@ public static class MandatePolicy
         duty.HasRescueOrder ? Mandate.Full :
         duty.HasWaitOrder ? Mandate.SelfOnly :
         duty.IsMedic ? Mandate.Full :
+        // Ajuda de não-médicos só dentro do sub (02 §6.4).
+        duty.OutsideSub ? Mandate.None :
         duty.InCombat ? Mandate.SelfOnly :
         options.NonMedicLifeSaving ? Mandate.LifeSavingOnly : Mandate.SelfOnly;
 }

@@ -22,6 +22,10 @@ public static class MandateTests
     public static void OutsideWithoutProtection_None() => Check.Equal(Mandate.None, MandatePolicy.For(D(medic: true, outside: true), Opt));
 
     public static void OutsideWithProtection_KeepsMandate() => Check.Equal(Mandate.Full, MandatePolicy.For(D(medic: true, outside: true, suit: true), Opt));
+    public static void NonMedicOutsideWithProtection_None() => Check.Equal(Mandate.None, MandatePolicy.For(D(outside: true, suit: true), Opt));
+
+    public static void NonMedicOutsideWithOrder_Full() => Check.Equal(Mandate.Full, MandatePolicy.For(D(order: true, outside: true, suit: true), Opt));
+
 
     public static void InDanger_None() => Check.Equal(Mandate.None, MandatePolicy.For(D(medic: true, danger: true), Opt));
 

@@ -17,6 +17,7 @@ internal sealed class RescueFactory : IOrderObjectiveFactory
 
     private static AIObjective? Create(AIObjectiveManager objectiveManager, Order order, Character character, float priorityModifier)
     {
+        // Só a composição decide (Enabled), não a configuração: o objetivo fica no bot e obedece ao liga/desliga na hora.
         if (order.Identifier != Rescue || !character.IsHuman || !Runtime.Enabled || Runtime.IsMultiplayerClient) return null;
         Runtime.FactoryHits++;
         Runtime.InjectedBots.Add(character.Name);

@@ -60,7 +60,7 @@ internal sealed class MedicRescueAllObjective : AIObjectiveRescueAll
 
     private bool IsValid(Character target)
     {
-        if (Runtime.Round is not { } round || !Runtime.Enabled || Runtime.IsMultiplayerClient || !IsCanonical) return false;
+        if (Runtime.Round is not { } round || !Runtime.Active || Runtime.IsMultiplayerClient || !IsCanonical) return false;
         if (target.IsDead || target.Removed) return false;
         // Só o paciente que o despacho atribuiu a este bot (o despacho já aplica mandato e autocuidado).
         if (round.AssignedMedic(target.ID) != character.ID || !round.NeedsCare(target)) return false;

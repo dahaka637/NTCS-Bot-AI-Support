@@ -28,8 +28,11 @@ internal static class Runtime
 
     internal static Catalog? Catalog;
 
-    /// <summary>Opções da política; com os padrões até a Task 18 ligá-las às configurações.</summary>
-    internal static BotMedicOptions Options = new();
+    /// <summary>Opções da política, vindas das configurações.</summary>
+    internal static BotMedicOptions Options => Settings.Options;
+
+    /// <summary>Composto, não degradado e ligado nas configurações: só assim os bots atendem.</summary>
+    internal static bool Active => Enabled && Settings.Enabled;
 
     /// <summary>Fatos da rodada em andamento; <c>null</c> fora de rodada.</summary>
     internal static RoundCoordinator? Round;

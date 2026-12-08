@@ -285,7 +285,7 @@ Uma única política (`PriorityPolicy`), usada pela instância autônoma e pela 
   2. Custo = |dx| + 3·|dy| + 20 × max(0; 50 − skill médica).
   3. O próprio paciente como ajudante custa 1000.
   4. `LifeSavingOnly` só aceita `Immediate`, e só quando nenhum ajudante `Full` cobre o paciente com custo ≤ 1500; `SelfOnly` só a si mesmo.
-  5. O dono fica, salvo se estiver indisponível ou se outro custar < 50% **e** o dono ainda não estiver aplicando.
+  5. O dono fica, salvo se estiver indisponível ou se outro custar < 50% **e** o dono ainda não estiver aplicando. O dono que está aplicando (passos Apply e Verify) fica até conferir a evidência, mesmo que o mandato dele não cubra mais o paciente; por exemplo, depois do torniquete o paciente cai para `Minor`.
   6. Pares `UnreachablePatient` ficam excluídos; pares `ExpiredAssignment` recebem +5000 de custo.
 - **Reservas:** de `Item` exato, TTL de 60 s. Antes de criar a busca, de pegar e de aplicar, confere-se:
   - o dono na raiz não é outro personagem;

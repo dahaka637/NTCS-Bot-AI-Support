@@ -40,8 +40,19 @@ public static class Dispatcher
         var busyWithOthers = new HashSet<int>();
         foreach (var patient in patients.OrderByDescending(p => p.MaxThreat).ThenBy(p => p.PatientId))
         {
+            bool Usable(HelperSlot h) => h.Available && !excluded(h.MedicId, patient.PatientId) && (h.MedicId == patient.PatientId || !busyWithOthers.Contains(h.MedicId));
+
+            // O dono no meio da aplicação fica até conferir a evidência, mesmo que o mandato não cubra mais o paciente
+            // (ex.: depois do torniquete o paciente cai para Minor); trocar agora perderia a evidência.
+            if (patient.OwnerApplying && helpers.FirstOrDefault(h => h.MedicId == patient.Owner) is { } applying && Usable(applying))
+            {
+                assignments[patient.PatientId] = applying.MedicId;
+                if (applying.MedicId != patient.PatientId) busyWithOthers.Add(applying.MedicId);
+                continue;
+            }
+
             var eligible = helpers
-                .Where(h => h.Available && !excluded(h.MedicId, patient.PatientId) && (h.MedicId == patient.PatientId || !busyWithOthers.Contains(h.MedicId)))
+                .Where(Usable)
                 .Select(h => (Helper: h, Cost: Cost(h, patient, penalty)))
                 .ToList();
             var fullCovers = eligible.Any(e => e.Helper.Mandate == Mandate.Full && e.Cost <= NonMedicCoverUnits);
@@ -50,7 +61,7 @@ public static class Dispatcher
 
             var chosen = eligible[0];
             if (patient.Owner is { } owner && eligible.FirstOrDefault(e => e.Helper.MedicId == owner) is { Helper: not null } current
-                && (patient.OwnerApplying || chosen.Cost >= StealFactor * current.Cost))
+                && chosen.Cost >= StealFactor * current.Cost)
                 chosen = current;
 
             assignments[patient.PatientId] = chosen.Helper.MedicId;

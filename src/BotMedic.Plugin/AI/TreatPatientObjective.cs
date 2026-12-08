@@ -115,7 +115,7 @@ internal sealed class TreatPatientObjective : AIObjective
             return;
         }
         var reason = patient.Removed || patient.IsDead ? "paciente morto"
-            : !Runtime.Enabled ? "BotMedic desligado"
+            : !Runtime.Active ? "BotMedic desligado"
             : !round.Ownership.IsOwner(key) ? "posse perdida"
             : null;
         if (reason is not null)

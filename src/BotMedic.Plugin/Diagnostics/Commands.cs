@@ -50,7 +50,8 @@ internal static class Commands
             return lines;
         }
 
-        lines.Add($"ativo: {(Runtime.Enabled ? "sim" : "não")}; degradado: {(Runtime.Degraded ? $"sim ({Runtime.DegradedReason})" : "não")}");
+        lines.Add($"ativo: {(Runtime.Active ? "sim" : "não")}; degradado: {(Runtime.Degraded ? $"sim ({Runtime.DegradedReason})" : "não")}");
+        lines.Add($"configurações: ligado {YesNo(Settings.Enabled)}, não-médicos {YesNo(Settings.Options.NonMedicLifeSaving)}, autocuidado {YesNo(Settings.Options.SelfCare)}, falas {YesNo(Settings.Speech)}, depuração {YesNo(Settings.Debug)}");
         lines.AddRange(Runtime.Probe?.DiagnosticLines() ?? ["sonda: ausente"]);
         if (Runtime.Profile is { } profile)
             lines.Add(Readiness.PackageEnabled(profile.ContentPackageName, out var version)
@@ -73,6 +74,8 @@ internal static class Commands
     }
 
     /// <summary>Leituras, achados, categoria, última seleção e tentativas de dose do paciente.</summary>
+    private static string YesNo(bool value) => value ? "sim" : "não";
+
     internal static List<string> PatientLines(string name)
     {
         var patient = Character.CharacterList.FirstOrDefault(c => c.Name.Equals(name, StringComparison.OrdinalIgnoreCase));

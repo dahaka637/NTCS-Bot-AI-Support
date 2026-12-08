@@ -27,7 +27,7 @@ public sealed class SmokePlugin : IBarotraumaPlugin
     private static readonly Identifier Bleeding = "bleeding".ToIdentifier();
     private static readonly Identifier MedicalDoctor = "medicaldoctor".ToIdentifier();
 
-    private enum Phase { Lobby, Starting, ScenarioA, ScenarioB, ScenarioBKilled, ScenarioC, ScenarioD, Done }
+    private enum Phase { Lobby, Starting, ScenarioA, ScenarioB, ScenarioBKilled, ScenarioC, ScenarioD, ScenarioE, ScenarioF, SwitchedOff, Done }
 
     /// <summary>Tempo para escolher e aplicar a ressuscitação no cenário C.</summary>
     private const double ArrestSeconds = 30;
@@ -41,6 +41,11 @@ public sealed class SmokePlugin : IBarotraumaPlugin
 
     private const double SuitCheckSeconds = 5;
 
+    /// <summary>Tempo para um não-médico achar o torniquete e aplicar (cenário E) e janela em que ninguém deve agir (cenário F).</summary>
+    private const double NonMedicSeconds = 45;
+
+    private static readonly Identifier ArterialCut = "arterialcut".ToIdentifier();
+
     private IDebugConsole? console;
     private ISimpleHookService? hooks;
     private PluginOnPostUpdateDelegate? onUpdate;
@@ -50,6 +55,8 @@ public sealed class SmokePlugin : IBarotraumaPlugin
     private Character? patientB;
     private Character? patientC;
     private Character? patientD;
+    private Character? patientE;
+    private Character? patientF;
     private Hull? unsafeHull;
     private double nextSuitCheck;
 
@@ -158,7 +165,33 @@ public sealed class SmokePlugin : IBarotraumaPlugin
                             Say($"cenário D: {bot.Name}: {line}");
                 }
                 unsafeHull = null;
+                // Cenário E (CEN-12): sem médico, um não-médico com torniquete socorre o corte arterial.
+                foreach (var medic in Bots().Where(IsMedic).ToList()) medic.Kill(CauseOfDeathType.Unknown, null);
+                patientE = Crew().FirstOrDefault(c => c != patientD && !c.IsIncapacitated);
+                GiveTourniquets(except: patientE);
+                Say($"cenário E: médicos mortos; {StartArterialCut(patientE)}");
+                Next(Phase.ScenarioE, now);
+                break;
+            case Phase.ScenarioE when elapsed >= NonMedicSeconds:
+                ReportNonMedics("cenário E", patientE);
+                // Cenário F (CEN-12): com ajuda de não-médicos e autocuidado desligados, ninguém socorre.
+                SetBotMedicSetting("nonMedic", false);
+                SetBotMedicSetting("selfCare", false);
+                patientF = Crew().FirstOrDefault(c => c != patientD && c != patientE && !c.IsIncapacitated);
+                Say($"cenário F: não-médicos e autocuidado desligados; {StartArterialCut(patientF)}");
+                Next(Phase.ScenarioF, now);
+                break;
+            case Phase.ScenarioF when elapsed >= NonMedicSeconds:
+                ReportNonMedics("cenário F", patientF);
+                SetBotMedicSetting("nonMedic", true);
+                SetBotMedicSetting("selfCare", true);
+                // botmedic.enabled desligado: os atendimentos são largados e o status mostra inativo.
+                SetBotMedicSetting("enabled", false);
+                Next(Phase.SwitchedOff, now);
+                break;
+            case Phase.SwitchedOff when elapsed >= 3:
                 foreach (var line in BotMedic("StatusLines")) Say($"status: {line}");
+                SetBotMedicSetting("enabled", true);
                 Finish();
                 break;
         }
@@ -183,6 +216,41 @@ public sealed class SmokePlugin : IBarotraumaPlugin
         if (patient is null || limb is null) return "sem paciente";
         patient.CharacterHealth.ApplyAffliction(limb, AfflictionPrefab.Prefabs[Bleeding].Instantiate(30f));
         return $"bleeding 30 no braço esquerdo de {patient.Name}";
+    }
+
+    // Tripulação não-médica do submarino principal (exclui o shuttle).
+    private static IEnumerable<Character> Crew() => Bots().Where(c => !IsMedic(c) && c.Submarine == Submarine.MainSub);
+
+    private static string StartArterialCut(Character? patient)
+    {
+        var limb = patient?.AnimController.GetLimb(LimbType.LeftArm);
+        if (patient is null || limb is null) return "sem paciente";
+        patient.CharacterHealth.ApplyAffliction(limb, AfflictionPrefab.Prefabs[ArterialCut].Instantiate(50f));
+        return $"corte arterial no braço esquerdo de {patient.Name}";
+    }
+
+    private static void GiveTourniquets(Character? except)
+    {
+        foreach (var bot in Crew().Where(c => c != except))
+            Entity.Spawner.AddItemToSpawnQueue(ItemPrefab.Prefabs["tourniquet"], bot.Inventory);
+    }
+
+    private void ReportNonMedics(string scenario, Character? patient)
+    {
+        if (patient is null) { Say($"{scenario}: INCONCLUSIVO, sem paciente"); return; }
+        Say($"{scenario}: paciente {patient.Name}, vivo {!patient.IsDead}, corte arterial {patient.CharacterHealth.GetAllAfflictions(a => a.Identifier == ArterialCut).Sum(a => a.Strength):0.#}");
+        foreach (var line in BotMedic("PatientLines", patient.Name).Where(l => !l.StartsWith("leituras"))) Say($"{scenario}: {line}");
+        foreach (var bot in Bots())
+            foreach (var line in FullTrace(bot).Where(l => l.Contains(patient.Name) && (l.Contains("atribuído") || l.Contains("aplicou") || l.Contains("veto") || l.Contains("escolha:"))).Distinct())
+                Say($"{scenario}: rastro de {bot.Name}: {line}");
+    }
+
+    // O harness liga e desliga as configurações do BotMedic pelas instâncias registradas (campos de BotMedic.Settings).
+    private static void SetBotMedicSetting(string field, bool value)
+    {
+        var botMedic = AppDomain.CurrentDomain.GetAssemblies().LastOrDefault(a => a.GetName().Name == "BotMedic");
+        if (botMedic?.GetType("BotMedic.Settings")?.GetField(field, BindingFlags.NonPublic | BindingFlags.Static)?.GetValue(null) is BooleanSetting setting)
+            setting.Value = value;
     }
 
     private static string Describe(Character? patient) => patient is null ? "nenhum"

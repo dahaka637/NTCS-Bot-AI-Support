@@ -33,6 +33,7 @@ internal sealed class RoundCoordinator
     private Dictionary<int, int> assignments = new();
     private double nextExpire;
     private double nextDispatch;
+    private bool switchedOff;
     private int scanIndex;
 
     /// <summary>Valida o catálogo contra o conteúdo instalado e registra quem já existe (no servidor os bots nascem antes do RoundStarted).</summary>
@@ -126,6 +127,14 @@ internal sealed class RoundCoordinator
     /// <summary>Roda a cada quadro: lê pacientes em fatias; a cada 0,25 s expira mandatos, doses sem evidência e checa a vivacidade.</summary>
     internal void Tick()
     {
+        // Desligado nas configurações: larga os atendimentos uma vez e para de ler e despachar até religar.
+        if (!Settings.Enabled)
+        {
+            if (!switchedOff) EndAll("BotMedic desligado nas configurações");
+            switchedOff = true;
+            return;
+        }
+        switchedOff = false;
         var now = Now;
         RefreshSlice(now);
         if (now < nextExpire) return;

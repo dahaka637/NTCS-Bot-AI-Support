@@ -73,4 +73,18 @@ public static class DispatcherTests
         Check.Equal(1, a[10]);
         Check.False(a.ContainsKey(11));
     }
+
+    public static void ApplyingOwner_KeepsPatient_WhenMandateNoLongerCovers()
+    {
+        // Depois do torniquete o paciente cai para Minor: o não-médico que está conferindo a evidência fica até o fim.
+        var a = Dispatcher.Assign([P(10, 0.01f, 0, owner: 1, applying: true, c: TriageCategory.Minor)], [H(1, 50, Mandate.LifeSavingOnly), H(10, 0, Mandate.LifeSavingOnly)], (_, _) => false);
+        Check.Equal(1, a[10]);
+    }
+
+    public static void ApplyingOwner_Released_WhenExcludedOrUnavailable()
+    {
+        var p = P(10, 0.01f, 0, owner: 1, applying: true, c: TriageCategory.Minor);
+        Check.Equal(10, Dispatcher.Assign([p], [H(1, 50, Mandate.LifeSavingOnly), H(10, 0, Mandate.LifeSavingOnly)], (m, _) => m == 1)[10]);
+        Check.Equal(10, Dispatcher.Assign([p], [H(1, 50, Mandate.LifeSavingOnly) with { Available = false }, H(10, 0, Mandate.LifeSavingOnly)], (_, _) => false)[10]);
+    }
 }
