@@ -28,6 +28,9 @@ internal sealed class SurgeryState(string procedureId, BodySite site, bool needs
     internal string? PendingStep;
     internal double ActedAt;
 
+    /// <summary>Medida da etapa repetida antes da última ação (a serra soma a cada uso).</summary>
+    internal float PendingProgress;
+
     /// <summary>Falhas seguidas na mesma etapa.</summary>
     internal string? FailedStep;
     internal int Failures;

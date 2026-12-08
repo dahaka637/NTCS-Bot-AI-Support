@@ -98,6 +98,7 @@ public static class NtIds
     public const string AdvHemostat = "advhemostat";
     public const string AdvRetractors = "advretractors";
     public const string SurgicalDrill = "surgicaldrill";
+    public const string SurgerySaw = "surgerysaw";
     public const string OsteosynthesisImplants = "osteosynthesisimplants";
     public const string SpinalImplant = "spinalimplant";
     public const string Drainage = "drainage";

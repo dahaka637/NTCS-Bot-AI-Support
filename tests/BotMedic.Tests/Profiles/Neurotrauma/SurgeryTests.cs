@@ -128,6 +128,27 @@ public static class SurgeryTests
         Expect("close_incision", Snap.Patient(), Head, PlanKind.Done, null);
     }
 
+    public static void Necrosis_IndicatesAmputation()
+    {
+        Check.Null(Finding(Snap.Patient().With("gangrene", Leg, 30), "necrosis"));
+        var f = Finding(Snap.Patient().With("gangrene", Leg, 55), "necrosis")!;
+        Check.Equal(Leg, f.Site);
+        Check.True(Proc("amputation").Irreversible);
+        // Nunca fora de extremidade (a serra do NT corta até a cabeça).
+        Check.Null(Finding(Snap.Patient().With("gangrene", Head, 80), "necrosis"));
+        Expect("amputation", Snap.Patient().With("gangrene", Head, 80), Head, PlanKind.Done, null);
+    }
+
+    public static void Amputation_RepeatsSawUntil100()
+    {
+        Snap Rotten() => Open(Snap.Patient().With("gangrene", Leg, 60), Leg, Retracted);
+        Expect("amputation", Rotten(), Leg, PlanKind.Step, "saw");
+        Expect("amputation", Rotten().With("sawedbones", Leg, 62), Leg, PlanKind.Step, "saw");
+        Expect("amputation", Rotten().With("sawedbones", Leg, 100), Leg, PlanKind.Step, "suture");
+    }
+
+    public static void Amputation_IsLong() => Check.True(Proc("amputation").ShockLoad > ProcedureSelector.AwakeShockLimit);
+
     public static void VascularRepair_IsShort() => Check.True(Proc("repair_artery").ShockLoad < ProcedureSelector.AwakeShockLimit);
 
     public static void Osteosynthesis_IsLong() => Check.True(Proc("osteosynthesis").ShockLoad > ProcedureSelector.AwakeShockLimit);

@@ -22,4 +22,11 @@ public static class ProcedurePlanner
 
     /// <summary>A etapa que fecha (sutura): também o fim de emergência de um procedimento interrompido.</summary>
     public static ProcedureStep Close(ProcedureDef procedure) => procedure.Steps[^1];
+
+    /// <summary>
+    /// A ação em <paramref name="acted"/> teve efeito no paciente: o plano saiu dela, ou ela se repete mas avançou
+    /// (<paramref name="progressBefore"/> é a medida da etapa antes da ação).
+    /// </summary>
+    public static bool TookEffect(ProcedureStep acted, float progressBefore, PlanState now, PatientSnapshot patient, BodySite site) =>
+        now.Step?.Id != acted.Id || acted.Progress is { } progress && progress(patient, site) > progressBefore;
 }

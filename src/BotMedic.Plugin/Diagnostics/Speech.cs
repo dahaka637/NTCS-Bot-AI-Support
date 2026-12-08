@@ -42,6 +42,7 @@ internal static class Speech
         ["osteosynthesis"] = ("fixação da fratura", "fracture fixation"),
         ["spinal_implant"] = ("implante na coluna", "spinal implant"),
         ["drain_chest"] = ("dreno no tórax", "chest drain"),
+        ["amputation"] = ("amputação do membro necrosado", "amputation of the necrotic limb"),
         ["close_incision"] = ("fechar a incisão", "closing the incision"),
     };
 

@@ -68,6 +68,36 @@ public static class ProcedurePlannerTests
         Check.Equal("sutura", state.Step?.Id);
     }
 
+    private static readonly ProcedureDef SawWithProgress = Saw with
+    {
+        Steps = [S("serra", (p, s) => p.Get("sawed", s) >= 100, repeat: true, shock: 10) with { Progress = (p, s) => p.Get("sawed", s) }, S("sutura", (_, _) => false)],
+    };
+
+    public static void TookEffect_PlanMovedOn()
+    {
+        var acted = Repair.Steps[0];
+        var after = Snap.Patient().With("cut", Arm, 50).With("incision", Arm, 30).At();
+        Check.True(ProcedurePlanner.TookEffect(acted, 0, ProcedurePlanner.Next(Repair, after, Arm), after, Arm));
+    }
+
+    public static void TookEffect_SameStepWithoutProgress_IsNoEffect()
+    {
+        var acted = Repair.Steps[0];
+        var after = Snap.Patient().With("cut", Arm, 50).At();
+        Check.False(ProcedurePlanner.TookEffect(acted, 0, ProcedurePlanner.Next(Repair, after, Arm), after, Arm));
+    }
+
+    public static void TookEffect_RepeatStepProgressed()
+    {
+        // A serra soma a cada uso: a mesma etapa de novo, mas mais adiante, é efeito.
+        var acted = SawWithProgress.Steps[0];
+        var after = Snap.Patient().With("cut", Arm, 50).With("sawed", Arm, 62).At();
+        var plan = ProcedurePlanner.Next(SawWithProgress, after, Arm);
+        Check.Equal("serra", plan.Step?.Id);
+        Check.True(ProcedurePlanner.TookEffect(acted, 31, plan, after, Arm));
+        Check.False(ProcedurePlanner.TookEffect(acted, 62, plan, after, Arm));
+    }
+
     public static void ShockLoad_SumsShockSeconds() =>
         Check.Near(34, (Repair with { Steps = [S("a", (_, _) => false, shock: 10), S("b", (_, _) => false, shock: 7)] }).ShockLoad);
 

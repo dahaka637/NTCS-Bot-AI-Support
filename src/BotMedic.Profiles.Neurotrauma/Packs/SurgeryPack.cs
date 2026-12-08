@@ -3,7 +3,7 @@ using BotMedic.Core;
 namespace BotMedic.Profiles.Neurotrauma;
 
 /// <summary>
-/// Cirurgia, fase A (desenho da cirurgia §5; pesquisa/04): os achados que só a cirurgia resolve e as receitas que os resolvem.
+/// Cirurgia, fases A e B (desenho da cirurgia §5; pesquisa/04): os achados que só a cirurgia resolve e as receitas que os resolvem.
 /// O andamento vem das etapas do NT no local operado, então qualquer cirurgião retoma de onde o outro parou.
 /// </summary>
 public sealed class SurgeryPack : IProtocolPack
@@ -24,6 +24,12 @@ public sealed class SurgeryPack : IProtocolPack
     /// <summary>Agulha de descompressão em uso (o limiar do pacote de via aérea).</summary>
     private const float NeedleActive = 20;
 
+    /// <summary>Gangrena que indica amputação: necrose, de 15 a 25 de vitalidade por membro (desenho §10).</summary>
+    private const float NecroticGangrene = 50;
+
+    /// <summary>Osso serrado em que a sutura amputa o membro (pesquisa/04 §4).</summary>
+    private const float Sawn = 100;
+
     // Ameaças (03 §7): aorta e carótida sangram 8 por dentro e 4 de perda a cada 1 a 3 s; incisão largada sangra e dá choque.
     private const float LethalBleed = 0.95f;
     private const float SevereBleed = 0.85f;
@@ -34,11 +40,13 @@ public sealed class SurgeryPack : IProtocolPack
     private const float NeckFracture = 0.3f;
     private const float DrainNeeded = 0.3f;
     private const float RibFracture = 0.25f;
+    private const float Necrosis = 0.4f;
 
     // Segundos de choque previsto com o paciente acordado (desenho §7.1): a pele afastada amadurecendo, a broca e cada consumível
     // aplicado com a pele afastada.
     private const float RetractShock = 10;
     private const float DrillShock = 7;
+    private const float SawShock = 10;
     private const float ConsumableShock = 3;
 
     private static readonly BodySite[] Extremities = [BodySite.LeftArm, BodySite.RightArm, BodySite.LeftLeg, BodySite.RightLeg];
@@ -67,6 +75,8 @@ public sealed class SurgeryPack : IProtocolPack
         new("rib_fracture_surgical", Tier.O, [BodySite.Torso], [NtIds.FracturedRibs], (ctx, _) => ctx.Patient.Max(NtIds.FracturedRibs) >= Present ? RibFracture : 0),
         new("spinal_injury", Tier.D, [BodySite.Head], [NtIds.SpinalCordInjury], (ctx, _) => Spinal(ctx.Patient) ? SpinalInjury : 0),
         new("stroke_surgical", Tier.D, [BodySite.Head], [NtIds.Stroke], (ctx, _) => Stroke(ctx.Patient) ? UrgentRepair : 0),
+        // Membro necrosado: amputar evita perder mais vitalidade (fase B, irreversível; o desenho exige a indicação).
+        new("necrosis", Tier.O, Extremities, [NtIds.Gangrene], (ctx, site) => Necrotic(ctx.Patient, site) ? Necrosis : 0),
         new("drainage_needed", Tier.R, [BodySite.Torso], [NtIds.NeedleCatheter, NtIds.Pneumothorax, NtIds.Tamponade], (ctx, _) => NeedsDrain(ctx.Patient) ? DrainNeeded : 0),
         // Aberto sem nada a operar ali: o cirurgião caiu depois do reparo, ou um jogador largou a cirurgia. Só fechar.
         new("open_incision", Tier.M, Limbs, Stages, (ctx, site) =>
@@ -98,6 +108,14 @@ public sealed class SurgeryPack : IProtocolPack
     {
         Id = "drill", Action = StepAction.KitTool, Tools = [NtIds.SurgicalDrill], RequiredSkill = 45, FailureHarm = 0.3f,
         Done = (p, s) => p.Get(NtIds.DrilledBones, s) >= Started, Ready = Retracted, ShockSeconds = DrillShock,
+    };
+
+    // A serra não amadurece: cada uso soma 1 + habilidade/2 até 100, e a sutura então amputa. Nunca no tronco.
+    private static readonly ProcedureStep Saw = new()
+    {
+        Id = "saw", Action = StepAction.KitTool, Tools = [NtIds.SurgerySaw], RequiredSkill = 50, FailureHarm = 0.3f,
+        Done = (p, s) => p.Get(NtIds.SawedBones, s) >= Sawn, Ready = Retracted, Repeat = true, Progress = (p, s) => p.Get(NtIds.SawedBones, s),
+        ShockSeconds = SawShock,
     };
 
     // Implantes, implante espinhal e dreno não têm "feito" próprio: curam a indicação, e então o planejador fecha.
@@ -153,6 +171,11 @@ public sealed class SurgeryPack : IProtocolPack
         },
         new()
         {
+            Id = "amputation", Treats = ["necrosis"], Site = f => f.Site, Irreversible = true, Indicated = Necrotic, Open = Opened,
+            Steps = [.. Opening, Saw, Suture], RequiredAfflictionIds = [NtIds.Gangrene, .. Stages],
+        },
+        new()
+        {
             Id = "close_incision", Treats = ["open_incision"], Site = f => f.Site, LifeSaving = true, Indicated = Never, Open = Opened,
             Steps = [Suture], RequiredAfflictionIds = Stages,
         },
@@ -172,6 +195,7 @@ public sealed class SurgeryPack : IProtocolPack
     private static bool Opened(PatientSnapshot p, BodySite s) => Stages.Any(id => p.Get(id, s) > 0);
     private static bool Retracted(PatientSnapshot p, BodySite s) => p.Get(NtIds.RetractedSkin, s) >= Mature;
 
+    private static bool Necrotic(PatientSnapshot p, BodySite s) => s.IsExtremity() && p.Get(NtIds.Gangrene, s) >= NecroticGangrene;
     private static bool ArteryCut(PatientSnapshot p, BodySite s) => p.Get(NtIds.ArterialCut, s) >= Present;
     private static bool Carotid(PatientSnapshot p) => p.Max(NtIds.CarotidArterialCut) >= Present;
     private static bool Aorta(PatientSnapshot p) => p.Max(NtIds.AorticRupture) >= Present;

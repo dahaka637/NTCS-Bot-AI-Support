@@ -63,7 +63,8 @@ internal sealed class SurgeryStep : IStepHandler
         if (state.PendingStep is { } pending)
         {
             var plan = Plan(procedure, state, patient);
-            var noEffect = plan.Kind == PlanKind.Step && plan.Step!.Id == pending;
+            var noEffect = procedure.Steps.FirstOrDefault(s => s.Id == pending) is { } acted
+                && !ProcedurePlanner.TookEffect(acted, state.PendingProgress, plan, patient, state.Site);
             if (noEffect && ctx.Now - state.ActedAt < EvidenceSeconds) return StepResult.Running();
             state.PendingStep = null;
             if (noEffect)
@@ -96,12 +97,13 @@ internal sealed class SurgeryStep : IStepHandler
         if (next.Kind == PlanKind.Maturing || ctx.Now - state.ActedAt < ActionSeconds) return Stay(ctx);
         var step = next.Step!;
 
-        // O mod fechou sem curar (ex.: aorta no modo difícil do NT): aberto e fechado, e a indicação continua.
+        // O mod fechou sem curar (ex.: aorta no modo difícil do NT): aberto e fechado, e a indicação continua. Espera o efeito
+        // assentar antes de concluir: o NT amputa um instante depois da sutura.
         if (state.Closing is null && state.WasOpen && !procedure.Open(patient, state.Site) && step == procedure.Steps[0])
-            return Abort(ctx, procedure, "o mod fechou sem curar");
+            return ctx.Now - state.ActedAt < EvidenceSeconds ? Stay(ctx) : Abort(ctx, procedure, "o mod fechou sem curar");
         if (!state.Prepared && !state.WasOpen && Prepare(ctx, state, procedure, profile) is { } preparing) return preparing;
         if (state.Closing is null && Anesthetize(ctx, state, procedure, profile, patient) is { } anesthesia) return anesthesia;
-        return Act(ctx, state, procedure, profile, step);
+        return Act(ctx, state, procedure, profile, step, patient);
     }
 
     public void Exit(StepContext ctx)
@@ -173,7 +175,7 @@ internal sealed class SurgeryStep : IStepHandler
         return StepResult.Running();
     }
 
-    private static StepResult Act(StepContext ctx, SurgeryState state, ProcedureDef procedure, ISurgeryProfile profile, ProcedureStep step)
+    private static StepResult Act(StepContext ctx, SurgeryState state, ProcedureDef procedure, ISurgeryProfile profile, ProcedureStep step, PatientSnapshot patient)
     {
         Item? item = null;
         var supply = step.Action == StepAction.KitTool ? Obtain(ctx, state, [profile.KitItemId], null, out _) : Obtain(ctx, state, step.Tools, null, out item);
@@ -203,6 +205,7 @@ internal sealed class SurgeryStep : IStepHandler
         if (!state.Acted) Speech.Operating(ctx.Medic, ctx.Patient, state.Closing is null ? procedure.Id : CloseSpeechId);
         state.Acted = true;
         state.PendingStep = step.Id;
+        state.PendingProgress = step.Progress?.Invoke(patient, state.Site) ?? 0;
         state.ActedAt = ctx.Now;
         ctx.Round.RequestRefresh(ctx.Patient.ID);
         ctx.Round.Trace.Add(ctx.Medic.ID, ctx.Patient.ID, $"cirurgia: {step.Id} em {state.Site}");
