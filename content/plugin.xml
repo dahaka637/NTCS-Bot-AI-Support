@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Só-servidor no multiplayer (ADR-0010): com alvos Client e Server, o jogo sincronizaria o pacote sem este atributo.
-     Sem <Conditional>: ela faria o jogo pular o descarregamento do plugin quando o NT CS sai da lista. -->
+<!-- Server-only in multiplayer (ADR-0010): with Client and Server targets, the game would sync the package without this attribute.
+     No <Conditional>: it would make the game skip unloading the plugin when NT CS leaves the list. -->
 <PluginInfos notSyncedInMultiplayer="true">
   <MainAssemblyInfo AssemblyPath="%ModDir%/bin/Client/NtcsBotAi.dll" Targets="Client" />
   <MainAssemblyInfo AssemblyPath="%ModDir%/bin/Server/NtcsBotAi.dll" Targets="Server" />
