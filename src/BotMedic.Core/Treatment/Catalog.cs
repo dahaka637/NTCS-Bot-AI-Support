@@ -5,14 +5,19 @@ public sealed record ValidationReport(IReadOnlyList<string> DisabledConditions, 
 /// <summary>Condições e intervenções de todos os pacotes de um perfil, validadas contra o conteúdo instalado.</summary>
 public sealed class Catalog
 {
-    private Catalog(IReadOnlyList<ConditionDef> conditions, IReadOnlyList<InterventionDef> interventions)
+    private Catalog(IReadOnlyList<ConditionDef> conditions, IReadOnlyList<InterventionDef> interventions, IReadOnlyList<ProcedureDef> procedures,
+        IReadOnlyList<string> surgicalStageIds)
     {
         Conditions = conditions;
         Interventions = interventions;
+        Procedures = procedures;
+        SurgicalStageIds = surgicalStageIds;
     }
 
     public IReadOnlyList<ConditionDef> Conditions { get; }
     public IReadOnlyList<InterventionDef> Interventions { get; }
+    public IReadOnlyList<ProcedureDef> Procedures { get; }
+    public IReadOnlyList<string> SurgicalStageIds { get; }
 
     /// <summary>Junta os pacotes; falha se um id de condição ou intervenção aparecer duas vezes.</summary>
     public static Catalog From(IEnumerable<IProtocolPack> packs)
@@ -20,15 +25,20 @@ public sealed class Catalog
         var list = packs.ToList();
         var conditions = list.SelectMany(p => p.Conditions).ToList();
         var interventions = list.SelectMany(p => p.Interventions).ToList();
-        var duplicated = conditions.Select(c => c.Id).Concat(interventions.Select(i => i.Id)).GroupBy(id => id).Where(g => g.Count() > 1).Select(g => g.Key).ToList();
+        var procedures = list.SelectMany(p => p.Procedures).ToList();
+        var duplicated = conditions.Select(c => c.Id).Concat(interventions.Select(i => i.Id)).Concat(procedures.Select(p => p.Id))
+            .GroupBy(id => id).Where(g => g.Count() > 1).Select(g => g.Key).ToList();
         if (duplicated.Count > 0) throw new InvalidOperationException($"IDs duplicados entre pacotes: {string.Join(", ", duplicated)}");
-        return new Catalog(conditions, interventions);
+        return new Catalog(conditions, interventions, procedures, list.SelectMany(p => p.SurgicalStageIds).Distinct().ToList());
     }
 
     public InterventionDef? Find(string interventionId) => Interventions.FirstOrDefault(i => i.Id == interventionId);
 
+    public ProcedureDef? FindProcedure(string procedureId) => Procedures.FirstOrDefault(p => p.Id == procedureId);
+
     /// <summary>Cópia sem as intervenções escolhidas (ex.: as que dependem do handler de um mod que parou de responder).</summary>
-    public Catalog WithoutInterventions(Func<InterventionDef, bool> remove) => new(Conditions, Interventions.Where(i => !remove(i)).ToList());
+    public Catalog WithoutInterventions(Func<InterventionDef, bool> remove) =>
+        new(Conditions, Interventions.Where(i => !remove(i)).ToList(), Procedures, SurgicalStageIds);
 
     /// <summary>
     /// Desativa o que depende de conteúdo ausente: condição ou intervenção com affliction exigida que falta, e intervenção
@@ -75,7 +85,21 @@ public sealed class Catalog
             interventions.Add(kept.Length == intervention.ItemIds.Length ? intervention : intervention with { ItemIds = kept });
         }
 
+        // Procedimento: afecção exigida e ao menos um item por etapa (ferramenta do kit ou consumível) presentes no conteúdo.
+        var procedures = new List<ProcedureDef>();
+        foreach (var procedure in Procedures)
+        {
+            var missing = procedure.RequiredAfflictionIds.Where(a => !afflictionExists(a))
+                .Concat(procedure.Steps.Where(s => !s.Tools.Any(itemExists)).Select(s => string.Join("/", s.Tools))).ToList();
+            if (missing.Count == 0)
+            {
+                procedures.Add(procedure);
+                continue;
+            }
+            disabledInterventions.Add(procedure.Id);
+            messages.Add($"procedimento {procedure.Id} desativado: ausente no conteúdo ({string.Join(", ", missing)})");
+        }
         report = new ValidationReport(disabledConditions, disabledInterventions, messages);
-        return new Catalog(conditions, interventions);
+        return new Catalog(conditions, interventions, procedures, SurgicalStageIds);
     }
 }

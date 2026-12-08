@@ -36,7 +36,7 @@ public static class TreatmentSelector
         // Não-médico socorrendo outro: só achados que ameaçam a vida; o resto fica para o médico.
         foreach (var finding in a.Findings.Where(f => !m.LifeSavingOnly || f.Threat >= ImmediateThreat))
             foreach (var def in catalog.Interventions.Where(i => i.Treats.Contains(finding.ConditionId)))
-                Evaluate(def, finding, a, m, items, h, now, viable, waiting, rejected);
+                Evaluate(def, finding, a, m, items, h, now, viable, waiting, rejected, catalog.SurgicalStageIds);
 
         // Achado do grupo X não se trata aqui: vira um aviso de escalonamento (03 §10).
         var escalation = a.Findings.Any(f => f.Tier == Tier.X) ? "precisa de cirurgia" : null;
@@ -72,7 +72,7 @@ public static class TreatmentSelector
     }
 
     private static void Evaluate(InterventionDef def, Finding finding, Assessment a, MedicProfile m, IReadOnlyList<ItemOption> items, DoseHistory h, double now,
-        List<Candidate> viable, List<Candidate> waiting, List<(string Id, string Reason)> rejected)
+        List<Candidate> viable, List<Candidate> waiting, List<(string Id, string Reason)> rejected, IReadOnlyList<string> stageIds)
     {
         var site = def.TargetSite(finding);
         var patient = a.Snapshot;
@@ -84,10 +84,13 @@ public static class TreatmentSelector
         }
 
         var p = SkillMath.Success(def.Formula, m.MedicalSkill, def.RequiredSkill, m.VanillaSkillCheck);
+        // Local em cirurgia: só o cirurgião mexe nele, pelas etapas do procedimento (desenho da cirurgia §7.3).
+        var surgicalSite = stageIds.Any(id => patient.Get(id, site) > 0);
         foreach (var item in options)
         {
             var reason =
-                def.Blocker(new BlockerContext(patient, site, item, m)) is { } blocker ? $"bloqueio: {blocker}"
+                surgicalSite ? "cirurgia em andamento no local"
+                : def.Blocker(new BlockerContext(patient, site, item, m)) is { } blocker ? $"bloqueio: {blocker}"
                 : def.MaxPatientCategory is { } max && a.Category > max ? $"paciente pior que {max}"
                 : def.NeedsModProcessing && m.Restricted ? "processamento do mod não verificável"
                 : h.RecentFailures(patient.PatientId, def.Id, site, now, RecentFailureWindowSeconds) >= MaxRecentFailures ? "falhou 2 vezes em 60 s"
@@ -142,7 +145,7 @@ public static class TreatmentSelector
         a.Intervention.Id == b.Intervention.Id && a.Site == b.Site && a.Item?.ItemId == b.Item?.ItemId && a.Item?.ItemEntityId == b.Item?.ItemEntityId;
 
     /// <summary>Faixas de ameaça: 2 = ≥ 0,8; 1 = ≥ 0,5; 0 = o resto.</summary>
-    private static int Band(float threat) => threat >= ImmediateThreat ? 2 : threat >= UrgentThreat ? 1 : 0;
+    public static int Band(float threat) => threat >= ImmediateThreat ? 2 : threat >= UrgentThreat ? 1 : 0;
 
     private static float TierWeight(Tier tier) => tier switch
     {
