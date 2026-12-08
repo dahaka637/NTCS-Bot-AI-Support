@@ -1,7 +1,11 @@
+using System.Diagnostics;
 using Barotrauma;
 using BotMedic.Core;
 
 namespace BotMedic;
+
+/// <summary>Tentativa aplicada esperando evidência: a leitura de antes e o que a conferência precisa.</summary>
+internal sealed record PendingEvidence(long AttemptId, AssignmentKey Key, Candidate Chosen, PatientSnapshot Before, double AppliedAt, float? ChargeBefore);
 
 /// <summary>
 /// Fatos compartilhados de uma rodada (ADR-0003): quadro de pacientes, posse, reservas, falhas, doses, sessões e trace.
@@ -14,6 +18,9 @@ internal sealed class RoundCoordinator
 
     /// <summary>Percepção em fatias (NFR-06): até 4 pacientes por quadro, cada um no máximo a cada 0,5 s.</summary>
     private const int RefreshPerFrame = 4;
+
+    /// <summary>Alta de ameaça que conta como piora do paciente (libera a reavaliação de quem não tinha o que fazer).</summary>
+    private const float MaterialThreatRise = 0.05f;
     private const double RefreshIntervalSeconds = 0.5;
 
     /// <summary>Sem evidência depois de max(4 s, 2 ciclos do mod), a tentativa vira incerta.</summary>
@@ -34,6 +41,10 @@ internal sealed class RoundCoordinator
     private double nextExpire;
     private double nextDispatch;
     private bool switchedOff;
+    private readonly List<PendingEvidence> pendingEvidence = [];
+    private long tickTicks;
+    private int tickCount;
+    private double tickWindowStart;
     private int scanIndex;
 
     /// <summary>Valida o catálogo contra o conteúdo instalado e registra quem já existe (no servidor os bots nascem antes do RoundStarted).</summary>
@@ -124,13 +135,30 @@ internal sealed class RoundCoordinator
         }
     }
 
+    /// <summary>Custo médio do <see cref="Tick"/> na última janela de 1 s, em milissegundos (meta: &lt; 0,3 ms com 16 bots).</summary>
+    internal double AverageTickMs { get; private set; }
+
     /// <summary>Roda a cada quadro: lê pacientes em fatias; a cada 0,25 s expira mandatos, doses sem evidência e checa a vivacidade.</summary>
     internal void Tick()
     {
-        // Desligado nas configurações: larga os atendimentos uma vez e para de ler e despachar até religar.
-        if (!Settings.Enabled)
+        var started = Stopwatch.GetTimestamp();
+        TickCore();
+        tickTicks += Stopwatch.GetTimestamp() - started;
+        tickCount++;
+        var real = Runtime.RealTime;
+        if (real - tickWindowStart < 1) return;
+        AverageTickMs = tickTicks * 1000.0 / Stopwatch.Frequency / tickCount;
+        tickTicks = 0;
+        tickCount = 0;
+        tickWindowStart = real;
+    }
+
+    private void TickCore()
+    {
+        // Desligado nas configurações ou degradado: larga os atendimentos uma vez e para de ler e despachar até religar.
+        if (!Runtime.Active)
         {
-            if (!switchedOff) EndAll("BotMedic desligado nas configurações");
+            if (!switchedOff) EndAll(Runtime.Degraded ? "degradado" : "BotMedic desligado nas configurações");
             switchedOff = true;
             return;
         }
@@ -147,6 +175,7 @@ internal sealed class RoundCoordinator
                 Close(session, PatientGone(key.PatientId) ? new SessionOutcome(OutcomeKind.Cancelled, "paciente morto")
                     : new SessionOutcome(reason == "concluído" ? OutcomeKind.Completed : OutcomeKind.Cancelled, reason));
         }
+        CheckEvidence(now);
         Doses.ExpireUnresolved(now, ExecutionBoundSeconds);
         CheckLiveness();
         if (now < nextDispatch) return;
@@ -165,7 +194,7 @@ internal sealed class RoundCoordinator
         {
             if (entry.Assessment.Category == TriageCategory.None || Entity.FindEntityByID((ushort)id) is not Character { IsDead: false, Removed: false } patient) continue;
             var owner = Ownership.OwnerOf(id);
-            var applying = owner is { } o && sessions.TryGetValue(new AssignmentKey(o, id), out var s) && s.Outcome is null && s.Step is SessionStep.Apply or SessionStep.Verify;
+            var applying = owner is { } o && sessions.TryGetValue(new AssignmentKey(o, id), out var s) && s.Outcome is null && s.Step is SessionStep.Secure or SessionStep.Apply or SessionStep.Verify;
             patients.Add(new PatientSlot(id, entry.Assessment.MaxThreat, entry.Assessment.Category, patient.WorldPosition.X, patient.WorldPosition.Y, owner, applying));
         }
 
@@ -179,7 +208,8 @@ internal sealed class RoundCoordinator
         }
 
         var next = Dispatcher.Assign(patients, helpers,
-            (medic, patient) => Failures.Has(FailureMemory.Unreachable(medic, patient), now) || !Runtime.Options.SelfCare && medic == patient,
+            (medic, patient) => Failures.Has(FailureMemory.Unreachable(medic, patient), now) || Failures.Has(FailureMemory.NothingActionable(medic, patient), now)
+                || !Runtime.Options.SelfCare && medic == patient,
             (medic, patient) => Failures.Has(FailureMemory.Expired(medic, patient), now) ? Dispatcher.ExpiredPenaltyUnits : 0);
 
         foreach (var (patient, medic) in next)
@@ -241,8 +271,59 @@ internal sealed class RoundCoordinator
         var assessment = Assessor.Assess(snapshot, ActiveCatalog.Conditions, lastArrestAt.TryGetValue(character.ID, out var arrest) ? arrest : null);
         // A última parada vista deixa a fibrilação logo depois dela com ameaça de pós-parada (03 §7).
         if (assessment.Findings.Any(f => f.ConditionId == Runtime.Profile?.ArrestConditionId)) lastArrestAt[character.ID] = now;
+        // O paciente piorou, desmaiou ou mudou de compartimento seguro/perigoso: quem não tinha o que fazer reavalia já.
+        if (board.TryGetValue(character.ID, out var previous) && Changed(previous.Snapshot, previous.Assessment, snapshot, assessment))
+            Failures.ForgetPatient(FailureKind.NothingActionable, character.ID);
         board[character.ID] = (snapshot, assessment);
         return true;
+    }
+
+    private static bool Changed(PatientSnapshot before, Assessment was, PatientSnapshot after, Assessment now) =>
+        now.Category > was.Category || now.MaxThreat > was.MaxThreat + MaterialThreatRise
+        || after.Vitals.Conscious != before.Vitals.Conscious || after.Vitals.InUnsafeHull != before.Vitals.InUnsafeHull;
+
+    /// <summary>Registra uma tentativa aplicada para a conferência central da evidência.</summary>
+    internal void ExpectEvidence(PendingEvidence pending) => pendingEvidence.Add(pending);
+
+    /// <summary>
+    /// Confere a evidência de cada tentativa aplicada na leitura seguinte do quadro, com ou sem sessão (02 §6.3).
+    /// Sem evidência até o prazo, sai da lista; o <see cref="DoseHistory.ExpireUnresolved"/> a marca incerta.
+    /// </summary>
+    private void CheckEvidence(double now)
+    {
+        for (var i = pendingEvidence.Count - 1; i >= 0; i--)
+        {
+            var pending = pendingEvidence[i];
+            var signal = Runtime.DebugNtSilent || SnapshotOf(pending.Key.PatientId) is not { } after || after.Time <= pending.AppliedAt
+                ? ExecutionSignal.None
+                : pending.Chosen.Intervention.Evidence(EvidenceFor(pending, after));
+            var id = pending.Chosen.Intervention.Id;
+            switch (signal)
+            {
+                case ExecutionSignal.Triggered:
+                    Doses.MarkTriggered(pending.AttemptId, now);
+                    Ownership.ReportTriggered(pending.Key, now);
+                    Trace.Add(pending.Key.MedicId, pending.Key.PatientId, $"efeito confirmado: {id}");
+                    break;
+                case ExecutionSignal.Failed:
+                    Doses.MarkFailed(pending.AttemptId, now);
+                    Trace.Add(pending.Key.MedicId, pending.Key.PatientId, $"falhou: {id}");
+                    break;
+                default:
+                    if (now - pending.AppliedAt <= ExecutionBoundSeconds) continue;
+                    Trace.Add(pending.Key.MedicId, pending.Key.PatientId, $"sem evidência: {id} (incerto)");
+                    break;
+            }
+            pendingEvidence.RemoveAt(i);
+        }
+    }
+
+    private static EvidenceInput EvidenceFor(PendingEvidence pending, PatientSnapshot after)
+    {
+        var item = pending.Chosen.Item?.ItemEntityId is { } itemId ? ItemFinder.Resolve(itemId) : null;
+        var consumed = item is null || item.Removed || item.Condition <= 0;
+        var batteryDrop = item is not null && pending.ChargeBefore is { } charge && Runtime.Inspector?.Charge(item) is { } current ? charge - current : 0;
+        return new EvidenceInput(pending.Before, after, pending.Chosen.Site, consumed, batteryDrop);
     }
 
     private void CheckLiveness()

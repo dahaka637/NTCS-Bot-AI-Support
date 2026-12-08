@@ -73,7 +73,12 @@ internal sealed class TreatPatientObjective : AIObjective
 
     protected override void OnAbandon()
     {
-        CancelChildren();
+        // Sessão encerrada de fora (degradado, desligado, posse perdida): nenhum bot fica segurando o paciente.
+        Guard.Run("abandonar", () =>
+        {
+            CancelChildren();
+            if (character.SelectedCharacter == patient) character.DeselectCharacter();
+        });
         base.OnAbandon();
     }
 

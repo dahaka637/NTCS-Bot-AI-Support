@@ -27,7 +27,7 @@ public sealed class SmokePlugin : IBarotraumaPlugin
     private static readonly Identifier Bleeding = "bleeding".ToIdentifier();
     private static readonly Identifier MedicalDoctor = "medicaldoctor".ToIdentifier();
 
-    private enum Phase { Lobby, Starting, ScenarioA, ScenarioB, ScenarioBKilled, ScenarioC, ScenarioD, ScenarioE, ScenarioF, SwitchedOff, Done }
+    private enum Phase { Lobby, Starting, ScenarioA, ScenarioB, ScenarioBKilled, ScenarioC, ScenarioD, NtSilent, ScenarioE, ScenarioF, SwitchedOff, Degraded, Done }
 
     /// <summary>Tempo para escolher e aplicar a ressuscitação no cenário C.</summary>
     private const double ArrestSeconds = 30;
@@ -44,6 +44,9 @@ public sealed class SmokePlugin : IBarotraumaPlugin
     /// <summary>Tempo para um não-médico achar o torniquete e aplicar (cenário E) e janela em que ninguém deve agir (cenário F).</summary>
     private const double NonMedicSeconds = 45;
 
+    /// <summary>Janela para três pacientes receberem atendimento sem evidência (nt-silent) e a vivacidade disparar.</summary>
+    private const double NtSilentSeconds = 75;
+
     private static readonly Identifier ArterialCut = "arterialcut".ToIdentifier();
 
     private IDebugConsole? console;
@@ -59,6 +62,9 @@ public sealed class SmokePlugin : IBarotraumaPlugin
     private Character? patientF;
     private Hull? unsafeHull;
     private double nextSuitCheck;
+    private double degradedAt = -1;
+    private List<Character> silentPatients = [];
+    private double tourniquetSeenAt = -1;
 
     public void Init()
     {
@@ -92,6 +98,13 @@ public sealed class SmokePlugin : IBarotraumaPlugin
             Say($"cenário D: {patientD.Name} desmaiou; compartimento sem oxigênio: {hull.DisplayName}");
         }
         if (unsafeHull is not null) unsafeHull.Oxygen = 0;
+        // Cenário E: quando o tourniqueted aparece no braço (para comparar com a hora da aplicação no rastro).
+        if (phase == Phase.ScenarioE && tourniquetSeenAt < 0 && patientE?.AnimController.GetLimb(LimbType.LeftArm) is { } arm
+            && patientE.CharacterHealth.GetAffliction("tourniqueted".ToIdentifier(), arm) is { Strength: >= 1 })
+        {
+            tourniquetSeenAt = now;
+            Say($"cenário E: tourniqueted apareceu ({BotMedicNow():0.0} s no relógio do BotMedic)");
+        }
         // Sem necessidade, os bots tiram e guardam o traje: repõe enquanto durar o cenário D.
         if (phase == Phase.ScenarioD && now >= nextSuitCheck)
         {
@@ -168,7 +181,7 @@ public sealed class SmokePlugin : IBarotraumaPlugin
                 // Cenário E (CEN-12): sem médico, um não-médico com torniquete socorre o corte arterial.
                 foreach (var medic in Bots().Where(IsMedic).ToList()) medic.Kill(CauseOfDeathType.Unknown, null);
                 patientE = Crew().FirstOrDefault(c => c != patientD && !c.IsIncapacitated);
-                GiveTourniquets(except: patientE);
+                GiveTourniquets(Crew().Where(c => c != patientE));
                 Say($"cenário E: médicos mortos; {StartArterialCut(patientE)}");
                 Next(Phase.ScenarioE, now);
                 break;
@@ -192,6 +205,41 @@ public sealed class SmokePlugin : IBarotraumaPlugin
             case Phase.SwitchedOff when elapsed >= 3:
                 foreach (var line in BotMedic("StatusLines")) Say($"status: {line}");
                 SetBotMedicSetting("enabled", true);
+                // Por último antes da degradação: "NT sem resposta" vale para o resto da rodada e tiraria o torniquete do cenário E.
+                // Vivacidade: com nt-silent o Verify ignora as evidências; 3 pacientes distintos incertos → "NT sem resposta".
+                // Corte arterial pede torniquete, que depende do handler do NT (a cola antibiótica não conta, 03 §8).
+                SetRuntimeField("DebugNtSilent", true);
+                silentPatients = Crew().Where(c => c != patientD && c != patientE && c != patientF && !c.IsIncapacitated).Take(3).ToList();
+                GiveTourniquets(Crew());
+                foreach (var patient in silentPatients) Say($"nt-silent: {StartArterialCut(patient)}");
+                Next(Phase.NtSilent, now);
+                break;
+            case Phase.NtSilent when elapsed >= NtSilentSeconds:
+                foreach (var line in BotMedic("StatusLines").Where(l => l.StartsWith("NT sem resposta") || l.StartsWith("catálogo") || l.StartsWith("depuração") || l.StartsWith("tick") || l.StartsWith("posses")))
+                    Say($"nt-silent: {line}");
+                Say($"nt-silent: {Bots().Count()} bots vivos (médicos mortos no cenário E)");
+                foreach (var bot in Bots())
+                    foreach (var line in FullTrace(bot).Where(l => silentPatients.Any(p => l.Contains(p.Name)) && (l.Contains("aplicou") || l.Contains("incerto") || l.Contains("atribuído") || l.Contains("veto") || l.Contains("nada acionável"))).Distinct())
+                        Say($"nt-silent: rastro de {bot.Name}: {line}");
+                SetRuntimeField("DebugNtSilent", false);
+                Next(Phase.Degraded, now);
+                break;
+            case Phase.Degraded when elapsed >= 8 && degradedAt < 0:
+                // Mesmo caminho do `botmedic debug throw`: 25 exceções pelo Guard real (mais que o disjuntor, 20 em 60 s).
+                Say("exceções esperadas a partir daqui (teste de degradação)");
+                Say($"degradação: posses antes: {string.Join("; ", BotMedic("StatusLines").Where(l => l.StartsWith("posses")))}");
+                var guardRun = BotMedicType("BotMedic.Guard")?.GetMethod("Run", BindingFlags.NonPublic | BindingFlags.Static, [typeof(string), typeof(Action)]);
+                for (var i = 0; i < 25; i++)
+                    guardRun?.Invoke(null, ["debug", (Action)(() => throw new InvalidOperationException("exceção de teste (smoke)"))]);
+                degradedAt = now;
+                break;
+            case Phase.Degraded when degradedAt >= 0 && now - degradedAt >= 3:
+                foreach (var line in BotMedic("StatusLines").Where(l => l.StartsWith("ativo") || l.StartsWith("posses"))) Say($"degradação: {line}");
+                foreach (var bot in Bots())
+                    foreach (var line in FullTrace(bot).Where(l => l.Contains("degradado")).Distinct())
+                        Say($"degradação: rastro de {bot.Name}: {line}");
+                var holding = Bots().Where(b => b.SelectedCharacter is not null).Select(b => $"{b.Name} → {b.SelectedCharacter!.Name}").ToList();
+                Say($"degradação: bots segurando alguém: {(holding.Count == 0 ? "nenhum" : string.Join(", ", holding))}");
                 Finish();
                 break;
         }
@@ -229,9 +277,9 @@ public sealed class SmokePlugin : IBarotraumaPlugin
         return $"corte arterial no braço esquerdo de {patient.Name}";
     }
 
-    private static void GiveTourniquets(Character? except)
+    private static void GiveTourniquets(IEnumerable<Character> bots)
     {
-        foreach (var bot in Crew().Where(c => c != except))
+        foreach (var bot in bots.ToList())
             Entity.Spawner.AddItemToSpawnQueue(ItemPrefab.Prefabs["tourniquet"], bot.Inventory);
     }
 
@@ -241,17 +289,25 @@ public sealed class SmokePlugin : IBarotraumaPlugin
         Say($"{scenario}: paciente {patient.Name}, vivo {!patient.IsDead}, corte arterial {patient.CharacterHealth.GetAllAfflictions(a => a.Identifier == ArterialCut).Sum(a => a.Strength):0.#}");
         foreach (var line in BotMedic("PatientLines", patient.Name).Where(l => !l.StartsWith("leituras"))) Say($"{scenario}: {line}");
         foreach (var bot in Bots())
-            foreach (var line in FullTrace(bot).Where(l => l.Contains(patient.Name) && (l.Contains("atribuído") || l.Contains("aplicou") || l.Contains("veto") || l.Contains("escolha:"))).Distinct())
+            foreach (var line in FullTrace(bot).Where(l => l.Contains(patient.Name) && (l.Contains("atribuído") || l.Contains("aplicou") || l.Contains("veto") || l.Contains("escolha:") || l.Contains("evidência") || l.Contains("confirmado") || l.Contains("falhou"))).Distinct())
                 Say($"{scenario}: rastro de {bot.Name}: {line}");
     }
+
+    private static double BotMedicNow() =>
+        BotMedicType("BotMedic.RoundCoordinator")?.GetProperty("Now", BindingFlags.NonPublic | BindingFlags.Static)?.GetValue(null) is double t ? t : -1;
+
+    private static Type? BotMedicType(string name) =>
+        AppDomain.CurrentDomain.GetAssemblies().LastOrDefault(a => a.GetName().Name == "BotMedic")?.GetType(name);
 
     // O harness liga e desliga as configurações do BotMedic pelas instâncias registradas (campos de BotMedic.Settings).
     private static void SetBotMedicSetting(string field, bool value)
     {
-        var botMedic = AppDomain.CurrentDomain.GetAssemblies().LastOrDefault(a => a.GetName().Name == "BotMedic");
-        if (botMedic?.GetType("BotMedic.Settings")?.GetField(field, BindingFlags.NonPublic | BindingFlags.Static)?.GetValue(null) is BooleanSetting setting)
+        if (BotMedicType("BotMedic.Settings")?.GetField(field, BindingFlags.NonPublic | BindingFlags.Static)?.GetValue(null) is BooleanSetting setting)
             setting.Value = value;
     }
+
+    private static void SetRuntimeField(string field, bool value) =>
+        BotMedicType("BotMedic.Runtime")?.GetField(field, BindingFlags.NonPublic | BindingFlags.Static)?.SetValue(null, value);
 
     private static string Describe(Character? patient) => patient is null ? "nenhum"
         : $"{patient.Name}, vivo {!patient.IsDead}, bleeding {patient.CharacterHealth.GetAllAfflictions(a => a.Identifier == Bleeding).Sum(a => a.Strength):0.#}, compartimento {patient.CurrentHull?.DisplayName ?? "fora do sub"}";
@@ -264,12 +320,23 @@ public sealed class SmokePlugin : IBarotraumaPlugin
         return $"parada cardíaca em {patient.Name}";
     }
 
-    // CEN-09: o médico só entra em compartimento perigoso com traje (veto do jogo base).
-    private static void GiveDivingSuits()
+    // CEN-09: o médico só entra em compartimento perigoso com traje (veto do jogo base). Sem necessidade, os bots tiram o traje:
+    // veste de novo o que está no inventário e só cria um traje novo (com tanque) para quem não tem nenhum.
+    private void GiveDivingSuits()
     {
-        foreach (var medic in Bots().Where(IsMedic).Where(m => !HumanAIController.HasDivingSuit(m)))
-            Entity.Spawner.AddItemToSpawnQueue(ItemPrefab.Prefabs["divingsuit"], medic.Inventory, slot: InvSlotType.OuterClothes,
-                onSpawned: suit => Entity.Spawner.AddItemToSpawnQueue(ItemPrefab.Prefabs["oxygentank"], suit.OwnInventory));
+        foreach (var medic in Bots().Where(IsMedic).Where(m => !HumanAIController.HasDivingSuit(m)).ToList())
+        {
+            if (medic.Inventory.FindItem(i => i.HasTag(Tags.HeavyDivingGear), recursive: false) is { } owned)
+            {
+                Say($"cenário D: {medic.Name} veste o traje de novo: {medic.Inventory.TryPutItem(owned, medic, [InvSlotType.OuterClothes])}");
+                continue;
+            }
+            Entity.Spawner.AddItemToSpawnQueue(ItemPrefab.Prefabs["divingsuit"], medic.Inventory, onSpawned: suit =>
+            {
+                Say($"cenário D: traje para {medic.Name}; vestido: {medic.Inventory.TryPutItem(suit, medic, [InvSlotType.OuterClothes])}");
+                Entity.Spawner.AddItemToSpawnQueue(ItemPrefab.Prefabs["oxygentank"], suit.OwnInventory);
+            });
+        }
     }
 
     private void ReportInjection()

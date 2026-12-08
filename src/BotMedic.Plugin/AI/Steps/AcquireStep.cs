@@ -71,6 +71,7 @@ internal sealed class AcquireStep : IStepHandler
         if (selection.Chosen is not { } chosen)
         {
             var why = selection.Rejected.Count == 0 ? "nenhum achado" : string.Join("; ", selection.Rejected.Select(r => $"{r.Id}: {r.Reason}").Distinct().Take(4));
+            ctx.Round.Failures.Remember(FailureMemory.NothingActionable(ctx.Medic.ID, ctx.Patient.ID), ctx.Now, FailureMemory.NothingActionableTtlSeconds);
             return StepResult.Advance(SessionStep.Release, $"nada acionável ({why})");
         }
         ctx.Session.Current = chosen;

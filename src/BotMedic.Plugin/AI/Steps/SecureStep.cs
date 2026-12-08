@@ -17,6 +17,9 @@ internal sealed class SecureStep : IStepHandler
 
     /// <summary>Até quantas conexões de distância procurar um compartimento seguro.</summary>
     private const int SafeHullSearchDepth = 3;
+
+    /// <summary>Razão do ConvertUnits do Farseer (unidades de simulação → de tela), que o BotMedic não referencia.</summary>
+    private const float SimToDisplayUnits = 100;
     private const float ProgressBucket = 100;
 
     public SessionStep Step => SessionStep.Secure;
@@ -62,7 +65,7 @@ internal sealed class SecureStep : IStepHandler
         var session = ctx.Session;
         if (session.SafeHullId is null)
         {
-            var target = NearestSafeHull(ctx.Patient) ?? ctx.Patient.CurrentHull;
+            var target = NearestSafeHull(ctx.Medic, ctx.Patient) ?? ctx.Patient.CurrentHull;
             session.SafeHullId = target?.ID;
             ctx.Round.Trace.Add(ctx.Medic.ID, ctx.Patient.ID, $"assegurar: levar para {target?.DisplayName}");
         }
@@ -100,10 +103,15 @@ internal sealed class SecureStep : IStepHandler
     }
 
     // Em vez do FindBestHull do jogo base: ele avalia a segurança para o médico e divide o estado da busca com a fuga do próprio médico.
-    private static Hull? NearestSafeHull(Character patient) =>
-        patient.CurrentHull?.GetConnectedHulls(includingThis: false, SafeHullSearchDepth)
-            .Where(h => !UnsafeFor(patient, h))
+    // Como lá, ficam de fora os compartimentos baixos demais para o médico em pé e os molhados por natureza (lastro, porão,
+    // eclusa), que enchem de água.
+    private static Hull? NearestSafeHull(Character medic, Character patient)
+    {
+        var minHeight = medic.AnimController.ColliderHeightFromFloor * SimToDisplayUnits * 2;
+        return patient.CurrentHull?.GetConnectedHulls(includingThis: false, SafeHullSearchDepth)
+            .Where(h => !h.IsWetRoom && h.Rect.Height >= minHeight && !UnsafeFor(patient, h))
             .MinBy(h => Vector2.DistanceSquared(h.WorldPosition, patient.WorldPosition));
+    }
 
     /// <summary>Traje de mergulho vestido sem nenhuma fonte de oxigênio com carga.</summary>
     private static Item? SuitWithoutOxygen(Character patient)

@@ -39,6 +39,8 @@ public sealed class DoseHistory
     }
 
     /// <summary>Tentativas ainda sem evidência depois do prazo viram incertas.</summary>
+    public ExecutionState? StateOf(long id) => Find(id)?.State;
+
     public void ExpireUnresolved(double now, float executionBoundSeconds)
     {
         foreach (var attempt in attempts)

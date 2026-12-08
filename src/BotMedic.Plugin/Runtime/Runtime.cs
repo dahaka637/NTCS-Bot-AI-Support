@@ -37,6 +37,9 @@ internal static class Runtime
     /// <summary>Fatos da rodada em andamento; <c>null</c> fora de rodada.</summary>
     internal static RoundCoordinator? Round;
 
+    /// <summary><c>botmedic debug nt-silent</c>: o Verify ignora as evidências, para exercitar a vivacidade.</summary>
+    internal static bool DebugNtSilent;
+
     /// <summary>Tempo real monotônico em segundos; não pausa com o jogo. Usado pelo Guard e pelo Log.</summary>
     internal static double RealTime => Environment.TickCount64 / 1000.0;
 
@@ -63,5 +66,6 @@ internal static class Runtime
         Inspector = null;
         Catalog = null;
         Round = null;
+        DebugNtSilent = false;
     }
 }

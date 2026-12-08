@@ -19,4 +19,18 @@ public static class FailureMemoryTests
         m.Remember(k, 0, 30);
         Check.False(m.Has(k, 30.1));
     }
+
+    public static void ForgetPatient_ClearsOnlyThatKindAndPatient()
+    {
+        var m = new FailureMemory();
+        m.Remember(FailureMemory.NothingActionable(1, 10), 0, 10);
+        m.Remember(FailureMemory.NothingActionable(2, 10), 0, 10);
+        m.Remember(FailureMemory.NothingActionable(1, 11), 0, 10);
+        m.Remember(FailureMemory.Unreachable(1, 10), 0, 30);
+        m.ForgetPatient(FailureKind.NothingActionable, 10);
+        Check.False(m.Has(FailureMemory.NothingActionable(1, 10), 1));
+        Check.False(m.Has(FailureMemory.NothingActionable(2, 10), 1));
+        Check.True(m.Has(FailureMemory.NothingActionable(1, 11), 1));
+        Check.True(m.Has(FailureMemory.Unreachable(1, 10), 1));
+    }
 }

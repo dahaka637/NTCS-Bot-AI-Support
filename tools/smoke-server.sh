@@ -67,9 +67,9 @@ PY
 
 pw="$(od -An -N8 -tx1 /dev/urandom | tr -d ' \n')"
 cd "$game"
-timeout 420 ./DedicatedServer -public false -upnp false -name BotMedicSmoke -password "$pw" -port 27115 -queryport 27116 </dev/null >"$log" 2>&1 &
+timeout 540 ./DedicatedServer -public false -upnp false -name BotMedicSmoke -password "$pw" -port 27115 -queryport 27116 </dev/null >"$log" 2>&1 &
 pid=$!
-for _ in $(seq 1 400); do
+for _ in $(seq 1 520); do
   grep -q 'smoke: fim' "$log" && break
   kill -0 "$pid" 2>/dev/null || break
   sleep 1
@@ -82,7 +82,8 @@ if ! grep -q 'smoke: fim' "$log"; then
   echo "Smoke incompleto; log completo em $log" >&2
   exit 1
 fi
-if grep -q "exceção capturada" "$log"; then
+# As exceções do teste de degradação (depois do marcador) são esperadas.
+if awk '/smoke: exceções esperadas/ { exit } /exceção capturada/ { found = 1 } END { exit !found }' "$log"; then
   echo "Smoke FALHOU: o BotMedic capturou exceções; log completo em $log" >&2
   exit 1
 fi

@@ -74,7 +74,8 @@ internal sealed class MedicRescueAllObjective : AIObjectiveRescueAll
             return false;
         }
         // A dupla expirada não é excluída aqui: o despacho a penaliza (Task 12).
-        return !round.Failures.Has(FailureMemory.Unreachable(character.ID, target.ID), RoundCoordinator.Now);
+        return !round.Failures.Has(FailureMemory.Unreachable(character.ID, target.ID), RoundCoordinator.Now)
+            && !round.Failures.Has(FailureMemory.NothingActionable(character.ID, target.ID), RoundCoordinator.Now);
     }
 
     /// <summary>O despacho mudou a atribuição: reavalia os alvos no próximo quadro.</summary>

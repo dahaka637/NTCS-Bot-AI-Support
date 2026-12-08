@@ -13,7 +13,7 @@ internal static class Commands
 
     // O jogo chama o handler sem try/catch: uma exceção aqui derrubaria o cliente.
     internal static void Register(IDebugConsole console) =>
-        console.RegisterCommand(Name, "botmedic status | why \"<bot>\" | patient \"<nome>\" | debug throw (com botmedic.debug ligado)", CommandFlags.None,
+        console.RegisterCommand(Name, "botmedic status | why \"<bot>\" | patient \"<nome>\" | debug throw | debug nt-silent (com botmedic.debug ligado)", CommandFlags.None,
             args => Guard.Run("comando", () => Run(console, args)));
 
     internal static void Unregister(IDebugConsole console) => console.DeregisterCommand(Name);
@@ -31,12 +31,16 @@ internal static class Commands
             case ["why", .. var name] when name.Length > 0:
                 foreach (var line in WhyLines(string.Join(' ', name))) console.NewMessage(line);
                 break;
+            case ["debug", "nt-silent"] when Settings.Debug && !Runtime.IsMultiplayerClient:
+                Runtime.DebugNtSilent = !Runtime.DebugNtSilent;
+                console.NewMessage($"BotMedic: evidências do NT {(Runtime.DebugNtSilent ? "ignoradas (nt-silent ligado)" : "consideradas de novo")}");
+                break;
             case ["debug", "throw"] when Settings.Debug && !Runtime.IsMultiplayerClient:
                 for (var i = 0; i < DebugThrowCount; i++)
                     Guard.Run("debug", () => throw new InvalidOperationException("exceção de teste (botmedic debug throw)"));
                 break;
             default:
-                console.NewMessage(Settings.Debug ? "Uso: botmedic status | why \"<bot>\" | patient \"<nome>\" | debug throw" : "Uso: botmedic status | why \"<bot>\" | patient \"<nome>\"");
+                console.NewMessage(Settings.Debug ? "Uso: botmedic status | why \"<bot>\" | patient \"<nome>\" | debug throw | debug nt-silent" : "Uso: botmedic status | why \"<bot>\" | patient \"<nome>\"");
                 break;
         }
     }
@@ -70,6 +74,8 @@ internal static class Commands
         var disabled = round.Report.DisabledConditions.Concat(round.Report.DisabledInterventions).ToList();
         lines.Add($"catálogo: {round.ActiveCatalog.Interventions.Count} intervenções ativas{(disabled.Count == 0 ? "" : $"; desativadas: {string.Join(", ", disabled)}")}");
         if (round.ModUnresponsive) lines.Add("NT sem resposta: intervenções que dependem do handler do NT desativadas");
+        if (Runtime.DebugNtSilent) lines.Add("depuração: nt-silent ligado (evidências ignoradas)");
+        lines.Add($"tick médio: {round.AverageTickMs:0.000} ms");
         return lines;
     }
 

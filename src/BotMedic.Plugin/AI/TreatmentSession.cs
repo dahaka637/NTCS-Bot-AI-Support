@@ -30,13 +30,7 @@ internal sealed class TreatmentSession(AssignmentKey key)
     internal double? ApplyStartedAt;
     internal long? AttemptId;
 
-    /// <summary>Leitura do paciente imediatamente antes da aplicação, para a evidência.</summary>
-    internal PatientSnapshot? Before;
-
     internal double AppliedAt;
-
-    /// <summary>Carga do aparelho (bateria) imediatamente antes da aplicação; a queda é a evidência do choque.</summary>
-    internal float? ChargeBefore;
 
     internal double NextCprCheck;
 
@@ -58,8 +52,6 @@ internal sealed class TreatmentSession(AssignmentKey key)
         Current = null;
         ApplyStartedAt = null;
         AttemptId = null;
-        Before = null;
-        ChargeBefore = null;
         CprPumps = 0;
         Secured = false;
     }
