@@ -1,6 +1,6 @@
 # 07 — Roadmap
 
-> Para onde o BotMedic vai, e **por qual ponto de extensão** cada evolução entra ([02 §8](02-arquitetura.md#8-pontos-de-extensão)). Itens futuros não são compromisso de data; a ordem reflete valor e risco.
+> Para onde o NtcsBotAi vai, e **por qual ponto de extensão** cada evolução entra ([02 §8](02-arquitetura.md#8-pontos-de-extensão)). Itens futuros não são compromisso de data; a ordem reflete valor e risco.
 
 ## v1 — Primeiros socorros (em plano)
 Plano detalhado: [plano/2026-12-05-plano-v1.md](plano/2026-12-05-plano-v1.md).
@@ -35,7 +35,7 @@ Plano detalhado: [plano/2026-12-05-plano-v1.md](plano/2026-12-05-plano-v1.md).
 | **Diagnóstico** | O bot só "sabe" o que examinou (scanner, sinais visíveis) | política de percepção (E-04) | Avaliar o custo do scanner no NT (radiação) |
 | **Papéis na equipe** | Dois socorristas no mesmo paciente (ressuscitação + hemorragia) | coordenação (E-05) + ADR | Medir ganho real na v1 |
 | **Perfil do jogo base** | Funcionar sem o NT, com a medicina padrão | perfil novo (R4) | — |
-| **Perfil do overhaul próprio** | O BotMedic como IA médica do overhaul planejado pelo autor ([`IDEIA-overhaul-medico.md`](../../IDEIA-overhaul-medico.md)) | perfil novo (R4) | Overhaul com estado clínico em afflictions e tratamentos via `ApplyTreatment` |
+| **Perfil do overhaul próprio** | O NtcsBotAi como IA médica do overhaul planejado pelo autor ([`IDEIA-overhaul-medico.md`](../../IDEIA-overhaul-medico.md)) | perfil novo (R4) | Overhaul com estado clínico em afflictions e tratamentos via `ApplyTreatment` |
 
 ## Perguntas em aberto
 1. Quanto o RCP feito por bots realmente reverte paradas no NT? A ponte LuaCs dos hooks de RCP precisa ser validada no jogo (Task 13).

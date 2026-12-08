@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<contentpackage name="BotMedic" modversion="0.1.0" corepackage="false" gameversion="1.15.34.1">
-  <!-- order="Above": o BotMedic fica acima do Neurotrauma CS na lista de mods. -->
+<contentpackage name="NTCS Bot AI Support" modversion="1.0.0" corepackage="false" gameversion="1.15.34.1">
+  <!-- order="Above": o NtcsBotAi fica acima do Neurotrauma CS na lista de mods. -->
   <Dependency identifier="ntcs" names="Neurotrauma CS" ids="3744761298" order="Above" />
   <PluginInfo file="%ModDir%/plugin.xml" />
 </contentpackage>

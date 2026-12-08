@@ -1,0 +1,14 @@
+# ADR-0001 — Plugin oficial em C#, addon separado do Neurotrauma
+- **Status:** Aceita (2026-12-05)
+- **Contexto:**
+  - O Barotrauma v1.15.34.1 passou a suportar oficialmente plugins com código (`Barotrauma.Plugins`).
+  - O addon antigo dependia do LuaCs e de patches que desfaziam patches do NT.
+  - O autor quer zero dependências externas e não quer contribuir no repositório do NT CS.
+- **Decisão:** o NtcsBotAi é um **plugin oficial em C#**, distribuído como **addon separado**. Ele se acopla ao NT só por IDs de conteúdo e pela API pública `Item.ApplyTreatment`. Não usa LuaCs, Harmony, nem escreve em nada do NT ou do jogo.
+- **Alternativas consideradas:**
+  - Contribuir no NT CS: a equipe deles tem o mesmo TODO, mas isso tiraria o controle do autor, que também rejeitou essa opção.
+  - Addon C# via LuaCs referenciando o código do NT: acoplamento a internals que mudam com frequência e dependência do LuaCs.
+- **Consequências:**
+  - (+) Independência de releases do NT; superfície de integração pequena e auditável.
+  - (−) Mudanças de IDs ou de regras do NT exigem atualizar o perfil (mitigado por validação no load e pelo modo restrito).
+- **Referências:** [01 §1.2](../01-visao-e-requisitos.md); pesquisa/02; pesquisa/03.

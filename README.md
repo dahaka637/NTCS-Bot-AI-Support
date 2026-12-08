@@ -1,8 +1,8 @@
-# BotMedic
+# NtcsBotAi
 
 > Nome provisório. **IA de primeiros socorros** para os bots do Barotrauma, feita para o **Neurotrauma CS**.
 
-O BotMedic faz os bots da tripulação socorrerem feridos com competência: estancar hemorragias, reverter paradas cardíacas, transfundir sangue compatível, descomprimir pneumotórax, imobilizar fraturas. O objetivo é manter o paciente **vivo e operacional**.
+O NtcsBotAi faz os bots da tripulação socorrerem feridos com competência: estancar hemorragias, reverter paradas cardíacas, transfundir sangue compatível, descomprimir pneumotórax, imobilizar fraturas. O objetivo é manter o paciente **vivo e operacional**.
 
 É um **plugin oficial do jogo em C#**, sem LuaCs e sem Harmony. É um addon **separado** do Neurotrauma, ligado a ele só por identificadores de conteúdo e pela API pública de tratamento. No multiplayer, só quem hospeda precisa instalar.
 
@@ -39,9 +39,9 @@ v1 completa no código (20 tarefas do [plano](docs/plano/2026-12-05-plano-v1.md)
 
 ## Instalação
 
-1. Assine o **Neurotrauma CS 2.0.15** (Workshop `3744761298`) e a dependência dele, o **LuaCs plugin** (`2559634234`). O BotMedic em si não usa LuaCs nem Harmony.
-2. Copie a pasta `BotMedic` para `LocalMods/` (ou assine pelo Workshop, quando publicado).
-3. Na lista de mods, deixe o BotMedic **acima** do Neurotrauma CS.
+1. Assine o **Neurotrauma CS 2.0.15** (Workshop `3744761298`) e a dependência dele, o **LuaCs plugin** (`2559634234`). O NtcsBotAi em si não usa LuaCs nem Harmony.
+2. Copie a pasta `NtcsBotAi` para `LocalMods/` (ou assine pelo Workshop, quando publicado).
+3. Na lista de mods, deixe o NtcsBotAi **acima** do Neurotrauma CS.
 4. Ao iniciar, o jogo pede aprovação para o plugin sem assinatura; cada build nova pede de novo.
 
 No multiplayer, **só quem hospeda** instala. O pacote não é sincronizado: os clientes entram sem baixar nada.
@@ -52,26 +52,26 @@ No menu de configurações do jogo (seção de mods). No multiplayer, quem manda
 
 | Configuração | Padrão | Efeito |
 |---|---|---|
-| `botmedic.enabled` | ligado | Liga o BotMedic. Desligado, os bots largam os atendimentos na hora. |
-| `botmedic.nonmedic` | ligado | Sem médico disponível, outros bots socorrem ameaças imediatas; sem médico na equipe, o bot com mais medicina vira médico substituto. |
-| `botmedic.selfcare` | ligado | Bots feridos sem médico disponível tratam a si mesmos. |
-| `botmedic.speech` | ligado | Falas no chat: intervenção imediata, item em falta, cirurgia necessária, cirurgia começando e concluída, material de cirurgia em falta, paciente inalcançável. Cada fala tem intervalo mínimo (15 a 120 s). |
-| `botmedic.debug` | desligado | Habilita os subcomandos `botmedic debug`. |
+| `ntcsbotai.enabled` | ligado | Liga o NtcsBotAi. Desligado, os bots largam os atendimentos na hora. |
+| `ntcsbotai.nonmedic` | ligado | Sem médico disponível, outros bots socorrem ameaças imediatas; sem médico na equipe, o bot com mais medicina vira médico substituto. |
+| `ntcsbotai.selfcare` | ligado | Bots feridos sem médico disponível tratam a si mesmos. |
+| `ntcsbotai.speech` | ligado | Falas no chat: intervenção imediata, item em falta, cirurgia necessária, cirurgia começando e concluída, material de cirurgia em falta, paciente inalcançável. Cada fala tem intervalo mínimo (15 a 120 s). |
+| `ntcsbotai.debug` | desligado | Habilita os subcomandos `ntcsbotai debug`. |
 
 ## Comandos no console
 
-- `botmedic status`: se está ativo, configurações, sonda do NT, cirurgia disponível, pacote do perfil, catálogo, posses, atribuições, médico substituto e tick médio.
-- `botmedic why "<bot>"`: o que o bot está fazendo e por quê (passo atual e rastro de decisões).
-- `botmedic patient "<nome>"`: leituras por parte do corpo, achados, categoria de triagem, última seleção com as rejeições, cirurgia em andamento (próxima etapa) e recusas de cirurgia, e as tentativas.
-- Com `botmedic.debug`: `botmedic debug throw` (força 25 exceções para testar a degradação) e `botmedic debug nt-silent` (simula o NT sem resposta).
+- `ntcsbotai status`: se está ativo, configurações, sonda do NT, cirurgia disponível, pacote do perfil, catálogo, posses, atribuições, médico substituto e tick médio.
+- `ntcsbotai why "<bot>"`: o que o bot está fazendo e por quê (passo atual e rastro de decisões).
+- `ntcsbotai patient "<nome>"`: leituras por parte do corpo, achados, categoria de triagem, última seleção com as rejeições, cirurgia em andamento (próxima etapa) e recusas de cirurgia, e as tentativas.
+- Com `ntcsbotai.debug`: `ntcsbotai debug throw` (força 25 exceções para testar a degradação) e `ntcsbotai debug nt-silent` (simula o NT sem resposta).
 
 ## Limitações conhecidas
 
-- **Física simplificada:** o jogo a liga para bots longe de qualquer jogador, e nela não há arrasto nem RCP. O BotMedic dá física completa só ao socorrista enquanto ele arrasta ou faz RCP, e devolve depois.
+- **Física simplificada:** o jogo a liga para bots longe de qualquer jogador, e nela não há arrasto nem RCP. O NtcsBotAi dá física completa só ao socorrista enquanto ele arrasta ou faz RCP, e devolve depois.
 - **Doses de jogadores ainda em andamento não são detectáveis.** Se um jogador e um bot medicarem o mesmo paciente ao mesmo tempo, pode haver dose dupla.
 - **Cirurgia:** transplante e prótese ainda não. Balão e stent da aorta e o dreno quase não aparecem nos submarinos: a aorta vai pela via aberta, e sem dreno o pneumotórax fica com a agulha. Com o modo difícil da aorta do NT, a sutura não a cura: o bot tenta uma vez e não repete na rodada.
 - Paciente fora do submarino só é atendido por médico, ou por quem recebeu ordem, com traje.
-- Se o NT parar de responder (3 pacientes seguidos sem efeito confirmado), o BotMedic desativa as intervenções que dependem dele até o fim da rodada. Mais de 20 erros internos em 60 s desligam o BotMedic na rodada (modo degradado), sem afetar o jogo.
+- Se o NT parar de responder (3 pacientes seguidos sem efeito confirmado), o NtcsBotAi desativa as intervenções que dependem dele até o fim da rodada. Mais de 20 erros internos em 60 s desligam o NtcsBotAi na rodada (modo degradado), sem afetar o jogo.
 
 ## Matriz de multiplayer
 
@@ -80,8 +80,8 @@ No menu de configurações do jogo (seção de mods). No multiplayer, quem manda
 | Servidor dedicado | ✅ Verificado pelo smoke automático: hemorragia, torniquete, parada cardíaca, arrasto, não-médicos, configurações, vivacidade e degradação ([registro](docs/testes/registro.md)) |
 | Singleplayer | ⏳ Teste manual pendente |
 | Host pelo menu | ⏳ Teste manual pendente |
-| Cliente sem o BotMedic entrando num servidor com ele | ⏳ Teste manual pendente (o pacote não é sincronizado; deve entrar sem baixar nada) |
-| Cliente com o BotMedic num servidor | ⏳ Teste manual pendente (não pode agir localmente: falas e comandos de depuração ficam com o servidor) |
+| Cliente sem o NtcsBotAi entrando num servidor com ele | ⏳ Teste manual pendente (o pacote não é sincronizado; deve entrar sem baixar nada) |
+| Cliente com o NtcsBotAi num servidor | ⏳ Teste manual pendente (não pode agir localmente: falas e comandos de depuração ficam com o servidor) |
 | Transição SP → MP → SP | ⏳ Teste manual pendente |
 
 Em cada modo, os cenários são S1 (torniquete), ressuscitação e fratura ([06 §5](docs/06-estrategia-de-testes.md)).
@@ -110,27 +110,27 @@ Em cada modo, os cenários são S1 (torniquete), ressuscitação e fratura ([06 
 3. **Integração sem patch:** só API pública e herança.
 4. **Conhecimento isolado por perfil:** tudo o que é do Neurotrauma fica no perfil dele.
 5. **Falha segura e explícita:** nada escapa para o jogo; incerteza nunca vira sucesso.
-6. **Observável:** toda decisão é explicável (`botmedic why`).
+6. **Observável:** toda decisão é explicável (`ntcsbotai why`).
 7. **Aberto para extensão:** pacotes de protocolos, perfis médicos e passos de execução são plugáveis.
 
 ## Estrutura do repositório (alvo da v1)
 
 ```
-BotMedic-dev/                         (o jogo ignora: não tem filelist.xml)
+NtcsBotAi-dev/                         (o jogo ignora: não tem filelist.xml)
   README.md  CHANGELOG.md
   Directory.Build.props               (comum: C# 12, nullable, warnings como erro)
   src/
-    BotMedic.Core/                    domínio puro (sem jogo)
-    BotMedic.Profiles.Neurotrauma/    perfil do NT (IDs + pacotes de protocolos)
-    BotMedic.Plugin/                  adaptador do jogo (pasta de código)
-    BotMedic.Client/  BotMedic.Server/   builds: uma DLL por lado
-  tests/BotMedic.Tests/               runner próprio + suíte
+    NtcsBotAi.Core/                    domínio puro (sem jogo)
+    NtcsBotAi.Profiles.Neurotrauma/    perfil do NT (IDs + pacotes de protocolos)
+    NtcsBotAi.Plugin/                  adaptador do jogo (pasta de código)
+    NtcsBotAi.Client/  NtcsBotAi.Server/   builds: uma DLL por lado
+  tests/NtcsBotAi.Tests/               runner próprio + suíte
   content/                            filelist.xml, plugin.xml
   tools/                              deploy.sh
   docs/                               documentação (acima)
 ```
 
-O deploy gera `LocalMods/BotMedic/`, que é o mod em si e o que vai para o Workshop.
+O deploy gera `LocalMods/NtcsBotAi/`, que é o mod em si e o que vai para o Workshop.
 
 ## Requisitos de desenvolvimento
 - .NET SDK 8 ou superior (testado com 10.0.112; o alvo é `net8.0`).
@@ -139,14 +139,14 @@ O deploy gera `LocalMods/BotMedic/`, que é o mod em si e o que vai para o Works
 
 ## Compilar, testar e implantar
 ```bash
-tools/deploy.sh                                         # builds Client e Server + LocalMods/BotMedic/
+tools/deploy.sh                                         # builds Client e Server + LocalMods/NtcsBotAi/
 tools/smoke-server.sh                                   # servidor sem interface: rodada com bots e os cenários A a G
-BOTMEDIC_SMOKE=granada tools/smoke-server.sh            # granada em cheio num tripulante sozinho: linha do tempo do atendimento
-dotnet run --project tests/BotMedic.Tests -c Release   # suíte: deve terminar com "N testes, 0 falhas, 0 ignorados"
+NTCSBOTAI_SMOKE=granada tools/smoke-server.sh            # granada em cheio num tripulante sozinho: linha do tempo do atendimento
+dotnet run --project tests/NtcsBotAi.Tests -c Release   # suíte: deve terminar com "N testes, 0 falhas, 0 ignorados"
 # A suíte lê o conteúdo real do jogo e do NT: defina BAROTRAUMA_CONTENT_DIR e NTCS_CONTENT_DIR.
 ```
 
-No jogo, habilite o BotMedic **acima** do Neurotrauma CS. Plugins sem assinatura pedem aprovação ao iniciar, e cada build nova pede de novo: o jogo guarda a aprovação pelo hash da DLL. Rode o deploy com o jogo fechado: ele só relê o mod ao iniciar.
+No jogo, habilite o NtcsBotAi **acima** do Neurotrauma CS. Plugins sem assinatura pedem aprovação ao iniciar, e cada build nova pede de novo: o jogo guarda a aprovação pelo hash da DLL. Rode o deploy com o jogo fechado: ele só relê o mod ao iniciar.
 
 ## Licença
-A definir pelo autor. O BotMedic não contém código nem conteúdo do Neurotrauma.
+A definir pelo autor. O NtcsBotAi não contém código nem conteúdo do Neurotrauma.

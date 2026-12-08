@@ -1,0 +1,22 @@
+# ADR-0017 — Assegurar o paciente desacordado: local seco, física completa e equipamento
+- **Status:** Aceita (2026-12-08)
+- **Contexto (teste do usuário no jogo):** os bots raramente levavam um paciente desacordado para um local seco e seguro, por exemplo de dentro de um tanque de lastro. Causas no código:
+  - o perigo era a fórmula do jogo base, feita para quem está acordado e nada até a superfície: meio compartimento de água contava como seguro, e o tanque de lastro em si não contava;
+  - médico sem traje caía no veto do jogo base ("compartimento perigoso sem proteção") e não ia;
+  - o local era conferido uma vez por atendimento; a água que subia depois passava despercebida;
+  - longe de qualquer jogador, o socorrista fica em física simplificada, sem arrasto e sem RCP.
+- **Decisão:**
+  - Para o paciente desacordado sem traje com oxigênio, é perigo: cabeça na água, água no chão (≥ 10%) ou compartimento que enche por natureza (lastro, porão, eclusa). O destino (até 5 conexões) precisa ser seco e não ser desses compartimentos.
+  - Médico ou substituto sem traje não é vetado num compartimento perigoso: o "ir até" do jogo busca o equipamento de mergulho quando o caminho exige. Fogo, e não-médico sem ordem, continuam vetados.
+  - O local é conferido de novo a cada 15 s, inclusive durante a RCP.
+  - Inconsciente pela fisiologia do mod (`IMedicalProfile.Unconscious`): sob o NT, o paciente em parada "acorda" e "desmaia" a cada atualização do jogo base. O passo de assegurar e o mandato usam o perfil, e o paciente em parada não tenta mais se tratar sozinho.
+  - Traje sem oxigênio é socorrido também com o paciente acordado, se ele estiver sufocando (oxigênio < 50): em fibrilação, o NT deixa o paciente "acordado" para o jogo base, mas ele não tira o traje sozinho. O arrasto continua exigindo o paciente desacordado (o jogo não arrasta quem está de pé).
+  - `FullPhysics`: os limites de distância da física simplificada são do próprio personagem. Enquanto arrasta ou faz RCP, o socorrista os recebe no infinito; ao sair do passo, abandonar o atendimento, começar outra rodada ou descarregar o mod, eles voltam ao valor dele.
+- **Alternativas consideradas:**
+  - Desligar a física simplificada de todos (como o harness faz): custo de CPU em todos os bots.
+  - Manter o veto do jogo base: o paciente afogando ficava sem ninguém até alguém dar a ordem de resgate.
+- **Consequências:**
+  - (+) O paciente desacordado sai da água e de tanques que enchem, mesmo longe dos jogadores.
+  - (+) A RCP passa a funcionar longe dos jogadores.
+  - (−) O médico pode demorar buscando o equipamento; sem equipamento no submarino, o caminho falha e o par fica excluído por 30 s.
+- **Referências:** [02 §6.5](../02-arquitetura.md#65-coordenação); `src/NtcsBotAi.Plugin/AI/Steps/SecureStep.cs`; `src/NtcsBotAi.Plugin/Game/FullPhysics.cs`.

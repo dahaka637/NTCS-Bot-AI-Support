@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Harness de teste do servidor dedicado (tools/smoke-server.sh). Nunca entra no pacote do NtcsBotAi. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <AssemblyName>NtcsBotAiSmoke</AssemblyName>
+    <RootNamespace>NtcsBotAi.Smoke</RootNamespace>
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <OutputPath>../../build/Smoke/</OutputPath>
+    <!-- O carregador de plugins exige Company e GameVersion. -->
+    <Company>NtcsBotAi (teste)</Company>
+    <Version>0.1.0</Version>
+    <GameDir>$(MSBuildThisFileDirectory)../../../..</GameDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <AssemblyMetadata Include="GameVersion" Value="1.15.34.1" />
+    <Reference Include="$(GameDir)/DedicatedServer.dll" Private="false" />
+    <Reference Include="$(GameDir)/BarotraumaCore.dll" Private="false" />
+    <Reference Include="$(GameDir)/XNATypes.dll" Private="false" />
+  </ItemGroup>
+</Project>
