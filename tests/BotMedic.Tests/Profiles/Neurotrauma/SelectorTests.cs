@@ -141,4 +141,27 @@ public static class SelectorTests
 
     public static void DeadPatient_YieldsNothing() =>
         Check.Null(Sel(Snap.Patient().With("arterialcut", BodySite.LeftArm, 20).Dead().At(), Fx.Medic(), Fx.InHand("tourniquet")).Chosen);
+
+    private static Selection Fresh(PatientSnapshot s, Candidate current, params ItemOption[] items) =>
+        TreatmentSelector.Select(Assessor.Assess(s, Fx.Nt.Conditions, null), Fx.Medic(), items, new DoseHistory(), 0, current, Fx.Nt);
+
+    // outro resolveu o pneumotórax enquanto este médico chegava; a agulha não pode entrar.
+    public static void Needle_IndicationResolvedBeforeApply_NotViable()
+    {
+        var needle = Fx.InHand("needle");
+        var chosen = Sel(Snap.Patient().WithBody("pneumothorax", 40).Unconscious().At(), Fx.Medic(), needle).Chosen!;
+        Check.Equal("needle", chosen.Intervention.Id);
+        Check.False(TreatmentSelector.StillViable(Fresh(Snap.Patient().Unconscious().At(), chosen, needle), chosen));
+        Check.True(TreatmentSelector.StillViable(Fresh(Snap.Patient().WithBody("pneumothorax", 40).Unconscious().At(), chosen, needle), chosen));
+    }
+
+    // buscando gesso longe, o paciente para; a reavaliação troca pela reversão.
+    public static void FetchingCast_NewArrest_Preempts()
+    {
+        var cast = Fx.InWorld("gypsum", 10);
+        var leg = Snap.Patient().With("fracturedextremity", BodySite.LeftLeg, 50).With("bandaged", BodySite.LeftLeg, 50);
+        var chosen = Sel(leg.At(), Fx.Medic(), cast).Chosen!;
+        var fresh = Fresh(leg.WithBody("cardiacarrest", 100).Unconscious().At(), chosen, cast);
+        Check.True(fresh.Chosen is { } other && !TreatmentSelector.SameChoice(other, chosen));
+    }
 }

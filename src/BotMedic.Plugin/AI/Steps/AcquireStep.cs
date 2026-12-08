@@ -15,6 +15,9 @@ internal sealed class AcquireStep : IStepHandler
     /// <summary>Teto de uma espera curta seguida: passado isto, segue com a melhor opção disponível (nunca fica parado à toa).</summary>
     private const double MaxWaitSeconds = 5;
 
+    /// <summary>Durante a busca de um item, de quanto em quanto tempo reavaliar (o paciente pode piorar no caminho).</summary>
+    private const double RecheckSeconds = 1;
+
     /// <summary>No máximo quantos itens a mais levar do mesmo armário numa viagem.</summary>
     private const int MaxExtraItems = 4;
 
@@ -37,8 +40,9 @@ internal sealed class AcquireStep : IStepHandler
         if (chosen.Item?.ItemEntityId is not { } itemId) return StepResult.Advance(SessionStep.Position, $"{chosen.Intervention.Id} não usa item");
         if (ItemFinder.Resolve(itemId) is not { } item || item.Removed) return Reselect(ctx, "o item sumiu", null);
         if (ItemFinder.IsWithMedic(ctx.Medic, item))
-            return chosen.Content is { ItemEntityId: { } contentId } && !Holds(item, chosen.Content.ItemId) ? Load(ctx, item, contentId)
+            return chosen.Content is { ItemEntityId: { } contentId } && !Holds(item, chosen.Content.ItemId) ? Recheck(ctx, chosen) ?? Load(ctx, item, contentId)
                 : StepResult.Advance(SessionStep.Position, $"com {item.Name}");
+        if (Recheck(ctx, chosen) is { } switched) return switched;
 
         switch (ItemFetch.Fetch(ctx, item, out var shelf))
         {
@@ -167,8 +171,27 @@ internal sealed class AcquireStep : IStepHandler
             return StepResult.Advance(SessionStep.Release, $"nada acionável ({why})");
         }
         ctx.Session.Current = chosen;
+        session.NextSelectAt = ctx.Now + RecheckSeconds;
         ctx.Round.Trace.Add(ctx.Medic.ID, ctx.Patient.ID, $"escolha: {chosen.Intervention.Id} em {chosen.Site} com {chosen.Item?.ItemId ?? "nada"} ({chosen.Item?.Source})");
         return null;
+    }
+
+    /// <summary>
+    /// Reavaliação durante a busca: ameaça de faixa mais alta, opção bem melhor ou a escolha que deixou de valer
+    /// trocam a busca; senão, <c>null</c> e a busca continua.
+    /// </summary>
+    private static StepResult? Recheck(StepContext ctx, Candidate chosen)
+    {
+        var session = ctx.Session;
+        if (ctx.Now < session.NextSelectAt) return null;
+        session.NextSelectAt = ctx.Now + RecheckSeconds;
+        var fresh = Select(ctx);
+        var reason = !fresh.Waiting && fresh.Chosen is { } other && !TreatmentSelector.SameChoice(other, chosen) ? $"reavaliação: {other.Intervention.Id} antes"
+            : !TreatmentSelector.StillViable(fresh, chosen) ? "a escolha deixou de valer" : null;
+        if (reason is null) return null;
+        foreach (var id in new[] { chosen.Item?.ItemEntityId, chosen.Content?.ItemEntityId })
+            if (id is { } itemId) ctx.Round.Reservations.Release(itemId, session.Key);
+        return Reselect(ctx, reason, null);
     }
 
     private static bool Holds(Item item, string contentId) => item.ContainedItems.Any(i => i.Prefab.Identifier == contentId);

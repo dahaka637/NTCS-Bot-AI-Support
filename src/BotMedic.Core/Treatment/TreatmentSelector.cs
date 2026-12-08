@@ -168,7 +168,13 @@ public static class TreatmentSelector
         return still is not null && best.Score <= still.Score * SwitchMargin ? still : best;
     }
 
-    private static bool SameChoice(Candidate a, Candidate b) =>
+    /// <summary>
+    /// A escolha feita antes continua viável na seleção nova (mesma intervenção, local e item, passando por todos os filtros contra a
+    /// leitura atual): conferido imediatamente antes de aplicar, porque o paciente muda durante a busca.
+    /// </summary>
+    public static bool StillViable(Selection fresh, Candidate chosen) => (fresh.Viable ?? fresh.Ranked).Any(c => SameChoice(c, chosen));
+
+    public static bool SameChoice(Candidate a, Candidate b) =>
         a.Intervention.Id == b.Intervention.Id && a.Site == b.Site && a.Item?.ItemId == b.Item?.ItemId && a.Item?.ItemEntityId == b.Item?.ItemEntityId;
 
     /// <summary>Faixas de ameaça: 2 = ≥ 0,8; 1 = ≥ 0,5; 0 = o resto.</summary>

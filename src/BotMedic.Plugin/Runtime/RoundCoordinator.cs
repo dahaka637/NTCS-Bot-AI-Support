@@ -383,6 +383,9 @@ internal sealed class RoundCoordinator
         }
     }
 
+    /// <summary>Lê e avalia o paciente agora (ex.: imediatamente antes de aplicar), sem esperar a fatia de leitura.</summary>
+    internal void RefreshNow(Character character) => Read(character, Now);
+
     private bool Read(Character character, double now)
     {
         if (!character.IsHuman || character.Removed) return false;

@@ -89,6 +89,8 @@ O despacho ordena os pacientes (02 §6.5): `Immediate` recuperável → `Urgent`
    - as rejeições;
    - `Escalation` (texto, quando houver `needs_surgery` ou achado que só a cirurgia trata, §10).
 
+8. **Revalidação** (`StillViable`): imediatamente antes de aplicar, com uma leitura nova do paciente, a escolha precisa continuar viável (mesma intervenção, local e item, passando por todos os filtros). Durante a busca de um item, a seleção roda de novo a cada **1 s** com a escolha atual (histerese): ameaça de faixa mais alta, opção bem melhor ou escolha que deixou de valer trocam a busca e liberam as reservas. Sem isto, o médico aplicava gesso depois de o paciente parar, ou uma agulha num pneumotórax que outro já tinha resolvido.
+
 ## 5. Ressuscitação
 **ETR** (tempo esperado até a reversão) = tempo esperado até o **retorno da circulação**, ou seja, sem parada **e** sem fibrilação. Cada intervenção de ressuscitação define a sua função `Etr` no pacote `circulation`: a mecânica é do NT, e o Core só usa o número. **t** = tempo até a mão do item (§4). **AED alcançável** = AED presente entre os itens, pronto (`Ready`) e com carga (`Charges ≠ 0`).
 

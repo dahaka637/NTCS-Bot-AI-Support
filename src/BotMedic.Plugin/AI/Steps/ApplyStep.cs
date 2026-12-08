@@ -33,6 +33,14 @@ internal sealed class ApplyStep : IStepHandler
             return StepResult.Running();
         }
         if (ctx.Now - session.ApplyStartedAt < chosen.Intervention.ApplySeconds) return StepResult.Running();
+        // Última conferência clínica, com leitura nova: outro socorrista pode ter resolvido o achado, ou surgiu contraindicação
+        // ou dose recente durante a busca (03 §4).
+        ctx.Round.RefreshNow(ctx.Patient);
+        if (!TreatmentSelector.StillViable(AcquireStep.Select(ctx), chosen))
+        {
+            session.Current = null;
+            return StepResult.Advance(SessionStep.Acquire, "a escolha deixou de valer na leitura atual");
+        }
 
         var before = PatientReader.Read(ctx.Patient, ctx.Now);
         var chargeBefore = Runtime.Inspector?.Charge(item!);
