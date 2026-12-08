@@ -48,4 +48,9 @@ public static class AnesthesiaPlanTests
         Check.True(Nt.CanOperateOn(Snap.Patient().WithBody("unconsciousness", 0.5f).At()));
         Check.Near(42, Nt.Shock(Snap.Patient().WithBody("traumaticshock", 42).At()));
     }
+
+    // a morfina recém-dada ainda chegando é espera, não falta de anestesia (a cirurgia não fecha nem troca de droga).
+    public static void JustMedicated_WaitsForEffect() =>
+        Check.Equal(AnesthesiaAction.Wait, AnesthesiaPlan.Decide(Nt, Snap.Patient().At(), unconscious: false, shortProcedure: true, siteOpen: false, _ => false,
+            medicating: true));
 }

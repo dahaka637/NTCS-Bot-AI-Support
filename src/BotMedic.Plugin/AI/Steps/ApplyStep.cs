@@ -36,7 +36,7 @@ internal sealed class ApplyStep : IStepHandler
         // Última conferência clínica, com leitura nova: outro socorrista pode ter resolvido o achado, ou surgiu contraindicação
         // ou dose recente durante a busca (03 §4).
         ctx.Round.RefreshNow(ctx.Patient);
-        if (!TreatmentSelector.StillViable(AcquireStep.Select(ctx), chosen))
+        if (!TreatmentSelector.StillViable(AcquireStep.Select(ctx), chosen, readyToApply: true))
         {
             session.Current = null;
             return StepResult.Advance(SessionStep.Acquire, "a escolha deixou de valer na leitura atual");

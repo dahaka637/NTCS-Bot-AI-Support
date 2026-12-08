@@ -12,10 +12,12 @@ public static class AnesthesiaPlan
 {
     /// <param name="has">O item está ao alcance (consultado só quando a decisão depende dele).</param>
     public static AnesthesiaAction Decide(ISurgeryProfile profile, PatientSnapshot patient, bool unconscious, bool shortProcedure, bool siteOpen,
-        Func<string, bool> has)
+        Func<string, bool> has, bool medicating = false)
     {
         var canOperate = profile.CanOperateOn(patient);
         if (canOperate && (unconscious || shortProcedure || profile.AnesthesiaSafe(patient))) return AnesthesiaAction.Ready;
+        // Droga recém-dada ainda chegando (a morfina leva 20 s): espera o efeito, sem nova dose nem troca de droga.
+        if (medicating) return AnesthesiaAction.Wait;
         var analgesicHelps = !canOperate && (unconscious || shortProcedure);
         if (siteOpen)
             return analgesicHelps && has(profile.AnalgesicItemId) ? AnesthesiaAction.GiveAnalgesic : AnesthesiaAction.Close;

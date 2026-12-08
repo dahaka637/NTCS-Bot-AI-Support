@@ -52,19 +52,19 @@ public static class TreatmentSelector
         // curativo antes de um segundo no mesmo lugar (no jogo, a perna direita sangrava enquanto a esquerda ganhava sutura), e cada
         // ameaça imediata recebe a primeira ação antes de repetir outra (o Ambu, a cada 2 s, adiava o choque da fibrilação).
         var covered = Covered(a, h, now, catalog);
-        int EffectiveBand(Candidate c) => covered.Contains((c.Finding.ConditionId, c.Finding.Site)) ? 0 : Band(c.Finding.Threat);
-        // Na espera curta, a cobertura de ameaça imediata (fora do grupo M) não conta: ela só reordena o que está à mão e nunca
-        // leva o socorrista para longe do paciente.
-        int WaitBand(Candidate c) => c.Finding.Tier == Tier.M ? EffectiveBand(c) : Band(c.Finding.Threat);
+        bool IsCovered(Candidate c) => covered.Contains((c.Finding.ConditionId, c.Finding.Site));
+        // Sangramento coberto cai de faixa; a ameaça imediata coberta fica na faixa dela e só vai para o fim da fila (nunca atrás de um
+        // achado urgente ou operacional, nem leva o socorrista para longe).
+        int EffectiveBand(Candidate c) => c.Finding.Tier == Tier.M && IsCovered(c) ? 0 : Band(c.Finding.Threat);
         var band = viable.Count == 0 ? -1 : viable.Max(EffectiveBand);
-        var ranked = viable.Where(c => EffectiveBand(c) == band).OrderBy(c => c, Ranking).ToList();
+        var ranked = viable.Where(c => EffectiveBand(c) == band).OrderBy(c => IsCovered(c) ? 1 : 0).ThenBy(c => c, Ranking).ToList();
         var chosen = ranked.Count == 0 ? null : Hysteresis(ranked, current, band, EffectiveBand);
 
         // Espera curta: uma opção melhor sai da janela de nova dose em segundos, e a melhor agora exige ir ao armário (ou não
         // há nenhuma). Ficar é melhor que deixar o paciente; ex.: ventilar a parada respiratória a cada 2 s.
-        var soon = waiting.OrderByDescending(WaitBand).ThenBy(c => c, Ranking).FirstOrDefault();
+        var soon = waiting.OrderByDescending(EffectiveBand).ThenBy(c => c, Ranking).FirstOrDefault();
         if (allowWait && soon is not null && (chosen is null || chosen.Item is { SecondsToHand: > MaxDetourSeconds }
-                && (WaitBand(soon) > EffectiveBand(chosen) || WaitBand(soon) == EffectiveBand(chosen) && soon.Score > chosen.Score * SwitchMargin)))
+                && (EffectiveBand(soon) > EffectiveBand(chosen) || EffectiveBand(soon) == EffectiveBand(chosen) && soon.Score > chosen.Score * SwitchMargin)))
             return new Selection(null, ranked, rejected, escalation, viable, Waiting: true);
         return new Selection(chosen, ranked, rejected, escalation, viable);
     }
@@ -172,7 +172,9 @@ public static class TreatmentSelector
     /// A escolha feita antes continua viável na seleção nova (mesma intervenção, local e item, passando por todos os filtros contra a
     /// leitura atual): conferido imediatamente antes de aplicar, porque o paciente muda durante a busca.
     /// </summary>
-    public static bool StillViable(Selection fresh, Candidate chosen) => (fresh.Viable ?? fresh.Ranked).Any(c => SameChoice(c, chosen));
+    /// <param name="readyToApply">Na hora de aplicar: preparo pendente (o Ambu que perdeu o tanque) não conta como pronto.</param>
+    public static bool StillViable(Selection fresh, Candidate chosen, bool readyToApply = false) =>
+        (fresh.Viable ?? fresh.Ranked).Any(c => SameChoice(c, chosen) && (!readyToApply || c.Content is null));
 
     public static bool SameChoice(Candidate a, Candidate b) =>
         a.Intervention.Id == b.Intervention.Id && a.Site == b.Site && a.Item?.ItemId == b.Item?.ItemId && a.Item?.ItemEntityId == b.Item?.ItemEntityId;

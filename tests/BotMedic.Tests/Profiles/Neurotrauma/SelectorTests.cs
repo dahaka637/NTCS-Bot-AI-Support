@@ -164,4 +164,26 @@ public static class SelectorTests
         var fresh = Fresh(leg.WithBody("cardiacarrest", 100).Unconscious().At(), chosen, cast);
         Check.True(fresh.Chosen is { } other && !TreatmentSelector.SameChoice(other, chosen));
     }
+
+    // a cobertura de uma ameaça imediata só reordena entre emergências; nunca a põe atrás de um gesso.
+    public static void RespiratoryArrest_JustVentilated_StillBeatsFracture()
+    {
+        var h = new DoseHistory();
+        h.MarkTriggered(h.Record(1, 1, "bvm_oxygen", BodySite.Body, 0, 2, 0).Id, 0);
+        var s = Snap.Patient().WithBody("respiratoryarrest", 100).With("fracturedextremity", BodySite.LeftLeg, 50).With("bandaged", BodySite.LeftLeg, 50)
+            .Unconscious().At(3);
+        var r = TreatmentSelector.Select(Assessor.Assess(s, Fx.Nt.Conditions, null), Fx.Medic(),
+            [Fx.InHand("bvm", 100, ["oxygentank"]), Fx.InHand("gypsum", 101)], h, 3, null, Fx.Nt);
+        Check.Equal("bvm_oxygen", r.Chosen?.Intervention.Id);
+    }
+
+    // na hora de aplicar, preparo pendente (o Ambu que perdeu o tanque) não conta como pronto.
+    public static void StillViable_ForApply_RequiresNoPendingPreparation()
+    {
+        var arrest = Snap.Patient().WithBody("respiratoryarrest", 100).Unconscious().At();
+        var chosen = Sel(arrest, Fx.Medic(), Fx.InHand("bvm", 100, ["oxygentank"])).Chosen!;
+        var fresh = Fresh(arrest, chosen, Fx.InHand("bvm", 100), Fx.InWorld("oxygentank", 3, 301));
+        Check.True(TreatmentSelector.StillViable(fresh, chosen));
+        Check.False(TreatmentSelector.StillViable(fresh, chosen, readyToApply: true));
+    }
 }

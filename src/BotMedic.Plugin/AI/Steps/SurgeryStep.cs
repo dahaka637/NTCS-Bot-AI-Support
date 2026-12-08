@@ -173,7 +173,8 @@ internal sealed class SurgeryStep : IStepHandler
         bool Has(string id) => (items ??= SurgeryReader.Items(ctx)).Any(o => o.ItemId == id && o.Ready)
             && DrugGuard.Refusal(ctx.Round.ActiveCatalog, id, patient, medic, ctx.Round.Doses, ctx.Now) is null;
         var shortProcedure = procedure.ShockLoad < ProcedureSelector.AwakeShockLimit;
-        var action = AnesthesiaPlan.Decide(profile, patient, Unconscious(patient), shortProcedure, procedure.Open(patient, state.Site), Has);
+        var action = AnesthesiaPlan.Decide(profile, patient, Unconscious(patient), shortProcedure, procedure.Open(patient, state.Site), Has,
+            medicating: ctx.Now - state.MedicatedAt < MedicationSeconds);
         if (action != AnesthesiaAction.Wait) state.AnesthesiaWaitSince = null;
         switch (action)
         {

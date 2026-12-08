@@ -187,7 +187,17 @@ internal sealed class AcquireStep : IStepHandler
         var fresh = Select(ctx);
         var reason = !fresh.Waiting && fresh.Chosen is { } other && !TreatmentSelector.SameChoice(other, chosen) ? $"reavaliação: {other.Intervention.Id} antes"
             : !TreatmentSelector.StillViable(fresh, chosen) ? "a escolha deixou de valer" : null;
-        if (reason is null) return null;
+        if (reason is null)
+        {
+            // Mesma escolha, conteúdo planejado diferente (o tanque escolhido sumiu ou outro ficou mais perto): segue com o novo.
+            if ((fresh.Viable ?? fresh.Ranked).FirstOrDefault(c => TreatmentSelector.SameChoice(c, chosen)) is { } same
+                && same.Content?.ItemEntityId != chosen.Content?.ItemEntityId)
+            {
+                if (chosen.Content?.ItemEntityId is { } oldContent) ctx.Round.Reservations.Release(oldContent, session.Key);
+                session.Current = same;
+            }
+            return null;
+        }
         foreach (var id in new[] { chosen.Item?.ItemEntityId, chosen.Content?.ItemEntityId })
             if (id is { } itemId) ctx.Round.Reservations.Release(itemId, session.Key);
         return Reselect(ctx, reason, null);
@@ -199,6 +209,8 @@ internal sealed class AcquireStep : IStepHandler
     private static StepResult Load(StepContext ctx, Item item, int contentId)
     {
         if (ItemFinder.Resolve(contentId) is not { Removed: false } content) return Reselect(ctx, "o conteúdo sumiu", null);
+        // Conferido de novo antes de pôr: o tanque pode ter ido para um traje (até o do próprio médico) depois da escolha.
+        if (ItemFinder.InBreathingGear(content)) return Reselect(ctx, $"{content.Name} agora protege a respiração de alguém", content);
         if (!ItemFinder.IsWithMedic(ctx.Medic, content))
             return ItemFetch.Fetch(ctx, content, out _) switch
             {

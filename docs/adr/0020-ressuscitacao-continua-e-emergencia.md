@@ -12,7 +12,7 @@
     6. A marca "nada acionável" de um médico sem o item excluía o médico que o carregava.
 - **Decisão:**
   - **Foco na parada** (03 §4): enquanto houver parada cardíaca, só disputam a RCP, o AED, o desfibrilador, a adrenalina e a hemorragia maciça imediata. No NT, sem circulação o oxigênio disponível e a pressão-alvo são zero: o resto espera.
-  - **Continuidade:** a reavaliação de 1 s da RCP passa a escolha atual (histerese de 25%); a ameaça imediata recém-tratada cede a vez à outra que está à mão, sem tirar o médico de perto do paciente.
+  - **Continuidade:** a reavaliação de 1 s da RCP passa a escolha atual (histerese de 25%); a ameaça imediata recém-tratada vai para o fim da fila da faixa dela (cede a vez a outra emergência, nunca a um achado menor) e não tira o médico de perto do paciente.
   - **RCP e consciência:** na parada, nunca bloqueada; fora dela, tolera 5 s de oscilação.
   - **Item vazio preparado:** com o conteúdo exigido disponível (tanque solto), o Ambu vazio vira candidato com o tempo de preparo; o passo de buscar põe o tanque. Nunca o tanque de um traje.
   - **Desacordado em perigo** vira achado (`unsafe_unconscious`, 0,85) e entra no despacho; o passo de assegurar resolve.

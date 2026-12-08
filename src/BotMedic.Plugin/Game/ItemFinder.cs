@@ -29,7 +29,7 @@ internal static class ItemFinder
         foreach (var item in Item.ItemList)
         {
             if (!itemIds.Contains(item.Prefab.Identifier.Value) || !SameSub(medic, item)) continue;
-            if (round.Failures.Has(FailureMemory.UnreachableItem(medic.ID, item.ID), now) || InBreathingGear(item) || !IsSafeToTake(medic, item, round, key, now, requireReach: false)) continue;
+            if (round.Failures.Has(FailureMemory.UnreachableItem(medic.ID, item.ID), now) || !IsSafeToTake(medic, item, round, key, now, requireReach: false)) continue;
             Add(item, ItemSource.World, Vector2.Distance(medic.WorldPosition, item.WorldPosition) / WorldUnitsPerSecond + 1);
         }
         return options;
@@ -43,11 +43,11 @@ internal static class ItemFinder
 
     /// <summary>
     /// Nunca de outro personagem vivo, jogador ou bot, mesmo desmaiado (nem em contêiner aninhado); do corpo de um morto, sim
-    /// (ADR-0019: o que ele carregava salva outro, e o jogo deixa abrir o inventário de quem caiu). Com condição, sem reserva de
+    /// (ADR-0019: o que ele carregava salva outro, e o jogo deixa abrir o inventário de quem caiu). Nunca de um traje ou máscara. Com condição, sem reserva de
     /// outra dupla e, se pedido, ao alcance do médico. Chamada antes da busca e de novo imediatamente antes de pegar.
     /// </summary>
     internal static bool IsSafeToTake(Character medic, Item item, RoundCoordinator round, AssignmentKey key, double now, bool requireReach) =>
-        !item.Removed && item.Condition > 0
+        !item.Removed && item.Condition > 0 && !InBreathingGear(item)
         && (item.GetRootInventoryOwner() is not Character owner || owner == medic || owner.IsDead)
         && !round.Reservations.IsReservedByOther(item.ID, key, now)
         && (!requireReach || medic.CanInteractWith(item));
@@ -59,7 +59,7 @@ internal static class ItemFinder
     /// Nunca o tanque de um traje ou máscara (nem o do próprio médico, que ficaria sem ar), nem um tanque quase vazio: o Ambu
     /// carregado com ele não ventilaria.
     /// </summary>
-    private static bool InBreathingGear(Item item) =>
+    internal static bool InBreathingGear(Item item) =>
         item.ParentInventory?.Owner is Item parent && parent.HasTag(Tags.DivingGear)
         || item.HasTag(Tags.OxygenSource) && item.ConditionPercentage < MinTankPercent;
 
