@@ -31,6 +31,7 @@ public sealed partial class SmokePlugin
     private double nextArrestReport;
     private bool arrestInjured;
     private int cprInterruptions;
+    private Hull? floodedHull;
     private bool tankLoaded;
     private bool batteryLoaded;
     private bool shocked;
@@ -80,7 +81,7 @@ public sealed partial class SmokePlugin
             if (Hull.HullList.Where(h => h.Submarine == Submarine.MainSub && h.IsWetRoom).MinBy(h => Vector2.Distance(h.WorldPosition, arrestMedic.WorldPosition)) is { } wet)
             {
                 TeleportInto(crew[3], wet);
-                wet.WaterVolume = wet.Volume;
+                floodedHull = wet;
             }
             // Material limitado: um torniquete com o médico; tanques soltos para o Ambu vazio do armário.
             Entity.Spawner.AddItemToSpawnQueue(ItemPrefab.Prefabs["tourniquet"], arrestMedic.Inventory);
@@ -120,6 +121,8 @@ public sealed partial class SmokePlugin
         }
         if (!arrestInjured) return;
 
+        // O lastro fica cheio enquanto o afogando estiver lá (as bombas o esvaziavam e ele nunca chegava a se afogar).
+        if (floodedHull is not null && arrestPatients.Count > 3 && arrestPatients[3].Patient.CurrentHull == floodedHull) floodedHull.WaterVolume = floodedHull.Volume;
         var arrest = arrestPatients[0].Patient;
         foreach (var line in FullTrace(arrestMedic!))
         {

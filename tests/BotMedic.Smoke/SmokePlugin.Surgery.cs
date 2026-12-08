@@ -89,7 +89,8 @@ public sealed partial class SmokePlugin
         foreach (var bot in Character.CharacterList.Where(c => c.AIController is HumanAIController))
             foreach (var (label, patient) in surgeryPatients)
                 foreach (var line in FullTrace(bot).Where(l => l.Contains(patient.Name)))
-                    if ((line.Contains("cirurgia") || line.Contains("atribuído") || line.Contains("operar") || line.Contains("escolha:") || line.Contains("aplicou")
+                    // No saque, o rastro inteiro do cirurgião: a busca do material no corpo é o que se quer ver.
+                    if ((Fallen || line.Contains("cirurgia") || line.Contains("atribuído") || line.Contains("operar") || line.Contains("escolha:") || line.Contains("aplicou")
                             || line.Contains("veto") || line.Contains("nada acionável")) && seenSurgeryTrace.Add($"{bot.ID}|{line}"))
                         Say($"cirurgia: [{bot.Name}] {line}");
         if (SurgeryMode == "aguardar") TrackWaitOrder();

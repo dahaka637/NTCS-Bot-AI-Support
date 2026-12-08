@@ -20,8 +20,10 @@ internal static class ItemFetch
         if (!round.Reservations.TryReserve(item.ID, key, ctx.Now) || !ItemFinder.IsSafeToTake(ctx.Medic, item, round, key, ctx.Now, requireReach: false))
             return FetchResult.Reserved;
         round.Ownership.ReportProgress(key, $"acquire:{item.ID}", ctx.Now);
+        // No corpo de quem morreu, o alvo é o corpo: a posição do item guardado fica onde ele foi pego, e o médico nunca chegava.
+        ISpatialEntity target = ItemFinder.Holder(item) is { } holder ? holder : item;
         var walk = ctx.RunChild($"goto-item:{item.ID}", () =>
-            new AIObjectiveGoTo(item, ctx.Medic, ctx.Manager, repeat: false, getDivingGearIfNeeded: true, ctx.PriorityModifier) { CloseEnough = ItemReach });
+            new AIObjectiveGoTo(target, ctx.Medic, ctx.Manager, repeat: false, getDivingGearIfNeeded: true, ctx.PriorityModifier) { CloseEnough = ItemReach });
         if (walk == ChildState.Running) return FetchResult.Walking;
         if (walk == ChildState.Failed) return FetchResult.Unreachable;
 

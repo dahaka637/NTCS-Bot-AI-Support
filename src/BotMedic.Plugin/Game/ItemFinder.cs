@@ -30,7 +30,7 @@ internal static class ItemFinder
         {
             if (!itemIds.Contains(item.Prefab.Identifier.Value) || !SameSub(medic, item)) continue;
             if (round.Failures.Has(FailureMemory.UnreachableItem(medic.ID, item.ID), now) || !IsSafeToTake(medic, item, round, key, now, requireReach: false)) continue;
-            Add(item, ItemSource.World, Vector2.Distance(medic.WorldPosition, item.WorldPosition) / WorldUnitsPerSecond + 1);
+            Add(item, ItemSource.World, Vector2.Distance(medic.WorldPosition, WhereIs(item)) / WorldUnitsPerSecond + 1);
         }
         return options;
 
@@ -74,6 +74,15 @@ internal static class ItemFinder
 
     /// <summary>Conteúdo que não serve mais: sem condição (bateria zerada, antisséptico no fim) ou tanque abaixo de 10%.</summary>
     internal static bool Depleted(Item item) => item.Condition <= 0 || item.HasTag(Tags.OxygenSource) && item.ConditionPercentage < MinTankPercent;
+
+    /// <summary>
+    /// Onde buscar o item: guardado no inventário de alguém (o corpo de quem morreu), a posição dele não acompanha o portador e fica
+    /// onde o item foi pego; vale a do portador.
+    /// </summary>
+    internal static Vector2 WhereIs(Item item) => Holder(item)?.WorldPosition ?? item.WorldPosition;
+
+    /// <summary>O personagem em cujo inventário (mesmo aninhado) o item está, ou <c>null</c>.</summary>
+    internal static Character? Holder(Item item) => item.GetRootInventoryOwner() as Character;
 
     /// <summary>Põe o item com o médico: nas mãos se possível, senão num espaço livre.</summary>
     internal static bool TakeItem(Character medic, Item item) => medic.Inventory.TryPutItem(item, medic, Hands) || StoreItem(medic, item);
