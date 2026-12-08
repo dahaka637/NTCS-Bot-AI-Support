@@ -78,6 +78,7 @@ internal sealed class TreatPatientObjective : AIObjective
         {
             CancelChildren();
             if (character.SelectedCharacter == patient) character.DeselectCharacter();
+            FullPhysics.Release(character);
         });
         base.OnAbandon();
     }

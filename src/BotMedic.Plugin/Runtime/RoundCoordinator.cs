@@ -108,7 +108,8 @@ internal sealed class RoundCoordinator
 
     /// <summary>Incapacitado agora ou há até <see cref="IncapacitatedGraceSeconds"/> (visto pela leitura do paciente).</summary>
     internal bool RecentlyIncapacitated(Character character, double now) =>
-        character.IsIncapacitated || lastIncapacitatedAt.TryGetValue(character.ID, out var at) && now - at <= IncapacitatedGraceSeconds;
+        character.IsIncapacitated || lastIncapacitatedAt.TryGetValue(character.ID, out var at) && now - at <= IncapacitatedGraceSeconds
+        || board.TryGetValue(character.ID, out var entry) && Runtime.Profile?.Unconscious(entry.Snapshot) == true;
 
     internal IReadOnlyDictionary<int, int> Assignments => assignments;
 

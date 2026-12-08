@@ -21,6 +21,12 @@ public interface IMedicalProfile
 
     bool IsContaminationTag(string tag);
 
+    /// <summary>
+    /// Inconsciente pela fisiologia do mod, mesmo que o jogo base diga o contrário (a vitalidade do paciente em parada oscila
+    /// em torno de 0 sob o NT). Sem modelo, vale a leitura do jogo.
+    /// </summary>
+    bool Unconscious(PatientSnapshot snapshot) => !snapshot.Vitals.Conscious;
+
     /// <summary>Prognóstico sem tratamento (03 §2.6). Sem modelo, ninguém é expectante.</summary>
     Prognosis Prognose(PatientSnapshot snapshot) => Prognosis.Stable;
 }

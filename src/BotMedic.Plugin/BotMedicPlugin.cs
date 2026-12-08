@@ -122,6 +122,8 @@ public sealed class BotMedicPlugin : IBarotraumaPlugin
         if (Runtime.IsMultiplayerClient) return;
         Runtime.Round?.EndAll("nova rodada");
         if (Runtime.Catalog is null || Runtime.Profile is null) return;
+        // Os IDs de personagem se repetem entre rodadas: a física presa da rodada anterior é devolvida antes.
+        FullPhysics.ReleaseAll();
         Runtime.Round = new RoundCoordinator(Runtime.Catalog);
         if (Readiness.PackageEnabled(Runtime.Profile.ContentPackageName, out var version) && !Runtime.Profile.SupportedVersions.Contains(version ?? ""))
             Log.Warn("perfil", $"{Runtime.Profile.ContentPackageName} {version} não testado; versões suportadas: {string.Join(", ", Runtime.Profile.SupportedVersions)}");

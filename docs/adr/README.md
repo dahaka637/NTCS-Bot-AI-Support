@@ -20,6 +20,7 @@ Cada ADR registra **uma** decisão: contexto, decisão, alternativas e consequê
 | [0014](0014-medico-substituto.md) | Médico substituto quando a equipe fica sem médico | Aceita |
 | [0015](0015-medico-primeiro.md) | Médico primeiro; dono que trabalha não troca; uma viagem leva vários itens | Aceita |
 | [0016](0016-triagem-por-chance-de-sobrevivencia.md) | Triagem por chance de sobrevivência (expectante) | Aceita |
+| [0017](0017-assegurar-desacordado.md) | Assegurar o paciente desacordado: local seco, física completa e equipamento | Aceita |
 
 ## Modelo
 ```

@@ -89,7 +89,10 @@ internal sealed class MedicRescueAllObjective : AIObjectiveRescueAll
         if (target.CurrentHull is null) return duty.HasDivingProtection ? null : ("fora do sub sem proteção", false);
         if (character.Submarine is { } sub && !sub.IsEntityFoundOnThisSub(target.CurrentHull, includingConnectedSubs: true, allowDifferentTeam: false, allowDifferentType: true))
             return ("outro submarino", false);
-        if (!duty.HasRescueOrder && character.AIController is HumanAIController ai && ai.UnsafeHulls.Contains(target.CurrentHull) && !duty.HasDivingProtection)
+        // Médico (ou substituto) sem traje não fica de fora: o "ir até" busca o equipamento de mergulho quando o caminho exige.
+        // Fogo, e não-médico sem ordem, continuam vetados como no jogo base.
+        if (!duty.HasRescueOrder && character.AIController is HumanAIController ai && ai.UnsafeHulls.Contains(target.CurrentHull) && !duty.HasDivingProtection
+            && (MandatePolicy.For(duty, Runtime.Options) != Mandate.Full || target.CurrentHull.FireSources.Count > 0))
             return ("compartimento perigoso sem proteção", false);
         // Como no jogo base, só vale para o paciente ativo: incapacitado, o "fugir" que ficou no gerenciador dele não conta.
         if (target != character && !target.IsIncapacitated && target.AIController is HumanAIController targetAi

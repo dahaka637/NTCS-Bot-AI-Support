@@ -19,7 +19,13 @@ internal sealed class SecureStep : IStepHandler
     private const float PatientReach = 100;
 
     /// <summary>Até quantas conexões de distância procurar um compartimento seguro.</summary>
-    private const int SafeHullSearchDepth = 3;
+    private const int SafeHullSearchDepth = 5;
+
+    /// <summary>Água no chão, em %, que já afoga quem está deitado desacordado.</summary>
+    private const float ProneWaterPercent = 10;
+
+    /// <summary>Depois de assegurar, de quanto em quanto tempo conferir de novo o local (a água pode subir).</summary>
+    internal const double SecureRetrySeconds = 15;
 
     /// <summary>Razão do ConvertUnits do Farseer (unidades de simulação → de tela), que o BotMedic não referencia.</summary>
     private const float SimToDisplayUnits = 100;
@@ -38,13 +44,20 @@ internal sealed class SecureStep : IStepHandler
 
     public SessionStep Step => SessionStep.Secure;
 
-    /// <summary>Paciente incapacitado num compartimento perigoso ou com o traje sem oxigênio.</summary>
-    internal static bool Needed(Character medic, Character patient) =>
-        patient != medic && Incapacitated(patient) && (HullUnsafe(medic, patient) || SuitWithoutOxygen(patient) is not null);
+    /// <summary>Oxigênio do paciente abaixo do qual o traje sem ar já o sufoca, acordado ou não.</summary>
+    private const float SuffocatingOxygen = 50;
 
-    /// <summary>Paciente incapacitado com o traje sem oxigênio, fora da espera depois de uma busca sem tanque.</summary>
+    /// <summary>Paciente incapacitado num compartimento perigoso, ou sufocando num traje sem oxigênio.</summary>
+    internal static bool Needed(Character medic, Character patient) =>
+        patient != medic && (Incapacitated(patient) && HullUnsafe(medic, patient) || SuitNeedsHelp(patient));
+
+    /// <summary>Traje sem oxigênio com o paciente desacordado ou já sufocando, fora da espera depois de uma busca sem tanque.</summary>
     internal static bool SuitNeedsAir(StepContext ctx) =>
-        ctx.Patient != ctx.Medic && Incapacitated(ctx.Patient) && ctx.Now >= ctx.Session.SuitRetryAt && SuitWithoutOxygen(ctx.Patient) is not null;
+        ctx.Patient != ctx.Medic && ctx.Now >= ctx.Session.SuitRetryAt && SuitNeedsHelp(ctx.Patient);
+
+    // Sob o NT, o paciente em fibrilação conta como acordado no jogo base e não tira o traje sozinho: o oxigênio caindo basta.
+    private static bool SuitNeedsHelp(Character patient) =>
+        SuitWithoutOxygen(patient) is not null && (Incapacitated(patient) || patient.Oxygen < SuffocatingOxygen);
 
     /// <summary>Com a tolerância do coordenador: o paciente em parada não sai do passo só porque "acordou" por um instante.</summary>
     private static bool Incapacitated(Character patient) =>
@@ -80,8 +93,9 @@ internal sealed class SecureStep : IStepHandler
             }
         }
 
-        // Arrasta até um compartimento mais seguro; quando não há um (ou o arrasto acabou), o atual fica.
-        if (HullUnsafe(ctx.Medic, ctx.Patient) && session.SafeHullId != ctx.Patient.CurrentHull?.ID) return Drag(ctx);
+        // Arrasta até um compartimento mais seguro; quando não há um (ou o arrasto acabou), o atual fica. O jogo só arrasta
+        // quem está desacordado.
+        if (Incapacitated(ctx.Patient) && HullUnsafe(ctx.Medic, ctx.Patient) && session.SafeHullId != ctx.Patient.CurrentHull?.ID) return Drag(ctx);
 
         if (suit is not null)
         {
@@ -94,6 +108,8 @@ internal sealed class SecureStep : IStepHandler
     public void Exit(StepContext ctx)
     {
         ctx.Session.Secured = true;
+        ctx.Session.SecureRetryAt = ctx.Now + SecureRetrySeconds;
+        FullPhysics.Release(ctx.Medic);
         ctx.CancelChildren();
         if (ctx.Medic.SelectedCharacter == ctx.Patient) ctx.Medic.DeselectCharacter();
     }
@@ -165,6 +181,8 @@ internal sealed class SecureStep : IStepHandler
 
     private static StepResult Drag(StepContext ctx)
     {
+        // Longe dos jogadores o socorrista fica em física simplificada e não arrasta: física completa até sair do passo.
+        FullPhysics.Hold(ctx.Medic);
         var session = ctx.Session;
         // Antes de começar, o médico entra no compartimento do paciente: "ir até o seguro" termina assim que ele está lá
         // dentro, e do lado de fora da porta o arrasto acabava na hora, sem mover o paciente.
@@ -209,15 +227,19 @@ internal sealed class SecureStep : IStepHandler
         && !patient.AnimController.HeadInWater;
 
     private static bool HullUnsafe(Character medic, Character patient) =>
-        medic.Submarine is not null && patient.CurrentHull is { } hull && UnsafeFor(patient, hull);
+        medic.Submarine is not null && patient.CurrentHull is { } hull && UnsafeFor(patient, hull, here: true);
 
     // Fatores do jogo base (CalculateHullSafety, privado) calculados para o paciente. O cache de segurança não serve: o do médico
     // guarda o valor dele (de traje, o compartimento sem oxigênio parece seguro) e o do paciente inconsciente nunca expira.
-    private static bool UnsafeFor(Character patient, Hull hull)
+    private static bool UnsafeFor(Character patient, Hull hull, bool here)
     {
         // Traje sem oxigênio não protege: o paciente vai ter de tirá-lo para respirar.
         var pressureProof = patient.IsProtectedFromPressure && SuitWithoutOxygen(patient) is null;
         if ((hull.LethalPressure > 0 && !pressureProof) || hull.FireSources.Count > 0) return true;
+        // Desacordado e deitado: a fórmula do jogo base (feita para quem nada até a superfície) aceitava meio compartimento de
+        // água. Aqui, sem traje, cabeça na água, água no chão ou compartimento que enche por natureza (lastro, porão, eclusa)
+        // já é perigo; o destino precisa ser seco.
+        if (!pressureProof && (hull.IsWetRoom || hull.WaterPercentage >= ProneWaterPercent || here && patient.AnimController.HeadInWater)) return true;
         var oxygen = !patient.NeedsOxygen || patient.CharacterHealth.OxygenLowResistance >= 1 ? 1 : MathHelper.Lerp(0.39f, 1, MathUtils.InverseLerp(30, 70, hull.OxygenPercentage));
         var water = pressureProof ? 1 : MathHelper.Lerp(1, 0.2f, hull.WaterVolume / hull.Volume);
         return oxygen * water * 100 < UnsafeHullSafety;
@@ -230,7 +252,7 @@ internal sealed class SecureStep : IStepHandler
     {
         var minHeight = medic.AnimController.ColliderHeightFromFloor * SimToDisplayUnits * 2;
         return patient.CurrentHull?.GetConnectedHulls(includingThis: false, SafeHullSearchDepth)
-            .Where(h => !h.IsWetRoom && h.Rect.Height >= minHeight && !UnsafeFor(patient, h))
+            .Where(h => !h.IsWetRoom && h.Rect.Height >= minHeight && !UnsafeFor(patient, h, here: false))
             .MinBy(h => Vector2.DistanceSquared(h.WorldPosition, patient.WorldPosition));
     }
 

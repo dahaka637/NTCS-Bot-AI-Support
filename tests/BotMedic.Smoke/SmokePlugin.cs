@@ -27,7 +27,7 @@ public sealed partial class SmokePlugin : IBarotraumaPlugin
     private static readonly Identifier Bleeding = "bleeding".ToIdentifier();
     private static readonly Identifier MedicalDoctor = "medicaldoctor".ToIdentifier();
 
-    private enum Phase { Lobby, Starting, ScenarioA, ScenarioB, ScenarioBKilled, ScenarioC, ScenarioD, NtSilent, ScenarioE, ScenarioF, ScenarioG, SwitchedOff, Degraded, Grenade, Triage, Done }
+    private enum Phase { Lobby, Starting, ScenarioA, ScenarioB, ScenarioBKilled, ScenarioC, ScenarioD, NtSilent, ScenarioE, ScenarioF, ScenarioG, SwitchedOff, Degraded, Grenade, Triage, Ballast, Done }
 
     /// <summary>Tempo para escolher e aplicar a ressuscitação no cenário C.</summary>
     private const double ArrestSeconds = 30;
@@ -133,6 +133,9 @@ public sealed partial class SmokePlugin : IBarotraumaPlugin
             case Phase.Triage:
                 TickTriage(now);
                 break;
+            case Phase.Ballast:
+                TickBallast(now);
+                break;
             case Phase.Lobby when elapsed >= LobbyWaitSeconds:
                 var result = server.TryStartGame();
                 Say($"TryStartGame: {result}");
@@ -141,8 +144,9 @@ public sealed partial class SmokePlugin : IBarotraumaPlugin
                 break;
             case Phase.Starting when server.GameStarted && elapsed >= RoundWaitSeconds:
                 ReportInjection();
-                // Sem jogadores, todo bot fica em física simplificada (sem ragdoll: sem arrasto nem RCP). Desliga para os testes.
-                foreach (var bot in Bots())
+                // Sem jogadores, todo bot fica em física simplificada (sem ragdoll: sem arrasto nem RCP). Desliga para os testes,
+                // menos no modo lastro, que confere a física completa ligada pelo próprio BotMedic no socorrista.
+                foreach (var bot in BallastMode ? Enumerable.Empty<Character>() : Bots())
                 {
                     bot.Params.SimplePhysicsDistanceIndoors = float.MaxValue;
                     bot.Params.SimplePhysicsDistanceOutdoors = float.MaxValue;
@@ -157,6 +161,12 @@ public sealed partial class SmokePlugin : IBarotraumaPlugin
                 {
                     StartTriage(now);
                     if (phase != Phase.Done) Next(Phase.Triage, now);
+                    break;
+                }
+                if (BallastMode)
+                {
+                    StartBallast(now);
+                    if (phase != Phase.Done) Next(Phase.Ballast, now);
                     break;
                 }
                 patientA = Patients().FirstOrDefault();
@@ -255,9 +265,12 @@ public sealed partial class SmokePlugin : IBarotraumaPlugin
                 // Vivacidade: com nt-silent o Verify ignora as evidências; 3 pacientes distintos incertos → "NT sem resposta".
                 // Corte arterial pede torniquete, que depende do handler do NT (a cola antibiótica não conta, 03 §8).
                 SetRuntimeField("DebugNtSilent", true);
-                silentPatients = Crew().Where(c => c != patientD && c != patientE && c != patientF && c != patientG && !c.IsIncapacitated).Take(3).ToList();
+                // Três pacientes distintos; sem tripulantes novos bastantes, completa com qualquer bot de pé do submarino.
+                silentPatients = Crew().Where(c => c != patientD && c != patientE && c != patientF && c != patientG && !c.IsIncapacitated)
+                    .Concat(Bots().Where(c => c.Submarine == Submarine.MainSub && !c.IsIncapacitated)).Distinct().Take(3).ToList();
                 GiveTourniquets(Crew());
-                foreach (var patient in silentPatients) Say($"nt-silent: {StartArterialCut(patient)}");
+                // Braço direito: o esquerdo pode já estar com torniquete dos cenários E e F.
+                foreach (var patient in silentPatients) Say($"nt-silent: {StartArterialCut(patient, LimbType.RightArm)}");
                 Next(Phase.NtSilent, now);
                 break;
             case Phase.NtSilent when elapsed >= NtSilentSeconds:
@@ -315,12 +328,12 @@ public sealed partial class SmokePlugin : IBarotraumaPlugin
     // Tripulação não-médica do submarino principal (exclui o shuttle).
     private static IEnumerable<Character> Crew() => Bots().Where(c => !IsMedic(c) && c.Submarine == Submarine.MainSub);
 
-    private static string StartArterialCut(Character? patient)
+    private static string StartArterialCut(Character? patient, LimbType limbType = LimbType.LeftArm)
     {
-        var limb = patient?.AnimController.GetLimb(LimbType.LeftArm);
+        var limb = patient?.AnimController.GetLimb(limbType);
         if (patient is null || limb is null) return "sem paciente";
         patient.CharacterHealth.ApplyAffliction(limb, AfflictionPrefab.Prefabs[ArterialCut].Instantiate(50f));
-        return $"corte arterial no braço esquerdo de {patient.Name}";
+        return $"corte arterial no {(limbType == LimbType.LeftArm ? "braço esquerdo" : "braço direito")} de {patient.Name}";
     }
 
     private static void GiveTourniquets(IEnumerable<Character> bots)

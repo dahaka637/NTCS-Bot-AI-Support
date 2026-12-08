@@ -63,6 +63,14 @@ public sealed class NeurotraumaProfile : IMedicalProfile
         return new Prognosis(seconds, reversal);
     }
 
+    /// <summary>
+    /// Inconsciente pelo NT (pesquisa/02): parada cardíaca, dano neurológico &gt; 100, hipoxemia &gt; 80 ou overdose de opioide &gt; 60;
+    /// ou desacordado pelo jogo base.
+    /// </summary>
+    public bool Unconscious(PatientSnapshot snapshot) =>
+        !snapshot.Vitals.Conscious || snapshot.Max(NtIds.CardiacArrest) > 0.1f || snapshot.Max(NtIds.Neurotrauma) > 100
+        || snapshot.Max(NtIds.Hypoxemia) > 80 || snapshot.Max(NtIds.OpiateOverdose) > 60;
+
     public bool IsContaminationTag(string tag) =>
         tag == "sepsis" || tag.StartsWith("acid:", StringComparison.Ordinal) || tag.StartsWith("alkal:", StringComparison.Ordinal);
 }

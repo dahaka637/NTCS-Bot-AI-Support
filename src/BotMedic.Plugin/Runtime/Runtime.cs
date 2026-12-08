@@ -68,5 +68,6 @@ internal static class Runtime
         Round = null;
         DebugNtSilent = false;
         Speech.Reset();
+        FullPhysics.ReleaseAll();
     }
 }

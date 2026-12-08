@@ -26,4 +26,11 @@ public static class PrognosisTests
         // Parada respiratória com dano 180: ~20 s, e o Ambu reverte em ~10 s.
         Check.False(Nt.Prognose(Snap.Patient().WithBody("respiratoryarrest", 100).WithBody("neurotrauma", 180).At()).Expectant);
     }
+
+    public static void ArrestIsUnconscious_EvenIfGameSaysAwake()
+    {
+        // Sob o NT, a vitalidade de quem está em parada oscila em torno de 0 e o jogo às vezes diz "acordado".
+        Check.True(Nt.Unconscious(Snap.Patient().WithBody("cardiacarrest", 100).At()));
+        Check.False(Nt.Unconscious(Snap.Patient().With("bleeding", BodySite.LeftArm, 30).At()));
+    }
 }

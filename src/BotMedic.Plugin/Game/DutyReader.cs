@@ -22,7 +22,8 @@ internal static class DutyReader
         HasWaitOrder: manager.CurrentOrders.Any(o => o.Identifier == WaitOrder),
         InCombat: manager.HasActiveObjective<AIObjectiveCombat>(),
         InDanger: manager.GetObjective<AIObjectiveFindSafety>()?.Priority >= 100,
-        Conscious: !character.IsUnconscious,
+        // Com a fisiologia do mod: o paciente em parada não se trata sozinho só porque "acordou" por um instante.
+        Conscious: !(Runtime.Round?.RecentlyIncapacitated(character, RoundCoordinator.Now) ?? character.IsUnconscious),
         OutsideSub: character.CurrentHull is null,
         HasDivingProtection: HasDivingProtection(character));
 
@@ -32,7 +33,8 @@ internal static class DutyReader
 
     /// <summary>O socorrista como a seleção o vê (Task 11, Passo 1). Não-médico socorrendo outro só trata ameaça à vida.</summary>
     internal static MedicProfile MedicProfileOf(Character character, Character patient, AIObjectiveManager manager) => new(
-        character.ID, character.GetSkillLevel(MedicalSkill), IsMedic(character), character.AnimController.SimplePhysicsEnabled,
+        // SimplePhysics falso: o RCP liga a física completa do socorrista (FullPhysics), então não é mais um bloqueio.
+        character.ID, character.GetSkillLevel(MedicalSkill), IsMedic(character), SimplePhysics: false,
         Runtime.Probe?.VanillaSkillCheck, Restricted: Runtime.Probe?.ProcessingKnown != true,
         LifeSavingOnly: patient != character && Mandate(character, manager) == BotMedic.Core.Mandate.LifeSavingOnly);
 

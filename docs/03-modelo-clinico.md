@@ -110,7 +110,7 @@ O despacho ordena os pacientes (02 §6.5): `Immediate` recuperável → `Urgent`
   - Zero choques → inviável.
   - Carga desconhecida (`null`) → sem regra de carga.
 - **Continuidade pós-parada:** por 60 s depois da última parada observada, a fibrilação tem ameaça **0,9**. Isso garante a sequência com o AED.
-- **RCP:** bloqueado se o **socorrista** estiver em simple physics ou se o paciente estiver consciente. Cada bomba é um marco, e o sucesso conta como `Triggered`. Com skill < 50, o RCP do jogo machuca o tórax, mas ainda é melhor que nada quando não há opção mais rápida.
+- **RCP:** bloqueado se o paciente estiver consciente. A física simplificada do socorrista não bloqueia mais: o RCP liga a física completa dele ([ADR-0017](adr/0017-assegurar-desacordado.md)). Cada bomba é um marco, e o sucesso conta como `Triggered`. Com skill < 50, o RCP do jogo machuca o tórax, mas ainda é melhor que nada quando não há opção mais rápida.
 - **Hemorragia maciça × parada:** a pontuação decide. Um torniquete já na mão vence; um torniquete distante perde para o AED na mão.
 
 ## 6. Evidência de execução
@@ -182,7 +182,7 @@ Colunas:
 | `adrenaline` | cardiac_arrest | `adrenaline` | None | 1,0 / 0 | 1 / 0 / 60 | não | — | `afadrenaline` > 30 |
 | `aed` | cardiac_arrest, fibrillation, increased_heart_rate | `aed` | None (chance no ETR) | 1,0 / 0 | 1 / 0 / 0 | não | — | AED sem carga ou em cooldown (`Condition` = 0) |
 | `defibrillator` | cardiac_arrest, fibrillation | `defibrillator` | None (chance no ETR) | 1,0 / 0 | 1 / 0 / 0 | não | — | sem carga ou em cooldown |
-| `cpr` | cardiac_arrest, fibrillation | — | None (chance no ETR) | 1,0 / 0 | contínuo | não | — | **socorrista** em simple physics; paciente consciente |
+| `cpr` | cardiac_arrest, fibrillation | — | None (chance no ETR) | 1,0 / 0 | contínuo | não | — | paciente consciente (o socorrista recebe física completa) |
 | `transfusion` | blood_loss | `antibloodloss2`, `bloodpacko_positive`, `bloodpacka_negative`, `bloodpacka_positive`, `bloodpackb_negative`, `bloodpackb_positive`, `bloodpackab_negative`, `bloodpackab_positive` | None | 0,7 / 0 | 2 / 0 / 3 | não | — | pacote incompatível (§9); tipo desconhecido e pacote ≠ O− |
 | `saline` | low_pressure | `antibloodloss1` | Linear 10 | 0,4 / 0 | 2 / 10 / 15 | **sim** | — | `acidosis` > 20 |
 | `ringer` | low_pressure | `ringerssolution` | Linear 20 | 0,4 / 0 | 2 / 10 / 15 | **sim** | — | `alkalosis` > 20 |

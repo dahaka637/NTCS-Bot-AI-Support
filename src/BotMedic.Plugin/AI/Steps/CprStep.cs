@@ -16,6 +16,8 @@ internal sealed class CprStep : IStepHandler
 
     public void Enter(StepContext ctx)
     {
+        // Longe dos jogadores, sem física completa não há animação de RCP.
+        FullPhysics.Hold(ctx.Medic);
         ctx.Session.NextCprCheck = ctx.Now + RecheckSeconds;
         if (ctx.Session.Current is { } current) Speech.Immediate(ctx.Medic, ctx.Patient, current);
     }
@@ -28,10 +30,10 @@ internal sealed class CprStep : IStepHandler
         if (ctx.Now >= session.NextCprCheck)
         {
             session.NextCprCheck = ctx.Now + RecheckSeconds;
-            if (SecureStep.SuitNeedsAir(ctx))
+            if (SecureStep.SuitNeedsAir(ctx) || ctx.Now >= session.SecureRetryAt && SecureStep.Needed(ctx.Medic, ctx.Patient))
             {
                 session.Current = null;
-                return StepResult.Advance(SessionStep.Acquire, "traje sem oxigênio");
+                return StepResult.Advance(SessionStep.Acquire, "assegurar o paciente antes de continuar");
             }
             var selection = AcquireStep.Select(ctx);
             // Esperando outra opção sair da janela de nova dose: a RCP continua até lá.

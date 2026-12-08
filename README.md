@@ -58,7 +58,7 @@ No menu de configurações do jogo (seção de mods). No multiplayer, quem manda
 
 ## Limitações conhecidas
 
-- **RCP e arrasto não funcionam em física simplificada.** O jogo liga essa física para bots longe de qualquer jogador; nesse caso o BotMedic escolhe outra intervenção ou espera.
+- **Física simplificada:** o jogo a liga para bots longe de qualquer jogador, e nela não há arrasto nem RCP. O BotMedic dá física completa só ao socorrista enquanto ele arrasta ou faz RCP, e devolve depois.
 - **Doses de jogadores ainda em andamento não são detectáveis.** Se um jogador e um bot medicarem o mesmo paciente ao mesmo tempo, pode haver dose dupla.
 - **Cirurgia fora do escopo.** O bot avisa que o paciente precisa de cirurgia e cuida do resto.
 - Paciente fora do submarino só é atendido por médico, ou por quem recebeu ordem, com traje.
@@ -88,7 +88,7 @@ Em cada modo, os cenários são S1 (torniquete), ressuscitação e fratura ([06 
 | [docs/05-padroes-de-engenharia.md](docs/05-padroes-de-engenharia.md) | Regras invioláveis, código, erros, estado, testes, revisão, definição de pronto | Sempre; é o checklist de revisão |
 | [docs/06-estrategia-de-testes.md](docs/06-estrategia-de-testes.md) | Níveis de teste, organização da suíte, **cenários no jogo** (`CEN-xx`) | Ao testar ou validar uma tarefa |
 | [docs/07-roadmap.md](docs/07-roadmap.md) | v1, melhorias e expansões (cirurgia, diagnóstico, perfis) | Ao planejar o próximo passo |
-| [docs/adr/](docs/adr/README.md) | 16 decisões de arquitetura com contexto e alternativas | Para entender **por que** algo é assim |
+| [docs/adr/](docs/adr/README.md) | 17 decisões de arquitetura com contexto e alternativas | Para entender **por que** algo é assim |
 | [docs/plano/2026-12-05-plano-v1.md](docs/plano/2026-12-05-plano-v1.md) | Plano executável da v1: tarefas, arquivos, assinaturas, testes | Durante a implementação |
 | [docs/pesquisa/](docs/pesquisa/) | Fatos do jogo base, do NT CS e do addon antigo, com referências de arquivo e linha | Para checar uma premissa |
 | [docs/historico/](docs/historico/) | Design original com o registro completo do debate (não normativo) | Para ver a história das decisões |
