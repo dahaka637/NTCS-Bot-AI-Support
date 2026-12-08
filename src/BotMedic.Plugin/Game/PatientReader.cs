@@ -24,7 +24,8 @@ internal static class PatientReader
         }
         var hull = character.CurrentHull;
         var vitals = new Vitals(!character.IsDead, !character.IsUnconscious, character.Oxygen, OutsideSub: hull is null,
-            InUnsafeHull: hull is not null && (hull.WaterPercentage > UnsafeWaterPercentage || hull.OxygenPercentage < UnsafeOxygenPercentage));
+            InUnsafeHull: hull is not null && (hull.WaterPercentage > UnsafeWaterPercentage || hull.OxygenPercentage < UnsafeOxygenPercentage),
+            RecentlyIncapacitated: Runtime.Round?.RecentlyIncapacitated(character, now) ?? character.IsIncapacitated);
         return new PatientSnapshot(character.ID, now, vitals, readings, bloodGroup);
     }
 }

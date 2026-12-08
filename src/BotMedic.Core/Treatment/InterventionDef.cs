@@ -3,8 +3,12 @@ namespace BotMedic.Core;
 /// <summary>O que um bloqueio pode ver para recusar uma intervenção.</summary>
 public readonly record struct BlockerContext(PatientSnapshot Patient, BodySite Site, ItemOption? Item, MedicProfile Medic);
 
-/// <summary>O que o cálculo de tempo esperado até a reversão pode ver (o <c>Finding</c> diz se é parada ou fibrilação).</summary>
-public readonly record struct EtrContext(Finding Finding, PatientSnapshot Patient, MedicProfile Medic, ItemOption? Item, IReadOnlyList<ItemOption> AllItems);
+/// <summary>
+/// O que o cálculo de tempo esperado até a reversão pode ver (o <c>Finding</c> diz se é parada ou fibrilação). <c>LockedOut</c> diz se
+/// uma intervenção (por id) está na janela de nova dose: uma alternativa só conta se der para usá-la agora.
+/// </summary>
+public readonly record struct EtrContext(Finding Finding, PatientSnapshot Patient, MedicProfile Medic, ItemOption? Item, IReadOnlyList<ItemOption> AllItems,
+    Func<string, bool>? LockedOut = null);
 
 /// <summary>Uma intervenção de um perfil, com os valores normativos de 03 §8.</summary>
 public sealed record InterventionDef

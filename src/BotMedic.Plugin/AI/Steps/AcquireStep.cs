@@ -51,13 +51,16 @@ internal sealed class AcquireStep : IStepHandler
 
     public void Exit(StepContext ctx) => ctx.CancelChildren();
 
-    /// <summary>Seleção para o paciente com os itens que o médico alcança; guarda a última para o <c>botmedic patient</c>.</summary>
+    /// <summary>
+    /// Seleção para o paciente com os itens que o médico alcança; guarda a última para o <c>botmedic patient</c>. A escolha atual
+    /// (ex.: a RCP em andamento) entra na histerese: só é trocada por outra bem melhor ou por ameaça de faixa mais alta.
+    /// </summary>
     internal static Selection Select(StepContext ctx)
     {
         var assessment = ctx.Round.AssessmentOf(ctx.Patient.ID)!;
         var items = ItemFinder.Options(ctx.Medic, ctx.Round.ItemIds, ctx.Round, ctx.Session.Key, ctx.Now);
         var allowWait = !ctx.Session.Waiting || ctx.Now - ctx.Session.WaitingSince < MaxWaitSeconds;
-        var selection = TreatmentSelector.Select(assessment, DutyReader.MedicProfileOf(ctx.Medic, ctx.Patient, ctx.Manager), items, ctx.Round.Doses, ctx.Now, null,
+        var selection = TreatmentSelector.Select(assessment, DutyReader.MedicProfileOf(ctx.Medic, ctx.Patient, ctx.Manager), items, ctx.Round.Doses, ctx.Now, ctx.Session.Current,
             ctx.Round.ActiveCatalog, allowWait);
         ctx.Round.LastSelection[ctx.Patient.ID] = selection;
         return selection;

@@ -41,4 +41,59 @@ public static class ResuscitationTests
         Check.Equal("tourniquet", Sel(s, Fx.Medic(), Fx.InHand("tourniquet"), Fx.InHand("aed")).Chosen!.Intervention.Id);
         Check.Equal("aed", Sel(s, Fx.Medic(), Fx.InWorld("tourniquet", 20), Fx.InHand("aed")).Chosen!.Intervention.Id);
     }
+
+    // Relato do usuário: RCP liga-desliga e médico parado ao lado. Na parada, o NT tira a consciência em segundos: o "acordado"
+    // do jogo base nesse intervalo não pode tirar a RCP dos candidatos.
+    public static void Cpr_ArrestWhileStillConscious_IsChosen() =>
+        Check.Equal("cpr", Sel(Snap.Patient().WithBody("cardiacarrest", 100).At(), Fx.Medic()).Chosen?.Intervention.Id);
+
+    public static void Cpr_FibrillationJustWokeUp_KeepsCpr() =>
+        Check.True(Sel(Snap.Patient().WithBody("fibrillation", 20).RecentlyIncapacitated().At(), Fx.Medic()).Ranked.Any(c => c.Intervention.Id == "cpr"));
+
+    public static void Cpr_FibrillationAwake_Blocked() =>
+        Check.False(Sel(Snap.Patient().WithBody("fibrillation", 20).At(), Fx.Medic()).Ranked.Any(c => c.Intervention.Id == "cpr"));
+
+    // A regra de carga do AED só vale com uma adrenalina que dê para usar agora.
+    public static void LowChargeAed_AdrenalineStillActing_KeepsAed() =>
+        Check.Equal("aed", Sel(Snap.Patient().WithBody("cardiacarrest", 100).WithBody("afadrenaline", 40).Unconscious().At(), Fx.Medic(),
+            Fx.InHand("aed", charges: 1), Fx.InHand("adrenaline", 101)).Chosen?.Intervention.Id);
+
+    public static void LowChargeAed_AdrenalineLockedOut_KeepsAed()
+    {
+        var h = new DoseHistory();
+        h.MarkTriggered(h.Record(1, 1, "adrenaline", BodySite.Body, 0, 2, 0).Id, 0);
+        var s = Snap.Patient().WithBody("cardiacarrest", 100).Unconscious().At(10);
+        var r = TreatmentSelector.Select(Assessor.Assess(s, Fx.Nt.Conditions, null), Fx.Medic(), [Fx.InHand("aed", charges: 1), Fx.InHand("adrenaline", 101)],
+            h, 10, null, Fx.Nt);
+        Check.Equal("aed", r.Chosen?.Intervention.Id);
+    }
+
+    // Foco na parada: sem circulação, ventilar, transfundir e enfaixar um corte pequeno não mudam nada; a RCP continua.
+    public static void Arrest_CprBeatsBvmTransfusionAndMinorBleeding()
+    {
+        var s = Snap.Patient().WithBody("cardiacarrest", 100).WithBody("respiratoryarrest", 100).WithBody("bloodloss", 60)
+            .With("bleeding", BodySite.LeftArm, 20).Unconscious().At();
+        Check.Equal("cpr", Sel(s, Fx.Medic(), Fx.InHand("bvm", 100, ["oxygentank"]), Fx.InHand("antibloodloss2", 101), Fx.InHand("antibleeding1", 102))
+            .Chosen?.Intervention.Id);
+    }
+
+    // AED em recarga: as compressões continuam até ele ficar pronto.
+    public static void CoolingAed_KeepsCpr() =>
+        Check.Equal("cpr", Sel(Arrest(), Fx.Medic(), new ItemOption("aed", ItemSource.InHand, 0, 100, Ready: false, Charges: 3)).Chosen?.Intervention.Id);
+
+    // Fibrilação pós-parada com parada respiratória: depois de uma ventilação, o choque vem antes da próxima.
+    public static void PostArrestFibrillation_AfterBvm_AedNext()
+    {
+        var h = new DoseHistory();
+        h.MarkTriggered(h.Record(1, 1, "bvm_oxygen", BodySite.Body, 0, 2, 8).Id, 8);
+        var s = Snap.Patient().WithBody("fibrillation", 20).WithBody("respiratoryarrest", 100).Unconscious().At(11);
+        var r = TreatmentSelector.Select(Assessor.Assess(s, Fx.Nt.Conditions, lastArrestAt: 5), Fx.Medic(),
+            [Fx.InHand("aed"), Fx.InHand("bvm", 101, ["oxygentank"])], h, 11, null, Fx.Nt);
+        Check.Equal("aed", r.Chosen?.Intervention.Id);
+    }
+
+    // Sem parada, a fibrilação não é foco: a ventilação segue competindo.
+    public static void Fibrillation_NoArrest_BvmStillCompetes() =>
+        Check.Equal("bvm_oxygen", Sel(Snap.Patient().WithBody("fibrillation", 30).WithBody("respiratoryarrest", 100).Unconscious().At(), Fx.Medic(),
+            Fx.InHand("bvm", 100, ["oxygentank"])).Chosen?.Intervention.Id);
 }

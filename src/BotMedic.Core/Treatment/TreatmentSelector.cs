@@ -33,28 +33,35 @@ public static class TreatmentSelector
         var rejected = new List<(string Id, string Reason)>();
         var viable = new List<Candidate>();
         var waiting = new List<Candidate>();
+        // Foco (ex.: a parada): só disputam quem trata o achado de foco e a hemorragia maciça imediata; o resto espera.
+        var focus = a.Findings.Where(f => catalog.Conditions.Any(c => c.Id == f.ConditionId && c.Focus)).Select(f => f.ConditionId).ToHashSet();
+        bool Competes(Finding f) => focus.Count == 0 || focus.Contains(f.ConditionId) || f.Tier == Tier.M && f.Threat >= ImmediateThreat;
         // Não-médico socorrendo outro: só achados que ameaçam a vida; o resto fica para o médico.
-        foreach (var finding in a.Findings.Where(f => !m.LifeSavingOnly || f.Threat >= ImmediateThreat))
+        foreach (var finding in a.Findings.Where(f => (!m.LifeSavingOnly || f.Threat >= ImmediateThreat) && Competes(f)))
             foreach (var def in catalog.Interventions.Where(i => i.Treats.Contains(finding.ConditionId)))
-                Evaluate(def, finding, a, m, items, h, now, viable, waiting, rejected, catalog.SurgicalStageIds);
+                Evaluate(def, finding, a, m, items, h, now, viable, waiting, rejected, catalog);
 
         // Achado do grupo X, ou que só a cirurgia trata, não se trata aqui: vira um aviso de escalonamento (03 §10).
         var escalation = a.Findings.Any(f => f.Tier == Tier.X || SurgeryOnly(f, catalog)) ? "precisa de cirurgia" : null;
         if (viable.Count == 0 && waiting.Count == 0) return new Selection(null, [], rejected, escalation);
 
-        // Sangramento recém-tratado cai para a faixa mais baixa por alguns segundos: cada local recebe o primeiro curativo
-        // antes de um segundo curativo no mesmo lugar (no jogo, a perna direita sangrava enquanto a esquerda ganhava sutura).
-        var covered = CoveredBleeds(a, h, now, catalog);
+        // Sangramento, ou ameaça imediata, recém-tratado cai para a faixa mais baixa por alguns segundos: cada local recebe o primeiro
+        // curativo antes de um segundo no mesmo lugar (no jogo, a perna direita sangrava enquanto a esquerda ganhava sutura), e cada
+        // ameaça imediata recebe a primeira ação antes de repetir outra (o Ambu, a cada 2 s, adiava o choque da fibrilação).
+        var covered = Covered(a, h, now, catalog);
         int EffectiveBand(Candidate c) => covered.Contains((c.Finding.ConditionId, c.Finding.Site)) ? 0 : Band(c.Finding.Threat);
+        // Na espera curta, a cobertura de ameaça imediata (fora do grupo M) não conta: ela só reordena o que está à mão e nunca
+        // leva o socorrista para longe do paciente.
+        int WaitBand(Candidate c) => c.Finding.Tier == Tier.M ? EffectiveBand(c) : Band(c.Finding.Threat);
         var band = viable.Count == 0 ? -1 : viable.Max(EffectiveBand);
         var ranked = viable.Where(c => EffectiveBand(c) == band).OrderBy(c => c, Ranking).ToList();
         var chosen = ranked.Count == 0 ? null : Hysteresis(ranked, current, band, EffectiveBand);
 
         // Espera curta: uma opção melhor sai da janela de nova dose em segundos, e a melhor agora exige ir ao armário (ou não
         // há nenhuma). Ficar é melhor que deixar o paciente; ex.: ventilar a parada respiratória a cada 2 s.
-        var soon = waiting.OrderByDescending(EffectiveBand).ThenBy(c => c, Ranking).FirstOrDefault();
+        var soon = waiting.OrderByDescending(WaitBand).ThenBy(c => c, Ranking).FirstOrDefault();
         if (allowWait && soon is not null && (chosen is null || chosen.Item is { SecondsToHand: > MaxDetourSeconds }
-                && (EffectiveBand(soon) > EffectiveBand(chosen) || EffectiveBand(soon) == EffectiveBand(chosen) && soon.Score > chosen.Score * SwitchMargin)))
+                && (WaitBand(soon) > EffectiveBand(chosen) || WaitBand(soon) == EffectiveBand(chosen) && soon.Score > chosen.Score * SwitchMargin)))
             return new Selection(null, ranked, rejected, escalation, viable, Waiting: true);
         return new Selection(chosen, ranked, rejected, escalation, viable);
     }
@@ -62,21 +69,25 @@ public static class TreatmentSelector
     private static bool SurgeryOnly(Finding f, Catalog catalog) =>
         catalog.Procedures.Any(p => p.Treats.Contains(f.ConditionId)) && !catalog.Interventions.Any(i => i.Treats.Contains(f.ConditionId));
 
-    /// <summary>Achados de sangramento (grupo M) com uma intervenção que os trata confirmada no mesmo local há menos de <see cref="CoverSeconds"/>.</summary>
-    private static HashSet<(string, BodySite)> CoveredBleeds(Assessment a, DoseHistory h, double now, Catalog catalog)
+    /// <summary>
+    /// Achados de sangramento (grupo M) ou de ameaça imediata com uma intervenção que os trata confirmada no mesmo local há menos de
+    /// <see cref="CoverSeconds"/>.
+    /// </summary>
+    private static HashSet<(string, BodySite)> Covered(Assessment a, DoseHistory h, double now, Catalog catalog)
     {
         var covered = new HashSet<(string, BodySite)>();
         var recent = h.For(a.Snapshot.PatientId).Where(t => t.State == ExecutionState.Triggered && now - t.TriggeredAt < CoverSeconds).ToList();
         if (recent.Count == 0) return covered;
-        foreach (var f in a.Findings.Where(f => f.Tier == Tier.M))
+        foreach (var f in a.Findings.Where(f => f.Tier == Tier.M || f.Threat >= ImmediateThreat))
             if (recent.Any(t => t.Site == f.Site && catalog.Find(t.InterventionId)?.Treats.Contains(f.ConditionId) == true))
                 covered.Add((f.ConditionId, f.Site));
         return covered;
     }
 
     private static void Evaluate(InterventionDef def, Finding finding, Assessment a, MedicProfile m, IReadOnlyList<ItemOption> items, DoseHistory h, double now,
-        List<Candidate> viable, List<Candidate> waiting, List<(string Id, string Reason)> rejected, IReadOnlyList<string> stageIds)
+        List<Candidate> viable, List<Candidate> waiting, List<(string Id, string Reason)> rejected, Catalog catalog)
     {
+        var stageIds = catalog.SurgicalStageIds;
         var site = def.TargetSite(finding);
         var patient = a.Snapshot;
         List<ItemOption?> options = def.ItemIds.Length == 0 ? [null] : [.. items.Where(i => def.ItemIds.Contains(i.ItemId))];
@@ -116,7 +127,8 @@ public static class TreatmentSelector
             float? etr = null;
             if ((reason is null || soon) && def.Etr is not null)
             {
-                etr = def.Etr(new EtrContext(finding, patient, m, item, items));
+                etr = def.Etr(new EtrContext(finding, patient, m, item, items,
+                    id => catalog.Find(id) is { } other && h.IsLockedOut(patient.PatientId, id, other.TargetSite(finding), other.RedoseSeconds, now)));
                 if (etr is null)
                 {
                     reason = "ETR inviável";

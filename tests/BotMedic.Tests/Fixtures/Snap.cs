@@ -7,7 +7,7 @@ public sealed class Snap
 {
     private readonly int id;
     private readonly List<AfflictionReading> readings = [];
-    private bool alive = true, conscious = true, outside, unsafeHull;
+    private bool alive = true, conscious = true, outside, unsafeHull, recentlyIncapacitated;
     private BloodGroup? bloodGroup;
 
     private Snap(int id) => this.id = id;
@@ -24,6 +24,9 @@ public sealed class Snap
 
     public Snap Unconscious() { conscious = false; return this; }
 
+    /// <summary>Acordado agora, mas incapacitado há poucos segundos (oscilação da consciência).</summary>
+    public Snap RecentlyIncapacitated() { recentlyIncapacitated = true; return this; }
+
     public Snap Dead() { alive = false; conscious = false; return this; }
 
     public Snap Outside() { outside = true; return this; }
@@ -33,5 +36,5 @@ public sealed class Snap
     public Snap WithBloodGroup(BloodGroup group) { bloodGroup = group; return this; }
 
     public PatientSnapshot At(double time = 0) =>
-        new(id, time, new Vitals(alive, conscious, Oxygen: 100, OutsideSub: outside, InUnsafeHull: unsafeHull), readings, bloodGroup);
+        new(id, time, new Vitals(alive, conscious, Oxygen: 100, OutsideSub: outside, InUnsafeHull: unsafeHull, RecentlyIncapacitated: recentlyIncapacitated || !conscious), readings, bloodGroup);
 }
