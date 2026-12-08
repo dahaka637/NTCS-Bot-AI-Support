@@ -23,7 +23,7 @@ Plano detalhado: [plano/2026-12-05-plano-v1.md](plano/2026-12-05-plano-v1.md).
 | Ajuste fino de pesos e limiares com dados de jogo | Decisões mais naturais | R9 (ADR + 03) |
 | Kit pessoal do médico: reabastecer torniquetes, bandagens e O− quando ocioso | Resposta mais rápida, parece "preparado" | novo passo (R5) + política |
 | Paciente-bot espera o médico: encontro curto e seguro, nunca em combate ou fuga | Menos perseguição | novo passo (R5) + coordenação |
-| Itens adicionais: `autocpr`, `liquidoxygenite`, `mannitol`, `antibiotics` sistêmicos | Cobertura clínica | R1 |
+| Itens adicionais: `autocpr`, `liquidoxygenite`, `mannitol` | Cobertura clínica | R1 |
 | Levar o paciente estabilizado para a enfermaria ou a maca | Continuidade | novo passo (R5) |
 | Overlay visual no singleplayer (`why` na tela) | Depuração e diversão | Diagnostics (E-06) |
 

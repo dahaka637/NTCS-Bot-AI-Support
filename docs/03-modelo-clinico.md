@@ -4,7 +4,7 @@
 > **Fonte do domínio:** Neurotrauma CS 2.0.15, analisado em [pesquisa/02](pesquisa/02-neurotrauma-cs-primeiros-socorros.md) (com referências de arquivo e linha). Identificadores em `NtIds`.
 
 ## 1. Escopo clínico
-**Primeiros socorros:** manter vivo e depois operacional. **Cirurgia** ([ADR-0018](adr/0018-cirurgia-pelos-bots.md)): o definitivo do que só a cirurgia resolve (§13). Os pacotes de protocolo são `hemorrhage`, `circulation`, `airway`, `operational`, `maintenance` e `surgery`.
+**Primeiros socorros:** manter vivo e depois operacional. **Cirurgia** ([ADR-0018](adr/0018-cirurgia-pelos-bots.md)): o definitivo do que só a cirurgia resolve (§13). Os pacotes de protocolo são `hemorrhage`, `circulation`, `airway`, `operational`, `maintenance`, `toxicology` e `surgery`.
 
 ## 2. Conceitos e escalas
 
@@ -167,7 +167,12 @@ O despacho ordena os pacientes (02 §6.5): `Immediate` recuperável → `Urgent`
 | `dirty_bandage` | maintenance | K | membros | `bandageddirty` ≥ 10 e `bleeding` ≤ 5 → 0,2 |
 | `tourniquet_after_repair` | maintenance | K | extremidades | `tourniqueted` ≥ 1 e `arterialcut` = 0 → 0,4 |
 | `infected_wound` | maintenance | K | membros | `infectedwound` ≥ 20 → 0,2 |
-| `needs_surgery` | maintenance | X | Body | `gangrene` ≥ 15 → **0,01** (informativo; os demais gatilhos viraram achados cirúrgicos, §13.1) |
+| `needs_surgery` | maintenance | X | Body | `gangrene` ≥ 15 ou `burn` > 50 → **0,01** (informativo: a pomada só age até 50 e o NT pede cirurgia; os demais gatilhos viraram achados cirúrgicos, §13.1) |
+| `husk_infection` | toxicology | C | Body | `huskinfection` ≥ 80 → 0,85; ≥ 50 → 0,6; ≥ 5 → 0,3 |
+| `cyanide_poisoning`, `sufforin_poisoning`, `morbusine_poisoning` | toxicology | C | Body | veneno ≥ 50 → 0,9; ≥ 5 → 0,6 (o NT faz esses venenos pararem a respiração e o coração) |
+| `deliriumine_poisoning` | toxicology | C | Body | `deliriuminepoisoning` ≥ 50 → 0,6; ≥ 5 → 0,4 |
+| `radiation_sickness` | toxicology | O | Body | `radiationsickness` ≥ 100 → 0,6; ≥ 25 → 0,3 |
+| `sepsis` | toxicology | C | Body | `sepsis` ≥ 40 → 0,6; ≥ 10 → 0,4 (cresce sozinha e leva a gangrena, dano neurológico e de órgãos) |
 
 ## 8. Catálogo de intervenções
 Colunas:
@@ -207,6 +212,10 @@ Colunas:
 | `rebandage` | dirty_bandage | `antibleeding1`, `antibleeding2` | Linear 10 | 0,8 / 0,05 | 2 / 0 / 6 | não | — | — (a bandagem nova remove a suja) |
 | `remove_tourniquet` | tourniquet_after_repair | `traumashears` | Linear 10 | 0,9 / 0,1 | 2 / 0 / 0 | não | — | `plastercast` > 0 no membro ("a tesoura removeria o gesso") |
 | `ointment_infection` | infected_wound | `ointment`, `antisepticspray` (com `antiseptic` dentro) | Linear 10 | 0,7 / 0 | 2 / 0 / 10 | não | — | — |
+| `calyxanide` | husk_infection | `calyxanide` | XML 22 | 0,9 / 0,1 | 2 / 0 / 30 | não | — | — (só existe com a infecção: sem ela, a calyxanida lesa órgãos) |
+| `cyanide_antidote`, `sufforin_antidote`, `morbusine_antidote`, `deliriumine_antidote` | o veneno correspondente | o antídoto do jogo base | XML 26 / 24 / 20 / 25 | 0,9 / 0 | 2 / 0 / 15 | não | — | — (sucesso e falha reduzem igual) |
+| `antirad` | radiation_sickness | `antirad` | XML 35 | 0,9 / 0,05 | 2 / 0 / 30 | não | — | — |
+| `antibiotics` | sepsis | `antibiotics` (sistêmico do NT, 8–12 por armário médico) | XML 25 | 0,8 / 0 | 2 / 10 / 60 | sim | — | `afantibiotics` > 10 (a dose anterior age e lesa rim e fígado) |
 
 **Notas:**
 - **Ordem de preferência dos itens:** é a ordem da lista; em empate de pontuação vale o desempate do §4. As bandagens existem em vários tipos; cada tipo é um item da lista.
@@ -242,7 +251,7 @@ O aviso sai quando há achado que só a cirurgia trata (§13.1) ou o informativo
 | Reler logo depois de medicar | Dose dupla | Exposição pendente + lockout + `Uncertain` conservador |
 
 ## 12. Fora do escopo clínico da v1
-Transplante de órgão e prótese (fase C da cirurgia), balão e stent da aorta, `stasisbag`, `streptokinase`, `liquidoxygenite`, `mannitol`, `autocpr`, `antibiotics` sistêmicos, `alienblood`/`deusizine` e doação de sangue. Os motivos e o caminho de entrada estão no [roadmap](07-roadmap.md).
+Transplante de órgão e prótese (fase C da cirurgia), balão e stent da aorta, `stasisbag`, `streptokinase` (infarto), `liquidoxygenite`, `mannitol`, `autocpr`, `alienblood`/`deusizine`, doação de sangue, queimadura ácida (`acidburn`, sem item que a trate no NT), dano crônico de órgão, convulsão e coma (sem item: trata-se a causa) e vícios. Os motivos e o caminho de entrada estão no [roadmap](07-roadmap.md).
 
 ## 13. Cirurgia
 Pacote `surgery` ([ADR-0018](adr/0018-cirurgia-pelos-bots.md); fatos do NT na [pesquisa/04](pesquisa/04-neurotrauma-cirurgia.md)). As afecções do corpo inteiro (aorta, carótida, sangramento interno, fraturas de crânio, pescoço e costelas, medula, AVC, pneumotórax) são lidas pelo máximo e operadas no **membro indicador** do NT: os implantes só curam a fratura do corpo nesse membro. "Presente" é força ≥ 1, o mínimo que a sutura e o dreno do NT curam.

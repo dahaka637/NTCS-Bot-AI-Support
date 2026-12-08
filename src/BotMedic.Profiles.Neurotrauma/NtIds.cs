@@ -118,6 +118,23 @@ public static class NtIds
     /// <summary>Prefixo das bolsas de sangue tipadas: bloodpack{o|a|b|ab}_{positive|negative}.</summary>
     public const string BloodPackPrefix = "bloodpack";
 
+    // Toxicologia (auditoria de aflições): a IA do jogo base não age sob o NT, então sem isto ninguém tratava
+    public const string HuskInfection = "huskinfection";
+    public const string CyanidePoisoning = "cyanidepoisoning";
+    public const string SufforinPoisoning = "sufforinpoisoning";
+    public const string MorbusinePoisoning = "morbusinepoisoning";
+    public const string DeliriuminePoisoning = "deliriuminepoisoning";
+    public const string RadiationSickness = "radiationsickness";
+    public const string Sepsis = "sepsis";
+    public const string AfAntibiotics = "afantibiotics";
+    public const string Calyxanide = "calyxanide";
+    public const string CyanideAntidote = "cyanideantidote";
+    public const string SufforinAntidote = "sufforinantidote";
+    public const string MorbusineAntidote = "morbusineantidote";
+    public const string DeliriumineAntidote = "deliriumineantidote";
+    public const string AntiRad = "antirad";
+    public const string Antibiotics = "antibiotics";
+
     // Condições do perfil
     public const string ArrestCondition = "cardiac_arrest";
 }

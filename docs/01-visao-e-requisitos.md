@@ -48,6 +48,8 @@ O **BotMedic** é um addon **separado** do NT CS, escrito como **plugin oficial 
   - via aérea e respiração (naloxona, ambu, agulha de descompressão);
   - imobilização (bandagem → gesso), luxações, dor, queimaduras leves, corpo estranho com o paciente estável;
   - manutenção (rebandagem, retirada de torniquete após reparo, infecção leve);
+  - toxicologia: infecção husk (calyxanida), venenos (antídotos), radiação (antirad) e sepse (antibiótico sistêmico);
+  - assegurar o desacordado em perigo (água, sem ar, fogo, pressão), mesmo sem outro ferimento;
   - **escalonamento** de quem precisa de cirurgia que ninguém pode fazer.
 - **Cirurgia** ([ADR-0018](adr/0018-cirurgia-pelos-bots.md)): reparos vasculares e de sangramento, AVC, dreno do tórax, osteossíntese, implante espinhal e amputação do membro necrosado, sem jogador médico em condições.
 - **Assegurar o paciente:** arrastar o inconsciente para fora de perigo e garantir oxigênio no traje.
@@ -59,7 +61,7 @@ O **BotMedic** é um addon **separado** do NT CS, escrito como **plugin oficial 
 - Cirurgia: transplante de órgão e prótese (fase C da [ADR-0018](adr/0018-cirurgia-pelos-bots.md)), balão e stent da aorta, mesa de operação, talentos do SurgeryPlus.
 - Diagnóstico com scanner: os bots leem o estado real.
 - Ordens novas no menu, como "trate fulano": exigiriam conteúdo sincronizado (ver NFR-03).
-- AutoPulse, bolsa de estase, estreptoquinase, oxigenita líquida, manitol, antibióticos sistêmicos, doação de sangue.
+- AutoPulse, bolsa de estase, estreptoquinase, oxigenita líquida, manitol, doação de sangue.
 - Funcionar sem o NT CS (perfil do jogo base).
 - Overlay visual.
 

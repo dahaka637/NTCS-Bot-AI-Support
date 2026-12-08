@@ -23,7 +23,7 @@ public sealed class MaintenancePack : IProtocolPack
         new("tourniquet_after_repair", Tier.K, Extremities, [NtIds.Tourniqueted, NtIds.ArterialCut], (ctx, site) =>
             ctx.Patient.Get(NtIds.Tourniqueted, site) >= 1 && ctx.Patient.Get(NtIds.ArterialCut, site) <= 0 ? 0.4f : 0),
         new("infected_wound", Tier.K, Limbs, [NtIds.InfectedWound], (ctx, site) => ctx.Patient.Get(NtIds.InfectedWound, site) >= 20 ? 0.2f : 0),
-        new("needs_surgery", Tier.X, [BodySite.Body], [NtIds.Gangrene], (ctx, _) => NeedsSurgery(ctx.Patient) ? InformativeThreat : 0),
+        new("needs_surgery", Tier.X, [BodySite.Body], [NtIds.Gangrene, NtIds.Burn], (ctx, _) => NeedsSurgery(ctx.Patient) ? InformativeThreat : 0),
     ];
 
     public IReadOnlyList<InterventionDef> Interventions { get; } =
@@ -59,6 +59,11 @@ public sealed class MaintenancePack : IProtocolPack
         },
     ];
 
-    /// <summary>Gatilhos de 03 §10 que ainda não têm procedimento no pacote <c>surgery</c>.</summary>
-    private static bool NeedsSurgery(PatientSnapshot p) => p.Max(NtIds.Gangrene) >= 15;
+    /// <summary>
+    /// Gatilhos de 03 §10 que ainda não têm procedimento no pacote <c>surgery</c>: gangrena abaixo da amputação e queimadura acima de 50
+    /// (a pomada só age até 50, e o NT pede cirurgia).
+    /// </summary>
+    private static bool NeedsSurgery(PatientSnapshot p) => p.Max(NtIds.Gangrene) >= 15 || p.Max(NtIds.Burn) > SevereBurn;
+
+    private const float SevereBurn = 50;
 }
