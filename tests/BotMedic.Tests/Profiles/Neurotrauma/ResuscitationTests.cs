@@ -116,4 +116,16 @@ public static class ResuscitationTests
     public static void DepletedDefibrillator_GetsBattery() =>
         Check.Equal(301, Sel(Snap.Patient().WithBody("fibrillation", 30).Unconscious().At(), Fx.Medic(skill: 90),
             Fx.InHand("defibrillator", charges: 0), Fx.InWorld("batterycell", 4, 301)).Ranked.FirstOrDefault(c => c.Intervention.Id == "defibrillator")?.Content?.ItemEntityId);
+
+    // a bateria zerada (a do próprio AED, no inventário) não é refil; a boa do armário é.
+    public static void Refill_IgnoresSpentContent()
+    {
+        var spent = new ItemOption("batterycell", ItemSource.Inventory, 1, 300, Ready: false, Charges: 0);
+        Check.Equal(301, Sel(Arrest(), Fx.Medic(), Fx.InHand("aed", charges: 0), spent, Fx.InWorld("batterycell", 6, 301, charges: 5)).Chosen?.Content?.ItemEntityId);
+    }
+
+    // a carga da bateria nova passa ao AED preparado; com um choque só e adrenalina à mão, a adrenalina vem antes.
+    public static void WeakSpareBattery_KeepsAdrenalinePreference() =>
+        Check.Equal("adrenaline", Sel(Arrest(), Fx.Medic(), Fx.InHand("aed", charges: 0), Fx.InWorld("batterycell", 6, 301, charges: 1), Fx.InHand("adrenaline", 102))
+            .Chosen?.Intervention.Id);
 }

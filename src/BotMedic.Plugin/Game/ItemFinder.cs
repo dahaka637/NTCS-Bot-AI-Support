@@ -36,7 +36,9 @@ internal static class ItemFinder
 
         void Add(Item item, ItemSource source, float seconds)
         {
-            if (item.Removed || !itemIds.Contains(item.Prefab.Identifier.Value) || InBreathingGear(item) || !seen.Add(item.ID)) return;
+            // A memória de falhas vale também para o que o médico carrega: o refil que o jogo recusou não volta em laço.
+            if (item.Removed || !itemIds.Contains(item.Prefab.Identifier.Value) || InBreathingGear(item)
+                || round.Failures.Has(FailureMemory.UnreachableItem(medic.ID, item.ID), now) || !seen.Add(item.ID)) return;
             if (Runtime.Inspector is { } inspector) options.Add(inspector.Describe(item, source, seconds));
         }
     }
@@ -49,8 +51,16 @@ internal static class ItemFinder
     internal static bool IsSafeToTake(Character medic, Item item, RoundCoordinator round, AssignmentKey key, double now, bool requireReach) =>
         !item.Removed && item.Condition > 0 && !InBreathingGear(item)
         && (item.GetRootInventoryOwner() is not Character owner || owner == medic || owner.IsDead)
-        && !round.Reservations.IsReservedByOther(item.ID, key, now)
+        && !round.Reservations.IsReservedByOther(item.ID, key, now) && !InsideReservedByOther(item, round, key, now)
         && (!requireReach || medic.CanInteractWith(item));
+
+    /// <summary>Dentro de um item reservado por outra dupla (a bateria do AED que outro médico foi buscar).</summary>
+    private static bool InsideReservedByOther(Item item, RoundCoordinator round, AssignmentKey key, double now)
+    {
+        for (var parent = item.ParentInventory?.Owner as Item; parent is not null; parent = parent.ParentInventory?.Owner as Item)
+            if (round.Reservations.IsReservedByOther(parent.ID, key, now)) return true;
+        return false;
+    }
 
     /// <summary>Abaixo disto o tanque não serve para carregar o Ambu (o mesmo corte do tanque do traje).</summary>
     private const float MinTankPercent = 10;

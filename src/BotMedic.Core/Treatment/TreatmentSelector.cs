@@ -107,9 +107,10 @@ public static class TreatmentSelector
         {
             // Item sem o conteúdo exigido (o Ambu vazio do armário): opção com o conteúdo mais próximo, somando buscar e pôr.
             var content = listed is null ? null : ContentFor(def, listed, items);
-            // A carga do conteúdo novo é desconhecida (null = suficiente): a bateria gasta não conta mais.
+            // A carga passa a ser a do conteúdo novo (a bateria avulsa informa a dela; sem informação, null = suficiente).
             var item = content is null ? listed
-                : listed! with { Tags = [.. listed.Tags ?? [], content.ItemId], SecondsToHand = listed.SecondsToHand + content.SecondsToHand + LoadSeconds, Charges = null };
+                : listed! with { Tags = [.. listed.Tags ?? [], content.ItemId], SecondsToHand = listed.SecondsToHand + content.SecondsToHand + LoadSeconds,
+                    Charges = content.Charges };
             var reason =
                 surgicalSite ? "cirurgia em andamento no local"
                 : def.Blocker(new BlockerContext(patient, site, item, m)) is { } blocker ? $"bloqueio: {blocker}"
@@ -157,7 +158,9 @@ public static class TreatmentSelector
 
     private static ItemOption? ContentFor(InterventionDef def, ItemOption item, IReadOnlyList<ItemOption> items) =>
         def.RequiredContent.TryGetValue(item.ItemId, out var accepted) && !accepted.Any(c => item.Tags?.Contains(c) == true)
-            ? items.Where(i => accepted.Contains(i.ItemId)).OrderBy(i => i.SecondsToHand).ThenBy(i => i.ItemEntityId ?? int.MaxValue).FirstOrDefault()
+            // Só conteúdo que sirva: a bateria zerada (até a de dentro do próprio aparelho) e o tanque no fim não são refil.
+            ? items.Where(i => accepted.Contains(i.ItemId) && i.Ready && i.Charges is not 0).OrderBy(i => i.SecondsToHand).ThenBy(i => i.ItemEntityId ?? int.MaxValue)
+                .FirstOrDefault()
             : null;
 
     // Um achado novo numa faixa mais alta preempta o atual sem margem.

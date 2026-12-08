@@ -217,6 +217,7 @@ internal sealed class AcquireStep : IStepHandler
         if (ItemFinder.Resolve(contentId) is not { Removed: false } content) return Reselect(ctx, "o conteúdo sumiu", null);
         // Conferido de novo antes de pôr: o tanque pode ter ido para um traje (até o do próprio médico) depois da escolha.
         if (ItemFinder.InBreathingGear(content)) return Reselect(ctx, $"{content.Name} agora protege a respiração de alguém", content);
+        if (ItemFinder.Depleted(content)) return Reselect(ctx, $"{content.Name} está gasto", content);
         if (!ItemFinder.IsWithMedic(ctx.Medic, content))
             return ItemFetch.Fetch(ctx, content, out _) switch
             {
