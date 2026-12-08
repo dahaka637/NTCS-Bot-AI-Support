@@ -47,9 +47,14 @@ internal sealed class SurgeryStep : IStepHandler
         var patient = PatientReader.Read(ctx.Patient, ctx.Now);
         var stageIds = ctx.Round.ActiveCatalog.SurgicalStageIds;
 
-        // Quem manda no paciente agora (§7.3). Pausado pelo jogador, o mandato não vence; com o choque crítico, segue e fecha.
+        // Quem manda no paciente agora (§7.3). Pausado pelo jogador, o mandato não vence; com o choque crítico ou uma ameaça imediata
+        // que os primeiros socorros tratam (ex.: parada), segue.
         var changed = state.PausedStages is { } paused && !paused.SetEquals(SurgeryReader.Stages(patient, stageIds));
-        switch (SurgeryHold.Decide(SurgeryReader.PlayerSelecting(ctx.Patient), changed, DutyReader.HasWaitOrder(ctx.Patient), profile.Shock(patient) > ShockLimit))
+        var catalog = ctx.Round.ActiveCatalog;
+        var immediate = ctx.Round.AssessmentOf(ctx.Patient.ID)?.Findings
+            .Any(f => f.Threat >= TreatmentSelector.ImmediateThreat && catalog.Interventions.Any(i => i.Treats.Contains(f.ConditionId))) == true;
+        switch (SurgeryHold.Decide(SurgeryReader.PlayerSelecting(ctx.Patient), changed, DutyReader.HasWaitOrder(ctx.Patient), profile.Shock(patient) > ShockLimit,
+                    immediate))
         {
             case HoldAction.Stop: return Leave(ctx, "ordem Aguardar: o jogador assume");
             case HoldAction.HandOver: return Leave(ctx, "o jogador assumiu a cirurgia");
@@ -81,6 +86,13 @@ internal sealed class SurgeryStep : IStepHandler
                 ctx.Round.Trace.Add(ctx.Medic.ID, ctx.Patient.ID, $"cirurgia: {pending} feito");
                 if (state.FailedStep == pending) (state.FailedStep, state.Failures) = (null, 0);
             }
+        }
+
+        // Fogo, água ou pressão no compartimento: assegura e retoma pelo estado do paciente; a trava continua.
+        if (SecureStep.Due(ctx))
+        {
+            Deselect(ctx);
+            return StepResult.Advance(SessionStep.Acquire, "perigo no compartimento durante a cirurgia");
         }
 
         // Ameaça imediata que não é da cirurgia (ex.: parada): primeiros socorros e volta; a trava continua.
@@ -156,7 +168,10 @@ internal sealed class SurgeryStep : IStepHandler
     {
         // Os itens só são procurados se a decisão depender deles: a espera pela anestesia roda a cada quadro.
         IReadOnlyList<ItemOption>? items = null;
-        bool Has(string id) => (items ??= SurgeryReader.Items(ctx)).Any(o => o.ItemId == id && o.Ready);
+        // A mesma droga dos primeiros socorros passa pelas mesmas travas (overdose, dose recente, entrega pendente).
+        var medic = DutyReader.MedicProfileOf(ctx.Medic, ctx.Patient, ctx.Manager);
+        bool Has(string id) => (items ??= SurgeryReader.Items(ctx)).Any(o => o.ItemId == id && o.Ready)
+            && DrugGuard.Refusal(ctx.Round.ActiveCatalog, id, patient, medic, ctx.Round.Doses, ctx.Now) is null;
         var shortProcedure = procedure.ShockLoad < ProcedureSelector.AwakeShockLimit;
         var action = AnesthesiaPlan.Decide(profile, patient, Unconscious(patient), shortProcedure, procedure.Open(patient, state.Site), Has);
         if (action != AnesthesiaAction.Wait) state.AnesthesiaWaitSince = null;
@@ -188,6 +203,10 @@ internal sealed class SurgeryStep : IStepHandler
         ctx.Medic.SelectCharacter(ctx.Patient);
         item!.ApplyTreatment(ctx.Medic, ctx.Patient, LimbMap.FindLimb(ctx.Patient, BodySite.Body));
         state.MedicatedAt = ctx.Now;
+        // No mesmo histórico dos primeiros socorros: a morfina da cirurgia conta para a janela e a entrega deles.
+        if (DrugGuard.InterventionFor(ctx.Round.ActiveCatalog, drug) is { } shared)
+            ctx.Round.Doses.MarkTriggered(ctx.Round.Doses.Record(ctx.Patient.ID, ctx.Medic.ID, shared.Id, BodySite.Body, shared.DeliverySeconds,
+                Runtime.Probe?.UpdateIntervalSeconds ?? 2, ctx.Now).Id, ctx.Now);
         ctx.Round.Ownership.ReportTriggered(ctx.Session.Key, ctx.Now);
         ctx.Round.RequestRefresh(ctx.Patient.ID);
         ctx.Round.Trace.Add(ctx.Medic.ID, ctx.Patient.ID, $"cirurgia: aplicou {drug}");

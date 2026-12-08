@@ -323,3 +323,8 @@ Choque traumático > 35 durante a cirurgia → fecha e encerra.
 - Cada ação é conferida no paciente: o plano saiu da etapa, ou a etapa repetida avançou. Duas ações sem efeito na mesma etapa → fecha.
 - Falta de material ou de anestesia no meio → fecha. Sem sutura para fechar, ou duas suturas sem efeito → encerra; o local aberto vira `open_incision` para o próximo.
 - Fechou com a indicação ainda presente (ex.: aorta no modo difícil do NT, que a sutura não cura) → o procedimento não recomeça naquele paciente nesta rodada. Os demais encerramentos sem concluir o bloqueiam por 120 s.
+
+### 13.6 Interrupções e drogas compartilhadas
+- **Jogador olhando a ficha:** a pausa ao lado cede ao choque traumático crítico e a qualquer ameaça imediata que os primeiros socorros tratam (ex.: parada): o cirurgião sai para os primeiros socorros e volta.
+- **Perigo no compartimento** (fogo, água, pressão, traje sem ar), pelo mesmo critério do passo de buscar: o cirurgião sai para assegurar o paciente e retoma pelo estado dele; a trava continua.
+- **Analgesia da cirurgia** (`DrugGuard`): a mesma droga dos primeiros socorros passa pelas travas da intervenção que a usa (overdose > 20 e analgesia > 40 na morfina, janela de 60 s, entrega pendente) e é registrada no mesmo histórico. O propofol, que os primeiros socorros não usam, não tem trava compartilhada.

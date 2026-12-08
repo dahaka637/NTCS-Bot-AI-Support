@@ -9,9 +9,9 @@ public enum HoldAction { Proceed, Pause, HandOver, Stop }
 /// </summary>
 public static class SurgeryHold
 {
-    public static HoldAction Decide(bool playerSelecting, bool playerAdvancedStages, bool waitOrder, bool shockCritical) =>
+    public static HoldAction Decide(bool playerSelecting, bool playerAdvancedStages, bool waitOrder, bool shockCritical, bool immediateThreat = false) =>
         waitOrder ? HoldAction.Stop
         : playerAdvancedStages ? HoldAction.HandOver
-        : playerSelecting && !shockCritical ? HoldAction.Pause
+        : playerSelecting && !shockCritical && !immediateThreat ? HoldAction.Pause
         : HoldAction.Proceed;
 }

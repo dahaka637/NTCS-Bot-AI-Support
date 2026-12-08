@@ -51,6 +51,10 @@ internal sealed class SecureStep : IStepHandler
     internal static bool Needed(Character medic, Character patient) =>
         patient != medic && (Incapacitated(patient) && HullUnsafe(medic, patient) || SuitNeedsHelp(patient));
 
+    /// <summary>Hora de assegurar: perigo fora da espera depois de uma tentativa, ou traje sem ar (o critério do passo de buscar e da cirurgia).</summary>
+    internal static bool Due(StepContext ctx) =>
+        Needed(ctx.Medic, ctx.Patient) && (!ctx.Session.Secured || ctx.Now >= ctx.Session.SecureRetryAt) || SuitNeedsAir(ctx);
+
     /// <summary>Traje sem oxigênio com o paciente desacordado ou já sufocando, fora da espera depois de uma busca sem tanque.</summary>
     internal static bool SuitNeedsAir(StepContext ctx) =>
         ctx.Patient != ctx.Medic && ctx.Now >= ctx.Session.SuitRetryAt && SuitNeedsHelp(ctx.Patient);
