@@ -6,12 +6,13 @@ public sealed record ValidationReport(IReadOnlyList<string> DisabledConditions, 
 public sealed class Catalog
 {
     private Catalog(IReadOnlyList<ConditionDef> conditions, IReadOnlyList<InterventionDef> interventions, IReadOnlyList<ProcedureDef> procedures,
-        IReadOnlyList<string> surgicalStageIds)
+        IReadOnlyList<string> surgicalStageIds, IReadOnlyList<ObservationRule> observations)
     {
         Conditions = conditions;
         Interventions = interventions;
         Procedures = procedures;
         SurgicalStageIds = surgicalStageIds;
+        Observations = observations;
     }
 
     public IReadOnlyList<ConditionDef> Conditions { get; }
@@ -19,7 +20,10 @@ public sealed class Catalog
     public IReadOnlyList<ProcedureDef> Procedures { get; }
     public IReadOnlyList<string> SurgicalStageIds { get; }
 
-    /// <summary>Merges the packs; fails if a condition or intervention id appears twice.</summary>
+    /// <summary>Self-limiting conditions (ADR-0022), at most one rule per condition.</summary>
+    public IReadOnlyList<ObservationRule> Observations { get; }
+
+    /// <summary>Merges the packs; fails if a condition, intervention or procedure id appears twice, or a condition has two observation rules.</summary>
     public static Catalog From(IEnumerable<IProtocolPack> packs)
     {
         var list = packs.ToList();
@@ -29,7 +33,10 @@ public sealed class Catalog
         var duplicated = conditions.Select(c => c.Id).Concat(interventions.Select(i => i.Id)).Concat(procedures.Select(p => p.Id))
             .GroupBy(id => id).Where(g => g.Count() > 1).Select(g => g.Key).ToList();
         if (duplicated.Count > 0) throw new InvalidOperationException($"Duplicate IDs across packs: {string.Join(", ", duplicated)}");
-        return new Catalog(conditions, interventions, procedures, list.SelectMany(p => p.SurgicalStageIds).Distinct().ToList());
+        var observations = list.SelectMany(p => p.Observations).ToList();
+        var observed = observations.GroupBy(o => o.ConditionId).Where(g => g.Count() > 1).Select(g => g.Key).ToList();
+        if (observed.Count > 0) throw new InvalidOperationException($"More than one observation rule for: {string.Join(", ", observed)}");
+        return new Catalog(conditions, interventions, procedures, list.SelectMany(p => p.SurgicalStageIds).Distinct().ToList(), observations);
     }
 
     public InterventionDef? Find(string interventionId) => Interventions.FirstOrDefault(i => i.Id == interventionId);
@@ -38,7 +45,7 @@ public sealed class Catalog
 
     /// <summary>Copy without the chosen interventions (e.g. those that depend on the handler of a mod that stopped responding).</summary>
     public Catalog WithoutInterventions(Func<InterventionDef, bool> remove) =>
-        new(Conditions, Interventions.Where(i => !remove(i)).ToList(), Procedures, SurgicalStageIds);
+        new(Conditions, Interventions.Where(i => !remove(i)).ToList(), Procedures, SurgicalStageIds, Observations);
 
     /// <summary>
     /// Disables what depends on missing content: a condition or intervention with a required affliction that is missing, and an intervention
@@ -99,7 +106,20 @@ public sealed class Catalog
             disabledInterventions.Add(procedure.Id);
             messages.Add($"procedure {procedure.Id} disabled: missing from the content ({string.Join(", ", missing)})");
         }
+        // Observation rule: its condition still active and every affliction it reads present; otherwise the finding is treated as usual.
+        var observations = new List<ObservationRule>();
+        foreach (var rule in Observations)
+        {
+            var missing = rule.RequiredAfflictionIds.Where(a => !afflictionExists(a)).ToList();
+            if (missing.Count == 0 && conditions.Any(c => c.Id == rule.ConditionId))
+            {
+                observations.Add(rule);
+                continue;
+            }
+            messages.Add($"observation of {rule.ConditionId} disabled: "
+                + (missing.Count > 0 ? $"missing affliction ({string.Join(", ", missing)})" : "condition disabled"));
+        }
         report = new ValidationReport(disabledConditions, disabledInterventions, messages);
-        return new Catalog(conditions, interventions, procedures, SurgicalStageIds);
+        return new Catalog(conditions, interventions, procedures, SurgicalStageIds, observations);
     }
 }

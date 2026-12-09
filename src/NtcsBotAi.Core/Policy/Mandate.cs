@@ -8,7 +8,8 @@ public readonly record struct DutyState(bool IsMedic, bool HasRescueOrder, bool 
     bool Conscious, bool OutsideSub, bool HasDivingProtection);
 
 /// <summary>NtcsBotAi settings that the policy reads; the plugin brings them from the game menu.</summary>
-public sealed record NtcsBotAiOptions(bool NonMedicLifeSaving = true, bool SelfCare = true);
+/// <param name="Conserve">Supply conservation (ADR-0022): minor self-limiting findings are observed and scarce supplies kept.</param>
+public sealed record NtcsBotAiOptions(bool NonMedicLifeSaving = true, bool SelfCare = true, bool Conserve = true);
 
 /// <summary>Single rule for the mandate (02 §6.3).</summary>
 public static class MandatePolicy

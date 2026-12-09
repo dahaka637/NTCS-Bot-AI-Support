@@ -48,7 +48,7 @@ public sealed class OperationalPack : IProtocolPack
         },
         new()
         {
-            Id = "gypsum", Treats = ["fractured_extremity"], ItemIds = [NtIds.Gypsum],
+            Id = "gypsum", Treats = ["fractured_extremity"], ItemIds = [NtIds.Gypsum], Supply = SupplyClass.Standard,
             Formula = SkillFormula.Linear, RequiredSkill = 40, Benefit = 0.9f, FailureHarm = 0.15f, ApplySeconds = 3,
             RequiredAfflictionIds = [NtIds.PlasterCast, NtIds.Bandaged, NtIds.BandagedDirty], UsesProfileHandler = true,
             Blocker = ctx => ctx.Patient.Get(NtIds.PlasterCast, ctx.Site) > 0 ? "cast already applied"
@@ -65,7 +65,7 @@ public sealed class OperationalPack : IProtocolPack
         {
             // XML only in NT: no mod handler; delivery takes 20 s. Also treats the dislocation: analgesia unlocks reduction with the
             // wrench (wrench_analgesic), which without it requires skill 60. Systemic: a single lockout, whatever the finding.
-            Id = "morphine", Treats = ["severe_pain", "dislocation"], ItemIds = [NtIds.Morphine], TargetSite = _ => BodySite.Body,
+            Id = "morphine", Treats = ["severe_pain", "dislocation"], ItemIds = [NtIds.Morphine], TargetSite = _ => BodySite.Body, Supply = SupplyClass.Standard,
             Formula = SkillFormula.VanillaXml, RequiredSkill = 50, Benefit = 0.7f, FailureHarm = 0.2f,
             ApplySeconds = 2, DeliverySeconds = 20, RedoseSeconds = 60, NeedsModProcessing = true,
             RequiredAfflictionIds = [NtIds.OpiateOverdose, NtIds.Analgesia],
@@ -75,14 +75,15 @@ public sealed class OperationalPack : IProtocolPack
         },
         new()
         {
-            Id = "ointment", Treats = ["burn"], ItemIds = [NtIds.Ointment],
+            Id = "ointment", Treats = ["burn"], ItemIds = [NtIds.Ointment], Supply = SupplyClass.Standard,
             Formula = SkillFormula.Linear, RequiredSkill = 10, Benefit = 0.6f, FailureHarm = 0, ApplySeconds = 2, RedoseSeconds = 10,
             RequiredAfflictionIds = [NtIds.Ointmented], UsesProfileHandler = true,
             Evidence = e => e.After.Get(NtIds.Ointmented, e.Site) > e.Before.Get(NtIds.Ointmented, e.Site) ? ExecutionSignal.Triggered : ExecutionSignal.None,
         },
         new()
         {
-            Id = "tweezers", Treats = ["foreign_body"], ItemIds = [NtIds.Tweezers], ReusableItem = true,
+            // Reusable, so no stock: the class prices the extraction itself (trauma, shock) for an optional removal.
+            Id = "tweezers", Treats = ["foreign_body"], ItemIds = [NtIds.Tweezers], ReusableItem = true, Supply = SupplyClass.Standard,
             Formula = SkillFormula.Linear, RequiredSkill = 30, Benefit = 0.6f, FailureHarm = 0.3f, ApplySeconds = 3, RedoseSeconds = 10,
             MaxPatientCategory = TriageCategory.Delayed,
             RequiredAfflictionIds = [NtIds.ForeignBody, NtIds.GunshotWound, NtIds.ExplosionDamage, NtIds.InternalDamage, NtIds.TraumaticShock], UsesProfileHandler = true,

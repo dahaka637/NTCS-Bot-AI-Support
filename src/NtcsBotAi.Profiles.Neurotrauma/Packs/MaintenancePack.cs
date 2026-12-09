@@ -49,7 +49,7 @@ public sealed class MaintenancePack : IProtocolPack
         },
         new()
         {
-            Id = "ointment_infection", Treats = ["infected_wound"], ItemIds = [NtIds.Ointment, NtIds.AntisepticSpray],
+            Id = "ointment_infection", Treats = ["infected_wound"], ItemIds = [NtIds.Ointment, NtIds.AntisepticSpray], Supply = SupplyClass.Standard,
             Formula = SkillFormula.Linear, RequiredSkill = 10, Benefit = 0.7f, FailureHarm = 0, ApplySeconds = 2, RedoseSeconds = 10,
             RequiredAfflictionIds = [NtIds.Ointmented],
             RequiredContent = new Dictionary<string, string[]> { [NtIds.AntisepticSpray] = [NtIds.Antiseptic] },

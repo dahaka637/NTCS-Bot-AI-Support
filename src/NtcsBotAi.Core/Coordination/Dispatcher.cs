@@ -4,11 +4,12 @@ namespace NtcsBotAi.Core;
 /// A patient who needs care, as dispatch sees it. <c>OwnerApplying</c>: the owner is securing, applying or
 /// checking. <c>OwnerWorking</c>: the owner is past the approach (fetching the item, positioning, applying). <c>Expectant</c> and
 /// <c>SecondsToDeath</c> come from the prognosis (03 §2.6). <c>HandsOff</c>: untouchable for the other bots (Wait order,
-/// player care). <c>OwnerOperating</c>: the owner has the patient open in surgery.
+/// player care). <c>OwnerOperating</c>: the owner has the patient open in surgery. <c>IsPlayer</c>: a real player, ahead of a bot on a tie.
+/// <c>OptionalOnly</c>: only an optional treatment remains (ADR-0022): served last, by a medic left free, when nobody on the team is waiting.
 /// </summary>
 public sealed record PatientSlot(int PatientId, float MaxThreat, TriageCategory Category, float X, float Y, int? Owner, bool OwnerApplying,
     bool OwnerWorking = false, bool Expectant = false, float SecondsToDeath = float.PositiveInfinity, bool HandsOff = false, bool OwnerOperating = false,
-    int Team = 0);
+    int Team = 0, bool IsPlayer = false, bool OptionalOnly = false);
 
 /// <summary>A bot that can provide care, as dispatch sees it.</summary>
 public sealed record HelperSlot(int MedicId, float X, float Y, float MedicalSkill, Mandate Mandate, bool Available, int Team = 0);
@@ -38,8 +39,9 @@ public static class Dispatcher
 
 
     /// <summary>Patient → medic. <paramref name="penalty"/>(medic, patient) adds cost (e.g. expired pair).</summary>
+    /// <param name="unservedTeams">Filled with the teams that still have a patient needing real care with no helper: there, no optional care.</param>
     public static IReadOnlyDictionary<int, int> Assign(IReadOnlyList<PatientSlot> patients, IReadOnlyList<HelperSlot> helpers,
-        Func<int, int, bool> excluded, Func<int, int, float>? penalty = null)
+        Func<int, int, bool> excluded, Func<int, int, float>? penalty = null, ISet<int>? unservedTeams = null)
     {
         var assignments = new Dictionary<int, int>();
         var busyWithOthers = new HashSet<int>();
@@ -62,8 +64,10 @@ public static class Dispatcher
             if (helpers.FirstOrDefault(h => h.MedicId == patient.Owner) is { } applying && Usable(applying, patient))
                 Take(patient, applying.MedicId);
 
-        foreach (var patient in patients.Where(p => !assignments.ContainsKey(p.PatientId))
-                     .OrderBy(TriageRank).ThenByDescending(p => p.MaxThreat).ThenBy(p => p.SecondsToDeath).ThenBy(p => p.PatientId))
+        // A real player wins only a clinical tie (same group, threat and time to death), never a more urgent bot.
+        foreach (var patient in patients.Where(p => !assignments.ContainsKey(p.PatientId) && !p.OptionalOnly)
+                     .OrderBy(TriageRank).ThenByDescending(p => p.MaxThreat).ThenBy(p => p.SecondsToDeath).ThenBy(p => p.IsPlayer ? 0 : 1)
+                     .ThenBy(p => p.PatientId))
         {
             var eligible = helpers
                 .Where(h => Usable(h, patient))
@@ -82,6 +86,22 @@ public static class Dispatcher
                     || current.Helper.Mandate == Mandate.Full && chosen.Helper.Mandate != Mandate.Full))
                 chosen = current;
 
+            Take(patient, chosen.Helper.MedicId);
+        }
+
+        // Optional care (ADR-0022) only where nobody is left waiting for real care, and only by a medic (or acting medic) still free.
+        var unserved = patients.Where(p => !p.OptionalOnly && !p.HandsOff && !assignments.ContainsKey(p.PatientId)).Select(p => p.Team).ToHashSet();
+        unservedTeams?.UnionWith(unserved);
+        foreach (var patient in patients.Where(p => p.OptionalOnly && !assignments.ContainsKey(p.PatientId) && !unserved.Contains(p.Team))
+                     .OrderBy(p => p.IsPlayer ? 0 : 1).ThenByDescending(p => p.MaxThreat).ThenBy(p => p.PatientId))
+        {
+            var eligible = helpers.Where(h => h.Mandate == Mandate.Full && Usable(h, patient))
+                .Select(h => (Helper: h, Cost: Cost(h, patient, penalty))).OrderBy(e => e.Cost).ThenBy(e => e.Helper.MedicId).ToList();
+            if (eligible.Count == 0) continue;
+            var chosen = eligible[0];
+            if (patient.Owner is { } owner && eligible.FirstOrDefault(e => e.Helper.MedicId == owner) is { Helper: not null } current
+                && (patient.OwnerWorking || chosen.Cost >= StealFactor * current.Cost))
+                chosen = current;
             Take(patient, chosen.Helper.MedicId);
         }
         return assignments;

@@ -201,4 +201,39 @@ public static class DispatcherTests
         Check.False(a.ContainsKey(1));
         Check.Equal(100, a[2]);
     }
+
+    // --- real players and optional care (ADR-0022) ---
+
+    public static void Player_WinsOnlyAClinicalTie()
+    {
+        var bot = P(10, 0.5f, 0, c: TriageCategory.Urgent);
+        var player = P(11, 0.5f, 0, c: TriageCategory.Urgent) with { IsPlayer = true };
+        Check.Equal(1, Dispatcher.Assign([bot, player], [H(1, 0)], (_, _) => false)[11]);
+        // A more urgent bot still comes first.
+        var worse = P(12, 0.6f, 0, c: TriageCategory.Urgent);
+        var a = Dispatcher.Assign([worse, player], [H(1, 0)], (_, _) => false);
+        Check.True(a.ContainsKey(12) && !a.ContainsKey(11));
+    }
+
+    public static void OptionalOnly_LastAndOnlyByAMedic()
+    {
+        var real = P(10, 0.3f, 0, c: TriageCategory.Delayed);
+        var optional = P(11, 0.3f, 0, c: TriageCategory.Minor) with { OptionalOnly = true };
+        var one = Dispatcher.Assign([optional, real], [H(1, 0)], (_, _) => false);
+        Check.True(one.ContainsKey(10) && !one.ContainsKey(11));
+        var two = Dispatcher.Assign([optional, real], [H(1, 0), H(2, 0)], (_, _) => false);
+        Check.True(two.ContainsKey(10) && two.ContainsKey(11));
+        Check.False(Dispatcher.Assign([optional], [N(1, 0)], (_, _) => false).ContainsKey(11));
+    }
+
+    public static void OptionalOnly_NotWhileSomeoneWaitsForRealCare()
+    {
+        // The real patient is out of reach for the only medic: nobody gets optional care on that team.
+        var real = P(10, 0.3f, 0, c: TriageCategory.Delayed);
+        var optional = P(11, 0.3f, 0, c: TriageCategory.Minor) with { OptionalOnly = true };
+        var unserved = new HashSet<int>();
+        var a = Dispatcher.Assign([real, optional], [H(1, 0), H(2, 0)], (_, patient) => patient == 10, unservedTeams: unserved);
+        Check.False(a.ContainsKey(11));
+        Check.True(unserved.Contains(0));
+    }
 }

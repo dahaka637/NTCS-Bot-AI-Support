@@ -30,8 +30,9 @@ public static class TreatmentSelector
     private const double RecentFailureWindowSeconds = 60;
 
     /// <param name="allowWait">False after waiting too many times in a row: proceeds with the best available option.</param>
+    /// <param name="conservation">Supply conservation (ADR-0022); <c>null</c> = off, the selection is exactly the unconserved one.</param>
     public static Selection Select(Assessment a, MedicProfile m, IReadOnlyList<ItemOption> items, DoseHistory h, double now, Candidate? current, Catalog catalog,
-        bool allowWait = true)
+        bool allowWait = true, ConservationInput? conservation = null)
     {
         var rejected = new List<(string Id, string Reason)>();
         var viable = new List<Candidate>();
@@ -42,7 +43,7 @@ public static class TreatmentSelector
         // Non-medic rescuing another: only findings that threaten life; the rest are left to the medic.
         foreach (var finding in a.Findings.Where(f => (!m.LifeSavingOnly || f.Threat >= ImmediateThreat) && Competes(f)))
             foreach (var def in catalog.Interventions.Where(i => i.Treats.Contains(finding.ConditionId)))
-                Evaluate(def, finding, a, m, items, h, now, viable, waiting, rejected, catalog);
+                Evaluate(def, finding, a, m, items, h, now, viable, waiting, rejected, catalog, current, conservation);
 
         // A group X finding, or one that only surgery treats, is not treated here: it becomes an escalation notice (03 §10).
         var escalation = a.Findings.Any(f => f.Tier == Tier.X || SurgeryOnly(f, catalog)) ? "needs surgery" : null;
@@ -88,7 +89,7 @@ public static class TreatmentSelector
     }
 
     private static void Evaluate(InterventionDef def, Finding finding, Assessment a, MedicProfile m, IReadOnlyList<ItemOption> items, DoseHistory h, double now,
-        List<Candidate> viable, List<Candidate> waiting, List<(string Id, string Reason)> rejected, Catalog catalog)
+        List<Candidate> viable, List<Candidate> waiting, List<(string Id, string Reason)> rejected, Catalog catalog, Candidate? current, ConservationInput? conservation)
     {
         var stageIds = catalog.SurgicalStageIds;
         var site = def.TargetSite(finding);
@@ -119,6 +120,13 @@ public static class TreatmentSelector
                 : h.RecentFailures(patient.PatientId, def.Id, site, now, RecentFailureWindowSeconds) >= MaxRecentFailures ? "failed twice in 60 s"
                 : (1 - p) * def.FailureHarm > RiskLimit ? "high failure risk"
                 : null;
+            // Supply conservation (ADR-0022): a self-limiting finding inside its safe envelope is held back, unless an optional treatment pays off.
+            if (reason is null && conservation is not null
+                && ConservationPolicy.HoldBack(conservation, finding, def, item, InProgress(current, def, site, item)) is { } held)
+            {
+                rejected.Add((def.Id, held));
+                continue;
+            }
             // Blocked only by a redose window that opens soon, or by a tool refilling (the NT BVM and defibrillator
             // reset the condition for ~1 s after use; without a battery it does not count): becomes a wait candidate, scored as viable.
             var soon = false;
@@ -152,9 +160,14 @@ public static class TreatmentSelector
             var toHand = item?.SecondsToHand ?? 0;
             var score = (etr is { } seconds ? finding.Threat / (1 + seconds) : finding.Threat * def.Benefit * p / (1 + toHand + def.ApplySeconds)) * TierWeight(finding.Tier);
             if (item is { Contaminated: true }) score /= 2;
+            if (conservation is not null) score *= ConservationPolicy.Weight(conservation, finding, def, item);
             (soon ? waiting : viable).Add(new Candidate(def, finding, site, item, score, etr ?? toHand + def.ApplySeconds, content));
         }
     }
+
+    /// <summary>The candidate is the choice already in progress (being fetched or applied).</summary>
+    private static bool InProgress(Candidate? current, InterventionDef def, BodySite site, ItemOption? item) =>
+        current is not null && current.Intervention.Id == def.Id && current.Site == site && current.Item?.ItemEntityId == item?.ItemEntityId;
 
     private static ItemOption? ContentFor(InterventionDef def, ItemOption item, IReadOnlyList<ItemOption> items) =>
         def.RequiredContent.TryGetValue(item.ItemId, out var accepted) && !accepted.Any(c => item.Tags?.Contains(c) == true)

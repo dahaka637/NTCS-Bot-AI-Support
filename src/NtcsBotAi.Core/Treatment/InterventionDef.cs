@@ -48,6 +48,12 @@ public sealed record InterventionDef
     /// <summary>The item is not consumed on use (a tool: wrench, defibrillator, BVM): one unit is enough for several applications.</summary>
     public bool ReusableItem { get; init; }
 
+    /// <summary>
+    /// Worth of what the intervention consumes (ADR-0022): sets the reserve of its items and the price of an optional treatment. A reusable tool
+    /// uses it as the price of the procedure itself (e.g. the trauma of the tweezers).
+    /// </summary>
+    public SupplyClass Supply { get; init; } = SupplyClass.Lifesaving;
+
     /// <summary>Reason to refuse, or <c>null</c>.</summary>
     public Func<BlockerContext, string?> Blocker { get; init; } = _ => null;
 

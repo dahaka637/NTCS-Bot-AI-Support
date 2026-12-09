@@ -24,7 +24,8 @@ public static class Assessor
         return new Assessment(snapshot, findings, maxThreat, Categorize(findings, maxThreat), prognose?.Invoke(snapshot));
     }
 
-    private static TriageCategory Categorize(IReadOnlyList<Finding> findings, float maxThreat) =>
+    /// <summary>Triage category of a set of findings (03 §2.5); also used by dispatch without the findings held back (ADR-0022).</summary>
+    public static TriageCategory Categorize(IReadOnlyList<Finding> findings, float maxThreat) =>
         maxThreat >= ImmediateThreat ? TriageCategory.Immediate
         : maxThreat >= UrgentThreat ? TriageCategory.Urgent
         // A finding of M, A, R or C below 0.5 is also Delayed: otherwise a light bleed would never be treated.

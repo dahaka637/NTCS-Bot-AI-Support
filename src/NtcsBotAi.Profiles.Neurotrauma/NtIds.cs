@@ -139,6 +139,13 @@ public static class NtIds
     public const string AntiRad = "antirad";
     public const string Antibiotics = "antibiotics";
 
+    // Supply conservation (ADR-0022): what decides whether a minor finding heals on its own
+    public const string Immunity = "immunity";
+    public const string LiverDamage = "liverdamage";
+    public const string AfStreptokinase = "afstreptokinase";
+    public const string AfImmunosuppressant = "afimmunosuppressant";
+    public const string Stun = "stun";
+
     // Profile conditions
     public const string ArrestCondition = "cardiac_arrest";
 }

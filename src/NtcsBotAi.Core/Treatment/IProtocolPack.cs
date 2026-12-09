@@ -12,4 +12,7 @@ public interface IProtocolPack
 
     /// <summary>Surgical-stage afflictions: a site with any of them is in surgery, and first aid stays away from it.</summary>
     IReadOnlyList<string> SurgicalStageIds => [];
+
+    /// <summary>Self-limiting conditions of the pack (ADR-0022): observed instead of treated while inside their safe envelope.</summary>
+    IReadOnlyList<ObservationRule> Observations => [];
 }

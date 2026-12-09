@@ -17,7 +17,7 @@ public sealed class NeurotraumaProfile : IMedicalProfile
     public string ContentPackageName => "Neurotrauma CS";
     public string WorkshopId => "3744761298";
     public IReadOnlyList<string> SupportedVersions { get; } = ["2.0.15"];
-    public IReadOnlyList<IProtocolPack> Packs { get; } = [new HemorrhagePack(), new CirculationPack(), new AirwayPack(), new OperationalPack(), new MaintenancePack(), new ToxicologyPack(), new SurgeryPack()];
+    public IReadOnlyList<IProtocolPack> Packs { get; } = [new HemorrhagePack(), new CirculationPack(), new AirwayPack(), new OperationalPack(), new MaintenancePack(), new ToxicologyPack(), new SurgeryPack(), new ConservationPack()];
     public string ArrestConditionId => NtIds.ArrestCondition;
 
     public ISurgeryProfile Surgery { get; } = new NtSurgeryProfile();
