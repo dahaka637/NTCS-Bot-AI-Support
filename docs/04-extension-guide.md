@@ -115,3 +115,18 @@ Examples: priorities, ownership deadlines, TTLs, risk limit, hysteresis margin.
 1. **Forbidden** to "tweak the code and see what happens". Open a short ADR (or update the existing one), with the reason, old value, new value and expected effect.
 2. Update the normative document ([02](02-architecture.md) or [03](03-clinical-model.md)) and the tests that pin the value.
 3. Record it in `CHANGELOG.md`.
+
+## R10 — Add an observation rule (supply conservation)
+**When:** a condition of the profile heals on its own inside some envelope, and treating it there only spends supplies
+([ADR-0022](adr/0022-supply-conservation.md), [03 §14](03-clinical-model.md#14-supply-conservation)).
+
+1. Find the mod's own rate: how fast the affliction resolves untreated and with treatment, and what it feeds meanwhile (infection, blood
+   loss, shock). Without a rate from the mod's code or data, do not observe the condition.
+2. Add an `ObservationRule` to the profile's `ConservationPack` (or another pack's `Observations`): `ConditionId`, `Check` returning
+   `ObservationVerdict.From(reason, enterFailure, stayFailure)` with stricter entry than stay thresholds, the common envelope, `Recovery`
+   (untreated and treated seconds; omit it to forbid optional care), `RequiredAfflictionIds` for every affliction the rule reads, and
+   `PlayerNotice` if a real player should hear why the finding is left alone (with its line in `Speech.MinorFindings`).
+3. A missing reading must fail the check. Never observe a condition that can reach an immediate threat before a stay check catches it.
+4. Mandatory tests: entry and stay thresholds, each disqualifying reading, the recovery estimate, and a smoke scenario where the finding heals
+   with nothing spent. Update 03 §14.
+5. If the treatment's item has a different worth, set `InterventionDef.Supply` (lifesaving by default).

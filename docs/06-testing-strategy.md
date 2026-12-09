@@ -88,6 +88,7 @@ Each line has at least one test:
 | CEN-21 | Mass casualties with one medic ([ADR-0020](adr/0020-continuous-resuscitation-and-emergency.md)) | `NTCSBOTAI_SMOKE=mass-casualty` | The four unconscious patients (arrest, arterial cut, respiratory arrest with the cabinet's empty BVM, drowning) receive care; the tank is put into the BVM; the drowning one is pulled out of the water |
 | CEN-22 | Equipment refill | `NTCSBOTAI_SMOKE=refill` | The AED with a dead battery gets the loose battery and delivers the shock; the BVM with an empty tank gets the loose tank and ventilates |
 | CEN-23 | Leg blown off below the knee | `NTCSBOTAI_SMOKE=leg` | The tourniquet is confirmed on the severed leg (treated through the thigh, as the health interface does) and on the intact one |
+| CEN-24 | Supply conservation ([ADR-0022](adr/0022-supply-conservation.md)) | `NTCSBOTAI_SMOKE=conserve` | The small burn, the small bleed and the mild blood loss are observed (`observing` in the patient's trace) and heal with no item spent; the large burn gets ointment and the real bleed a dressing |
 
 ## 5. Recording results
 - Each scenario run is recorded with the date, the NTCS Bot AI Support version, the NT version, the scenario, the result (ok/failed) and notes.
@@ -136,3 +137,4 @@ Neurotrauma not responding and degraded mode. Other scenarios run with `NTCSBOTA
 | `triage-no-medic` | The same with no medic: the acting medic steps in |
 | `grenade` | A frag grenade hits a lone crewmate far from the medic: full timeline of the care |
 | `ballast` | Cardiac arrest inside a half-flooded ballast tank with no suits handed out: the medic fetches gear and drags the patient to a dry hull |
+| `conserve` | Five crew members with plenty of supplies, only the medics treating: a small burn, a small bleed and mild blood loss heal on their own with nothing spent; a large burn gets ointment and a real bleed a dressing |

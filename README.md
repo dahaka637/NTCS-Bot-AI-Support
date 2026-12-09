@@ -67,6 +67,14 @@ Coordination:
 - Every treatment is checked against the patient's state. A dose that cannot be confirmed is not repeated right away.
 - Bots can use a dead crewmate's supplies. They never take items from the living.
 
+Supplies:
+
+- Minor injuries that heal on their own are watched instead of treated: a small burn or foreign body, a bleed that is
+  clotting, mild blood loss with no bleeding, an isolated flare of pain. The moment one gets worse, or the patient is not
+  well enough to handle it (low pressure, low immunity, infection), it is treated as usual. Life threats are never held back.
+- Bots count the submarine's stock. Optional care for a minor injury is given only by a free medic, when nobody else needs
+  care and the item is not running low; among similar options, the scarce item is saved.
+
 Players:
 
 - If a player medic on the team is fit to operate, bots don't operate: they stabilize the patient and say surgery is
@@ -75,6 +83,8 @@ Players:
   10 seconds, unless a bot was already treating them. A surgery a player started is left alone until 60 seconds after
   the player's last action.
 - A bot on a Wait order is left alone, unless it is down with a life threat and no player is treating it.
+- Between patients equally urgent, a real player comes first. A player's minor injury is worth more when deciding on
+  optional care, and a medic tells the player when it is left to heal on its own.
 
 Surgery:
 
@@ -99,6 +109,7 @@ ManageSettings permission.
 | Enabled (`ntcsbotai.enabled`) | on | Off: bots stop treating immediately. |
 | Non-medic help (`ntcsbotai.nonmedic`) | on | Non-medics treat life threats when no medic is available, and one takes over when all bot medics are down. |
 | Self-care (`ntcsbotai.selfcare`) | on | Injured bots treat themselves when no medic is available. |
+| Conserve supplies (`ntcsbotai.conserve`) | on | Minor injuries that heal on their own are watched instead of treated, and scarce supplies are kept for those who need them. |
 | Speech (`ntcsbotai.speech`) | on | Bots announce their actions in chat. |
 | Debug commands (`ntcsbotai.debug`) | off | Enables the `ntcsbotai debug` commands. |
 

@@ -25,6 +25,7 @@ Each ADR records **one** decision: context, decision, alternatives and consequen
 | [0019](0019-items-from-corpses.md) | Items from a dead character's body | Accepted |
 | [0020](0020-continuous-resuscitation-and-emergency.md) | Continuous resuscitation and no forgotten patient | Accepted |
 | [0021](0021-steps-during-walks-and-healing-rule.md) | Steps keep running during walks; reach follows the game's healing rule | Accepted |
+| [0022](0022-supply-conservation.md) | Supply conservation: observe what heals on its own, price optional care | Accepted |
 
 ## Template
 ```

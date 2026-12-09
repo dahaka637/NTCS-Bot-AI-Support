@@ -288,7 +288,7 @@ A single policy (`PriorityPolicy`), used by both the autonomous instance and the
 
 ### 6.5 Coordination
 - **Dispatch** at 1 Hz:
-  1. First, the owner in the middle of an application (Secure, Apply, Verify) keeps their patient. Then, patients in triage order (03 §2.6): recoverable `Immediate` → `Urgent` → expectant `Immediate` → `Delayed` → `Minor`; within the group, higher threat and then shorter time to death.
+  1. First, the owner in the middle of an application (Secure, Apply, Verify) keeps their patient. Then, patients in triage order (03 §2.6): recoverable `Immediate` → `Urgent` → expectant `Immediate` → `Delayed` → `Minor`; within the group, higher threat, then shorter time to death, then a real player before a bot ([ADR-0022](adr/0022-supply-conservation.md)).
   2. Cost = |dx| + 3·|dy| + 20 × max(0; 50 − medical skill).
   3. The patient themself as helper costs 1000. An `Immediate` patient does not rescue another nor count as a free medic: they look after themself first.
   4. `LifeSavingOnly` only accepts another's `Immediate`, and only if no `Full` helper is free for that patient ([ADR-0015](adr/0015-medic-first.md)). In that case, selection only considers findings with threat ≥ 0.8. `SelfOnly` only themself.
@@ -309,6 +309,11 @@ A single policy (`PriorityPolicy`), used by both the autonomous instance and the
         - non-medic only with no living, conscious bot medic and with medicine ≥ 60, or with more medicine than the best bot medic;
         - nobody on themself.
       - **Open patient that this bot cannot follow:** if it is `Full` and has a suture, it closes (emergency).
+  11. **Supply conservation** ([ADR-0022](adr/0022-supply-conservation.md), 03 §14): before dispatch, a census counts each team's usable stock
+      (`SupplyBoard`). A patient is seen without the findings held back by the `ObservationBoard` (`ConservationPolicy.ForDispatch`): with
+      nothing else left, they do not enter dispatch, unless an optional treatment pays off; then they are **optional-only**, served after all
+      the others by a `Full` helper, and only on a team with nobody unserved (`unservedTeams`, which also gates optional care in selection). An
+      owner applying or operating keeps the patient regardless.
 - **Acting medic** ([ADR-0014](adr/0014-acting-medic.md)): before each dispatch, per team, if no bot medic by profession is alive and conscious, the bot with the most medical skill acts as the medic (`Full` mandate, medic priority). The post only changes hands to someone with more than 10 points of extra skill and ends when a medic returns. Without `ntcsbotai.nonmedic`, there is no acting medic.
 - **Reservations:** of an exact `Item`, TTL of 60 s. Before creating the fetch, picking up and applying, the following is checked:
   - the root owner is not another living character (a dead one's corpse may be, [ADR-0019](adr/0019-items-from-corpses.md); the fetch goes to the corpse, because the position of the stored item does not follow the carrier);
@@ -377,6 +382,7 @@ internal interface IStepHandler {
 | E-06 | **Diagnostic command** | Subcommand in the `Commands` table | v1 |
 | E-07 | **Configuration** | `BooleanSetting` in `Settings` + field in `NtcsBotAiOptions` | v1 |
 | E-08 | **Speech** | Key + per-language texts in the `Speech` table | v1 |
+| E-10 | **Observation rule** | `ObservationRule` in a pack's `Observations` list: entry and stay checks, recovery estimate, required afflictions ([ADR-0022](adr/0022-supply-conservation.md), 04 R10) | 5 rules (NT) |
 
 The step-by-step recipes are in [04-extension-guide.md](04-extension-guide.md).
 
@@ -395,7 +401,7 @@ The step-by-step recipes are in [04-extension-guide.md](04-extension-guide.md).
 | Scope | Owner | Contents | End |
 |---|---|---|---|
 | Plugin | `Runtime` and the plugin infrastructure (`Log`, `Guard`, official services) | flags, profile, probe, inspector, options, built catalog, log limiter, circuit breaker | `Dispose` |
-| Round | `RoundCoordinator` | validated and active catalog, patient board, ownership, reservations, doses, failures, sessions, trace, spawn times | `RoundEnded` |
+| Round | `RoundCoordinator` | validated and active catalog, patient board, ownership, reservations, doses, failures, sessions, trace, spawn times, observation board, supply board | `RoundEnded` |
 | Treatment | `TreatmentSession` (inside the coordinator) | step, current choice, attempt, reserved item, timers, generation | `EndSession` |
 | Objective instance | `TreatPatientObjective` | received generation, children created by key | discarded by the game |
 

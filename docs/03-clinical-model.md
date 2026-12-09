@@ -73,7 +73,10 @@ Dispatch orders the patients (02 §6.5): recoverable `Immediate` → `Urgent` �
    4. lockout (`DoseHistory.IsLockedOut`);
    5. backoff: ≥ 2 failures of the same intervention at the same site in the last 60 s;
    6. **risk gate:** (1 − P) × `FailureHarm` > **0.05**;
-   7. required item missing or not ready (`Ready = false`), or ETR infeasible (the `Etr` function returned `null`).
+   7. required item missing or not ready (`Ready = false`), or ETR infeasible (the `Etr` function returned `null`);
+   8. **supply conservation** (§14, [ADR-0022](adr/0022-supply-conservation.md)): a finding held back by its observation rule rejects its
+      candidates (`observation pending`, `observing`) unless an optional treatment pays off; a pending finding does not reject the choice
+      already in progress.
 3. **Bands:** only the candidates of the **highest threat band that has at least one viable candidate** compete.
    - **Focus:** with a finding of a condition marked as focus (`ConditionDef.Focus`; in NT, cardiac arrest), only the interventions that treat that finding and those for immediate massive hemorrhage (group M with threat ≥ 0.8) enter the contest. The rest waits for circulation to return: in arrest, NT zeroes the available oxygen and the target pressure, so ventilating, transfusing or giving saline do not change the outcome, and every second without compression is neurological damage. Without the focus, the BVM (redose every 2 s) and the transfusion (every 3 s) would interrupt CPR at every dose window.
    - **Covered:** a finding with an intervention that treats it confirmed (`Triggered`) at the same site less than **15 s** ago. For group M, it counts in the lowest band: each site gets its first dressing before a second one at the same place. For an immediate threat (≥ 0.8, outside group M), it stays in its band and only goes to the end of the queue: each immediate threat gets the first action before another repeats (e.g., in post-arrest fibrillation, the shock comes after one ventilation, not after several), but it never falls behind an urgent or operational finding.
@@ -81,6 +84,8 @@ Dispatch orders the patients (02 §6.5): recoverable `Immediate` → `Urgent` �
 4. **Score** within the band = threat × `Benefit` × P ÷ (1 + `SecondsToHand` + `ApplySeconds`) × tier weight.
    - **Interventions with an ETR** (those that define `Etr`): score = threat ÷ (1 + ETR) × tier weight. `Benefit` and P are already inside the ETR (§5).
    - **Contaminated item** (`Contaminated`) divides the score by 2.
+   - **Scarce consumable** in the lowest band (threat < 0.5): the score is multiplied by 1 / 0.85 / 0.6 for a plenty / low / critical stock
+     (§14.3). It never rejects: the only option is still chosen.
 5. **Deterministic tie-break:** uncontaminated item → lower `SecondsToHand` → lower `ItemEntityId`.
 6. **Hysteresis:** if the current choice is still valid, it is replaced only if the best exceeds `current score × 1.25`. **Exception:** a new finding in a higher band preempts with no margin. The current choice is that of the step in progress (e.g., CPR during the 1 s reassessment); after an intervention is applied, there is no current choice.
 7. **Output:**
@@ -338,3 +343,67 @@ Traumatic shock > 35 during surgery → closes and ends.
 - **Danger in the hull** (fire, water, pressure, suit without air), by the same criterion as the fetch step: the surgeon leaves to secure the patient and resumes based on the patient's state; the lockout remains.
 - **Drug just given** (up to 5 s): anesthesia waits for the effect, with no new dose or drug swap.
 - **Surgical analgesia** (`DrugGuard`): the same drug as first aid goes through the locks of the intervention that uses it (overdose > 20 and analgesia > 40 for morphine, 60 s window, pending delivery) and is recorded in the same history. Propofol, which first aid does not use, has no shared lock.
+
+## 14. Supply conservation
+[ADR-0022](adr/0022-supply-conservation.md). Bots do not spend supplies on what heals on its own, and keep scarce supplies for whoever needs
+them. Only the findings below can be held back; every other finding, and every immediate threat, is selected as in §4. Server setting
+`ntcsbotai.conserve` (on by default).
+
+### 14.1 Observation rules
+A finding is **observed** while its rule holds, instead of treated. Each rule has **entry** checks and looser **stay** checks (hysteresis).
+The entry checks must hold for **10 s** in a row (**pending**: the treatment waits, except a choice already in progress); then the finding is
+**observing** until a stay check fails. Leaving drops the "nothing actionable" memory, so care resumes at once. A missing reading never passes.
+
+**Common envelope** (every rule): conscious and not recently incapacitated; `bloodpressure` reading present and ≥ 75 (stay ≥ 70); `hypoxemia`
+≤ 1 (stay ≤ 2); `immunity` ≥ 90 (stay ≥ 80); no `sepsis`; no `afimmunosuppressant`.
+
+**Infection input of a limb** (NT, per second): `burn/100 + (lacerations + gunshotwound + explosiondamage + foreignbody)/200 + bitewounds/150`.
+Immunity clears `I/1000` (0.1 at full immunity).
+
+| Condition | Enter | Leave (stay fails) | Recovery untreated / treated |
+|---|---|---|---|
+| `burn` (per limb) | burn ≤ 5; infection input ≤ 0.05/s; `infectedwound` ≤ 1; `bandageddirty` ≤ 10 | burn ≥ 8; input ≥ 0.08/s; infection ≥ 2; dirty dressing | `3000·burn/I` / `burn ÷ (I/3000 + 0.12)` (ointment) |
+| `foreign_body` (per limb) | foreign body ≤ 10; same infection checks | foreign body ≥ 12; same | `foreignbody/0.05` / 3 s (tweezers) |
+| `limb_bleeding` (all limbs together) | total bleeding ≤ 4; extra blood loss until it stops `Σ b²/12` ≤ 1; blood loss ≤ 10; not rising since the previous reading; no liver damage, streptokinase, internal bleeding or arterial cut | total ≥ 6; extra loss ≥ 2; blood loss ≥ 12; rising by > 0.5 | `bleeding/0.1` / 2 s |
+| `blood_loss` | blood loss ≤ 25; total bleeding < 1; no internal bleeding or arterial cut; pressure not held by adrenaline, saline or Ringer's | blood loss ≥ 30; bleeding ≥ 2; same | `bloodloss/0.1` / 3 s |
+| `severe_pain` | at most one flare (positive reading, merged within 1 s) in the last 10 s (30 s for a real player); `stun` < 2 | a second flare in the window; stun ≥ 2 | none (never optional) |
+
+Never observed: fractures, dislocations, neck and rib fractures, infected wounds, sepsis, radiation, poisoning and every immediate threat:
+they worsen untreated (03 §7).
+
+### 14.2 Optional care
+Inside the envelope a treatment is still allowed when all of these hold:
+- the rescuer is a medic or the acting medic, not limited to life threats, and nobody on the team is waiting for real care (last dispatch);
+- the recovery time it saves (untreated − treated, §14.1), ×1.5 for a real player, reaches the price of its item at the current tier.
+
+| Item class | Plenty | Low | Critical |
+|---|---|---|---|
+| Lifesaving (default: dressings, blood, tourniquet, drugs for arrest, antidotes, antibiotics…) | 15 min | 45 min | never |
+| Standard (`ointment`, `ointment_infection`, `morphine`, `gypsum`, `tweezers`) | 5 min | 15 min | never |
+
+A reusable tool (tweezers) costs no stock: its class prices the procedure itself. An item's class is lifesaving if any active intervention
+that uses it is lifesaving.
+
+### 14.3 Stock
+A census per team at each dispatch (1 Hz) counts the usable units of every catalog item on the team's submarine and the subs docked to it,
+including what bots and the dead carry; depleted items and what a living player carries do not count. For a crew of N living humans:
+reserve = max(2, ⌈N/2⌉) lifesaving, max(1, ⌈N/4⌉) standard. **Critical** ≤ reserve; **low** ≤ 2 × reserve; **plenty** above. A tier worsens at
+once and improves only with one unit beyond the boundary held for 5 s. Before the first census an item has no tier: no optional care, no
+scarcity weight.
+
+### 14.4 Dispatch and players
+- Held findings call no medic: dispatch recategorizes the patient without them (`Assessor.Categorize`). With only observed findings left, the
+  patient is **optional-only** if one of them has an optional treatment that pays off: served after everyone else, by a `Full` helper, and
+  only on a team with nobody unserved. An owner applying or operating keeps the patient.
+- A real player (controlled by a person, or within 60 s of it) wins a clinical tie: same triage group, threat and time to death.
+- When an observation of a real player's bleed, burn, foreign body or blood loss is confirmed, the team's closest available medic tells them
+  once (120 s per patient and kind), e.g. "Ana's burn is minor, it should heal on its own."
+
+### 14.5 Examples
+- Burn 4 on a healthy bot, ointment plenty: heals in ~2 min untreated, saves ~1.6 min with ointment, below 5 → observed until it heals; at 8,
+  or with the infection rising, ointment as usual.
+- The same burn on a real player: 1.6 × 1.5 = 2.4 min, still below 5 → observed, and the medic says so.
+- Bleeding 3 on one arm, liver intact: stops in ~30 s and costs ~0.8 more blood loss → observed. With liver damage → dressing.
+- Blood loss 20 with no bleeding and normal pressure: regenerates in ~3 min → no transfusion. At 30, or bleeding again → transfusion.
+- A leg fracture, a dislocation, an infected wound: always treated (they worsen).
+

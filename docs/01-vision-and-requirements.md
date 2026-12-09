@@ -88,8 +88,9 @@ It would be a failure, even if it "worked":
 | FR-11 | **Securing the patient.** An incapacitated patient in a dangerous hull is dragged to a safe place; a suit without oxygen gets a tank. | CEN-09 |
 | FR-12 | **Observability.** The `ntcsbotai status`, `why` and `patient` commands explain state, decisions, rejections and doses; every decision goes into the trace. | CEN-01 to CEN-12 |
 | FR-13 | **Continuity speech.** The bot announces critical interventions, supply shortages, escalations and unreachable patients, with a repetition limit. | CEN-13 |
-| FR-14 | **Configuration.** On/off, help from non-medics, self-care, speech and debugging. | CEN-12 |
+| FR-14 | **Configuration.** On/off, help from non-medics, self-care, supply conservation, speech and debugging. | CEN-12 |
 | FR-15 | **Surgery.** With no capable player medic, the bot medic (or the non-medic under the ADR-0018 rule) performs the whole procedure according to the patient's state, with adequate anesthesia, without interfering with someone else's surgery, respecting the Wait order and never leaving the patient open. | `ProcedurePlannerTests`, `ProcedureSelectorTests`, `SurgeonPolicyTests`, `SurgeryHoldTests`, `AnesthesiaPlanTests`, `SurgeryTests`; smoke `surgery`, `gangrene`, `wait-order`, `surgeon-down` |
+| FR-16 | **Supply conservation.** Findings that heal on their own inside a safe envelope are observed instead of treated; optional care is priced against the submarine's stock, real players weigh more, and life threats are never held back ([ADR-0022](adr/0022-supply-conservation.md)). | `SupplyTests`, `ObservationBoardTests`, `ConservationTests`, `DispatcherTests`; smoke `conserve` |
 
 ## 5. Non-functional requirements
 
