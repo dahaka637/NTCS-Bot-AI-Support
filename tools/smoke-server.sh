@@ -51,6 +51,17 @@ nt_path, lua_path = f"{installed}/3744761298/filelist.xml", f"{installed}/255963
 for path in (nt_path, lua_path):
     if not os.path.exists(path): sys.exit(f"Error: {path} does not exist; the smoke test needs Neurotrauma CS and LuaCs installed.")
 t = open(config, encoding="utf-8").read()
+# Any other copy of the mod (e.g. the Workshop subscription) would load a second plugin next to the build under test.
+game_dir = os.path.dirname(config)
+def is_other_copy(path):
+    if path.replace("\\", "/").endswith("LocalMods/NtcsBotAi/filelist.xml"): return False
+    full = path if os.path.isabs(path) else os.path.join(game_dir, path)
+    try: return re.search(r'<contentpackage[^>]*\bname="NTCS Bot AI Support"', open(full, encoding="utf-8").read()) is not None
+    except OSError: return False
+others = [m for m in re.finditer(r'(<!--[^>]*-->\s*)?<package\s+path="([^"]+)"\s*/>\s*', t) if is_other_copy(m.group(2))]
+for m in reversed(others):
+    print(f"Disabled for the test: {m.group(2)}")
+    t = t[:m.start()] + t[m.end():]
 def enabled(fragment): return re.search(r'<package\s+path="[^"]*' + re.escape(fragment) + '"', t) is not None
 above_nt = [p for p, on in [("LocalMods/NtcsBotAi/filelist.xml", enabled("LocalMods/NtcsBotAi/filelist.xml")),
                             ("LocalMods/NtcsBotAiSmoke/filelist.xml", False),
