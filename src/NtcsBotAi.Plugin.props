@@ -9,7 +9,7 @@
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <!-- The plugin loader rejects an assembly without a non-empty Company and without GameVersion. -->
     <Company>NTCS Bot AI Support</Company>
-    <Version>1.0.0</Version>
+    <Version>1.1.0</Version>
     <GameDir>$(MSBuildThisFileDirectory)../../..</GameDir>
   </PropertyGroup>
   <ItemGroup>
