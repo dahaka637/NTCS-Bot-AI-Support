@@ -66,8 +66,9 @@ internal sealed class AcquireStep : IStepHandler
         var assessment = ctx.Round.AssessmentOf(ctx.Patient.ID)!;
         var items = ItemFinder.Options(ctx.Medic, ctx.Round.ItemIds, ctx.Round, ctx.Session.Key, ctx.Now);
         var allowWait = !ctx.Session.Waiting || ctx.Now - ctx.Session.WaitingSince < MaxWaitSeconds;
-        var selection = TreatmentSelector.Select(assessment, DutyReader.MedicProfileOf(ctx.Medic, ctx.Patient, ctx.Manager), items, ctx.Round.Doses, ctx.Now, ctx.Session.Current,
-            ctx.Round.ActiveCatalog, allowWait);
+        var rescuer = DutyReader.MedicProfileOf(ctx.Medic, ctx.Patient, ctx.Manager);
+        var selection = TreatmentSelector.Select(assessment, rescuer, items, ctx.Round.Doses, ctx.Now, ctx.Session.Current,
+            ctx.Round.ActiveCatalog, allowWait, ctx.Round.ConservationFor(ctx.Patient, rescuer));
         ctx.Round.LastSelection[ctx.Patient.ID] = selection;
         return selection;
     }

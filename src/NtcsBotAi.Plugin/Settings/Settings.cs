@@ -15,6 +15,7 @@ internal static class Settings
     private static BooleanSetting? enabled;
     private static BooleanSetting? nonMedic;
     private static BooleanSetting? selfCare;
+    private static BooleanSetting? conserve;
     private static BooleanSetting? speech;
     private static BooleanSetting? debug;
     private static NtcsBotAiOptions options = new();
@@ -27,6 +28,8 @@ internal static class Settings
             "With no medic available, other bots treat immediate life threats (e.g. a tourniquet on an arterial cut). With no conscious bot medic on the team, the bot with the highest medical skill steps in as acting medic."));
         service.RegisterSetting(selfCare = Create("ntcsbotai.selfcare", true, "NTCS Bot AI Support: self-care",
             "Injured bots with no medic available treat themselves."));
+        service.RegisterSetting(conserve = Create("ntcsbotai.conserve", true, "NTCS Bot AI Support: conserve supplies",
+            "Bots leave minor injuries that heal on their own (a small burn, a bleed that is clotting, mild blood loss) and keep scarce supplies for those who need them. Anything that threatens life is always treated."));
         service.RegisterSetting(speech = Create("ntcsbotai.speech", true, "NTCS Bot AI Support: speech",
             "The bots announce what they are doing in chat."));
         service.RegisterSetting(debug = Create("ntcsbotai.debug", false, "NTCS Bot AI Support: debug commands",
@@ -47,15 +50,16 @@ internal static class Settings
         {
             var nonMedicValue = nonMedic?.Value ?? true;
             var selfCareValue = selfCare?.Value ?? true;
-            if (options.NonMedicLifeSaving != nonMedicValue || options.SelfCare != selfCareValue)
-                options = new NtcsBotAiOptions(nonMedicValue, selfCareValue);
+            var conserveValue = conserve?.Value ?? true;
+            if (options.NonMedicLifeSaving != nonMedicValue || options.SelfCare != selfCareValue || options.Conserve != conserveValue)
+                options = new NtcsBotAiOptions(nonMedicValue, selfCareValue, conserveValue);
             return options;
         }
     }
 
     internal static void Detach()
     {
-        enabled = nonMedic = selfCare = speech = debug = null;
+        enabled = nonMedic = selfCare = conserve = speech = debug = null;
         options = new();
     }
 

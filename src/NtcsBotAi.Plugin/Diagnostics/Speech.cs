@@ -17,6 +17,7 @@ internal static class Speech
     private const double ActingMedicCooldown = 120;
     private const double SurgeryCooldown = 60;
     private const double SurgeryNeedCooldown = 120;
+    private const double MinorFindingCooldown = 120;
 
     // Key → last time said (Timing.TotalTime, monotonic across rounds). Cleared in Runtime.Reset.
     private static readonly Dictionary<string, double> LastSaid = new();
@@ -46,6 +47,15 @@ internal static class Speech
         ["close_incision"] = ("fechar a incisão", "closing the incision"),
     };
 
+    // Told to a real player whose minor injury is left to heal (ADR-0022); {0} is the patient's name.
+    private static readonly Dictionary<string, (string Pt, string En)> MinorFindings = new()
+    {
+        ["bleeding"] = ("O sangramento de {0} é leve, deve parar sozinho.", "{0}'s bleeding is minor, it should stop on its own."),
+        ["burn"] = ("A queimadura de {0} é leve, deve sarar sozinha.", "{0}'s burn is minor, it should heal on its own."),
+        ["foreign_body"] = ("O fragmento em {0} é pequeno, deve sair sozinho.", "The fragment in {0} is small, it should work its way out."),
+        ["blood_loss"] = ("{0} perdeu pouco sangue, vai se recuperar sozinho.", "{0} lost only a little blood, it will recover on its own."),
+    };
+
     /// <summary>One line per occurrence: the same key, said by any bot, only comes back after the interval.</summary>
     internal static void SayOnce(Character speaker, string key, string text, double cooldownSeconds)
     {
@@ -57,6 +67,13 @@ internal static class Speech
     }
 
     internal static void Reset() => LastSaid.Clear();
+
+    /// <summary>Tells a real player that their minor injury heals on its own, instead of ignoring it in silence (ADR-0022).</summary>
+    internal static void MinorFinding(Character medic, Character patient, string notice)
+    {
+        if (!MinorFindings.TryGetValue(notice, out var line)) return;
+        SayOnce(medic, $"minor.{patient.ID}.{notice}", T(string.Format(line.Pt, patient.Name), string.Format(line.En, patient.Name)), MinorFindingCooldown);
+    }
 
     /// <summary>Start of an intervention on a patient with an immediate threat: "Tourniquet on John's left arm!" (in Portuguese when the game is).</summary>
     internal static void Immediate(Character medic, Character patient, Candidate chosen)

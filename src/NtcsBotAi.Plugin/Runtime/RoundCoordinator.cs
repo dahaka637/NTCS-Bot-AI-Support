@@ -53,6 +53,17 @@ internal sealed class RoundCoordinator
     private double nextDispatch;
     private bool switchedOff;
     private readonly List<PendingEvidence> pendingEvidence = [];
+
+    /// <summary>Teams that, at the last dispatch, still had a patient needing real care with no helper: no optional care there (ADR-0022).</summary>
+    private HashSet<int> unservedTeams = [];
+
+    /// <summary>Character → last time a real player controlled it: a dropped connection keeps the player's weight for a while.</summary>
+    private readonly Dictionary<int, double> lastPlayerControl = new();
+
+    private const double PlayerMemorySeconds = 60;
+
+    /// <summary>Class of each item, from the interventions that use it: lifesaving if any of them is (ADR-0022).</summary>
+    private readonly Dictionary<string, SupplyClass> itemClasses;
     private long tickTicks;
     private int tickCount;
     private double tickWindowStart;
@@ -67,8 +78,12 @@ internal sealed class RoundCoordinator
         Report = report;
         if (report.DisabledConditions.Count + report.DisabledInterventions.Count > 0)
             Log.Warn("catalog", $"disabled for missing content: {string.Join(", ", report.DisabledConditions.Concat(report.DisabledInterventions))}");
+        // A disabled observation rule only means the finding is treated as usual: worth knowing, not worth a degraded catalog.
+        foreach (var message in report.Messages.Where(m => m.StartsWith("observation of", StringComparison.Ordinal))) Log.Warn("catalog", message);
         // With the contents (the BVM tank): the empty item can be prepared (03 §4).
         ItemIds = ActiveCatalog.Interventions.SelectMany(i => i.ItemIds.Concat(i.RequiredContent.Values.SelectMany(v => v))).ToHashSet();
+        itemClasses = ItemIds.ToDictionary(id => id, id => ActiveCatalog.Interventions.Any(i => i.Supply == SupplyClass.Lifesaving
+            && (i.ItemIds.Contains(id) || i.RequiredContent.Values.Any(v => v.Contains(id)))) ? SupplyClass.Lifesaving : SupplyClass.Standard);
         SurgeryItemIds = Runtime.Profile?.Surgery is { } surgery
             ? ActiveCatalog.Procedures.SelectMany(p => p.Steps).Where(s => s.Action == StepAction.Item).SelectMany(s => s.Tools)
                 .Append(surgery.KitItemId).Append(surgery.AnestheticItemId).Append(surgery.AnalgesicItemId).ToHashSet()
@@ -110,6 +125,35 @@ internal sealed class RoundCoordinator
 
     /// <summary>Last escalation notice per patient (120 s cooldown).</summary>
     internal Dictionary<int, double> LastEscalation { get; } = new();
+
+    /// <summary>Findings held back by the supply conservation (ADR-0022), updated on every reading.</summary>
+    internal ObservationBoard Observations { get; } = new();
+
+    /// <summary>Stock tier of every catalog item per team, from the census taken at each dispatch (ADR-0022).</summary>
+    internal SupplyBoard Supplies { get; } = new();
+
+    /// <summary>A real player now, or until <see cref="PlayerMemorySeconds"/> after leaving the character.</summary>
+    internal bool IsRealPlayer(Character character, double now)
+    {
+        if (character.IsPlayer)
+        {
+            lastPlayerControl[character.ID] = now;
+            return true;
+        }
+        return lastPlayerControl.TryGetValue(character.ID, out var at) && now - at <= PlayerMemorySeconds;
+    }
+
+    /// <summary>
+    /// What the selection needs to conserve supplies for this rescuer and patient (ADR-0022); <c>null</c> with conservation off. Optional care
+    /// only by a medic (or the acting medic) not limited to life threats, and only while nobody on the team is left waiting for real care.
+    /// </summary>
+    internal ConservationInput? ConservationFor(Character patient, MedicProfile rescuer)
+    {
+        if (!Runtime.Options.Conserve) return null;
+        var team = (int)patient.TeamID;
+        return new ConservationInput(Observations.Of(patient.ID), id => Supplies.Tier(team, id), IsRealPlayer(patient, Now),
+            rescuer.IsMedic && !rescuer.LifeSavingOnly && !unservedTeams.Contains(team));
+    }
 
     internal Assessment? AssessmentOf(int patientId) => board.TryGetValue(patientId, out var entry) ? entry.Assessment : null;
 
@@ -243,10 +287,13 @@ internal sealed class RoundCoordinator
     private void Dispatch(double now)
     {
         ChooseActingMedics();
+        var conserve = Runtime.Options.Conserve;
+        if (conserve) CountSupplies(now);
         var patients = new List<PatientSlot>();
         foreach (var (id, entry) in board)
         {
             if (entry.Assessment.Category == TriageCategory.None || Entity.FindEntityByID((ushort)id) is not Character { IsDead: false, Removed: false } patient) continue;
+            var player = IsRealPlayer(patient, now);
             var owner = Ownership.OwnerOf(id);
             var session = owner is { } o && sessions.TryGetValue(new AssignmentKey(o, id), out var s) && s.Outcome is null ? s : null;
             var applying = session?.Step is SessionStep.Secure or SessionStep.Apply or SessionStep.Verify;
@@ -263,8 +310,12 @@ internal sealed class RoundCoordinator
             var waitHolds = DutyReader.HasWaitOrder(patient)
                 && !WaitOrderPolicy.Yields(RecentlyIncapacitated(patient, now), entry.Assessment.MaxThreat, touched <= PlayerTouchSeconds);
             var handsOff = waitHolds || !operating && (playerSurgery || touched <= PlayerTouchSeconds && !working);
-            patients.Add(new PatientSlot(id, entry.Assessment.MaxThreat, entry.Assessment.Category, patient.WorldPosition.X, patient.WorldPosition.Y,
-                owner, applying, working, prognosis.Expectant, prognosis.SecondsToDeath, handsOff, operating, (int)patient.TeamID));
+            // Supply conservation (ADR-0022): the findings held back call no medic. An owner applying or operating keeps the patient.
+            var view = conserve && !applying && !operating ? Dispatchable(entry.Assessment, patient, player, now)
+                : new DispatchView(entry.Assessment.Category, entry.Assessment.MaxThreat, false);
+            if (view is not { } seen) continue;
+            patients.Add(new PatientSlot(id, seen.MaxThreat, seen.Category, patient.WorldPosition.X, patient.WorldPosition.Y,
+                owner, applying, working, prognosis.Expectant, prognosis.SecondsToDeath, handsOff, operating, (int)patient.TeamID, player, seen.OptionalOnly));
         }
 
         var helpers = new List<HelperSlot>();
@@ -280,11 +331,13 @@ internal sealed class RoundCoordinator
         }
 
         var skills = helpers.ToDictionary(h => h.MedicId, h => h.MedicalSkill);
+        var unserved = new HashSet<int>();
         var next = Dispatcher.Assign(patients, helpers,
             (medic, patient) => Failures.Has(FailureMemory.Unreachable(medic, patient), now) || Failures.Has(FailureMemory.NothingActionable(medic, patient), now)
                 || Unactionable.Excludes(patient, skills[medic], now, item => Carries(medic, item))
                 || !Runtime.Options.SelfCare && medic == patient,
-            (medic, patient) => Failures.Has(FailureMemory.Expired(medic, patient), now) ? Dispatcher.ExpiredPenaltyUnits : 0);
+            (medic, patient) => Failures.Has(FailureMemory.Expired(medic, patient), now) ? Dispatcher.ExpiredPenaltyUnits : 0, unserved);
+        unservedTeams = unserved;
 
         foreach (var (patient, medic) in next)
         {
@@ -331,6 +384,82 @@ internal sealed class RoundCoordinator
             if (current is { } previous) RefreshTargets(previous);
         }
     }
+
+    /// <summary>The patient as dispatch sees it under conservation: held findings left out; <c>null</c> = nothing to do now.</summary>
+    private DispatchView? Dispatchable(Assessment assessment, Character patient, bool player, double now)
+    {
+        var team = (int)patient.TeamID;
+        return ConservationPolicy.ForDispatch(assessment, Observations.Of(patient.ID), (finding, state) => ConservationPolicy.OptionalPaysOff(state, player,
+            ActiveCatalog.Interventions.Where(i => i.Treats.Contains(finding.ConditionId)), item => Supplies.Tier(team, item)));
+    }
+
+    /// <summary>
+    /// Supply census (ADR-0022), once per dispatch: usable units of every catalog item on each team's submarine and the subs docked to it,
+    /// counting what the bots and the dead carry. What a living player carries is theirs and never counts.
+    /// </summary>
+    private void CountSupplies(double now)
+    {
+        foreach (var team in new[] { CharacterTeamType.Team1, CharacterTeamType.Team2 })
+        {
+            if (Submarine.MainSubs.ElementAtOrDefault(team == CharacterTeamType.Team1 ? 0 : 1) is not { } sub) continue;
+            var crew = Character.CharacterList.Count(c => c.TeamID == team && c.IsHuman && !c.IsDead && !c.Removed);
+            var counts = new Dictionary<string, int>();
+            foreach (var item in Item.ItemList)
+            {
+                if (item.Removed) continue;
+                var id = item.Prefab.Identifier.Value;
+                if (!ItemIds.Contains(id) || ItemFinder.Depleted(item)) continue;
+                var holder = ItemFinder.Holder(item);
+                if (holder is { IsDead: false } && IsRealPlayer(holder, now)) continue;
+                var where = holder?.Submarine ?? item.Submarine;
+                if (where is null || where != sub && !sub.IsConnectedTo(where)) continue;
+                counts[id] = counts.GetValueOrDefault(id) + 1;
+            }
+            Supplies.Update((int)team, ItemIds, counts, crew, id => itemClasses.GetValueOrDefault(id, SupplyClass.Lifesaving), now);
+        }
+    }
+
+    /// <summary>Supply conservation (ADR-0022): updates the findings held back and reacts to their transitions.</summary>
+    private void Observe(Character character, Assessment assessment, PatientSnapshot? previous, double now)
+    {
+        if (!Runtime.Options.Conserve)
+        {
+            Observations.Forget(character.ID);
+            return;
+        }
+        var player = IsRealPlayer(character, now);
+        foreach (var change in Observations.Update(assessment, previous, player, ActiveCatalog.Observations, now))
+        {
+            var what = $"{change.ConditionId} on {change.Site}";
+            switch (change.Event)
+            {
+                case ObservationEvent.Started:
+                    Trace.Add(character.ID, character.ID, $"observation pending: {what} ({change.Reason})");
+                    break;
+                case ObservationEvent.Confirmed:
+                    Trace.Add(character.ID, character.ID, $"observing: {what} ({change.Reason})");
+                    if (player && ActiveCatalog.Observations.FirstOrDefault(o => o.ConditionId == change.ConditionId)?.PlayerNotice is { } notice
+                        && NoticeSpeaker(character) is { } speaker)
+                        Speech.MinorFinding(speaker, character, notice);
+                    break;
+                case ObservationEvent.Ended when change.Reason == "resolved":
+                    if (change.WasObserving) Trace.Add(character.ID, character.ID, $"observation ended: {what} healed");
+                    break;
+                case ObservationEvent.Ended:
+                    Trace.Add(character.ID, character.ID, $"observation ended: {what} ({change.Reason})");
+                    // Back to the usual care: whoever found nothing to do looks again now, not after the 30 s memory.
+                    Failures.ForgetPatient(FailureKind.NothingActionable, character.ID);
+                    Unactionable.Forget(character.ID);
+                    break;
+            }
+        }
+    }
+
+    /// <summary>The team's medic (or acting medic) closest to the patient and able to act: who tells a player their injury is minor.</summary>
+    private static Character? NoticeSpeaker(Character patient) =>
+        Character.CharacterList.Where(c => c != patient && c.TeamID == patient.TeamID && c.AIController is HumanAIController && DutyReader.IsMedic(c) && CanAct(c.ID))
+            .MinBy(c => (c.WorldPosition.X - patient.WorldPosition.X) * (c.WorldPosition.X - patient.WorldPosition.X)
+                + (c.WorldPosition.Y - patient.WorldPosition.Y) * (c.WorldPosition.Y - patient.WorldPosition.Y));
 
     private void NotePlayerTouches(double now)
     {
@@ -396,12 +525,14 @@ internal sealed class RoundCoordinator
         // The last arrest seen gives the fibrillation right after it a post-arrest threat (03 §7).
         if (assessment.Findings.Any(f => f.ConditionId == Runtime.Profile?.ArrestConditionId)) lastArrestAt[character.ID] = now;
         // The patient got worse, fainted or moved between a safe and a dangerous hull: whoever had nothing to do re-evaluates now.
-        if (board.TryGetValue(character.ID, out var previous) && Changed(previous.Snapshot, previous.Assessment, snapshot, assessment))
+        var known = board.TryGetValue(character.ID, out var previous);
+        if (known && Changed(previous.Snapshot, previous.Assessment, snapshot, assessment))
         {
             Failures.ForgetPatient(FailureKind.NothingActionable, character.ID);
             Unactionable.Forget(character.ID);
         }
         board[character.ID] = (snapshot, assessment);
+        Observe(character, assessment, known ? previous.Snapshot : null, now);
         return true;
     }
 

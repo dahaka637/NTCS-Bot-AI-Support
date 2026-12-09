@@ -56,7 +56,7 @@ internal static class Commands
         }
 
         lines.Add($"active: {(Runtime.Active ? "yes" : "no")}; degraded: {(Runtime.Degraded ? $"yes ({Runtime.DegradedReason})" : "no")}");
-        lines.Add($"settings: enabled {YesNo(Settings.Enabled)}, non-medics {YesNo(Settings.Options.NonMedicLifeSaving)}, self-care {YesNo(Settings.Options.SelfCare)}, speech {YesNo(Settings.Speech)}, debug {YesNo(Settings.Debug)}");
+        lines.Add($"settings: enabled {YesNo(Settings.Enabled)}, non-medics {YesNo(Settings.Options.NonMedicLifeSaving)}, self-care {YesNo(Settings.Options.SelfCare)}, conserve {YesNo(Settings.Options.Conserve)}, speech {YesNo(Settings.Speech)}, debug {YesNo(Settings.Debug)}");
         lines.AddRange(Runtime.Probe?.DiagnosticLines() ?? ["probe: absent"]);
         lines.Add(Runtime.Surgery is { } surgery ? $"surgery: {(surgery.Available ? "available" : "unavailable")} ({surgery.Status})" : "surgery: absent");
         if (Runtime.Profile is { } profile)
@@ -78,6 +78,14 @@ internal static class Commands
         var disabled = round.Report.DisabledConditions.Concat(round.Report.DisabledInterventions).ToList();
         lines.Add($"catalog: {round.ActiveCatalog.Interventions.Count} active interventions{(disabled.Count == 0 ? "" : $"; disabled: {string.Join(", ", disabled)}")}");
         if (round.ModUnresponsive) lines.Add("NT unresponsive: interventions that depend on the NT handler disabled");
+        if (Settings.Options.Conserve)
+            foreach (var team in new[] { CharacterTeamType.Team1, CharacterTeamType.Team2 })
+            {
+                var stock = round.Supplies.Of((int)team).ToList();
+                if (stock.Count == 0) continue;
+                var short_ = stock.Where(s => s.Tier != SupplyTier.Plenty).Select(s => $"{s.ItemId} {s.Count} ({s.Tier.ToString().ToLowerInvariant()})").ToList();
+                lines.Add($"supplies, {team}: {(short_.Count == 0 ? "all plenty" : string.Join(", ", short_))}");
+            }
         if (Runtime.DebugNtSilent) lines.Add("debug: nt-silent on (evidence ignored)");
         lines.Add($"average tick: {round.AverageTickMs:0.000} ms");
         return lines;
@@ -97,6 +105,10 @@ internal static class Commands
         var readings = assessment.Snapshot.Readings.Where(r => r.Strength >= 0.1f).OrderBy(r => r.Site).Select(r => $"{r.Id} {r.Strength:0.#} ({r.Site})");
         lines.Add($"readings: {string.Join(", ", readings)}");
         foreach (var finding in assessment.Findings) lines.Add($"finding: {finding.ConditionId} on {finding.Site}, threat {finding.Threat:0.00} ({finding.Tier})");
+        foreach (var state in round.Observations.Of(patient.ID).Values)
+            lines.Add($"{(state.Status == ObservationStatus.Pending ? "observation pending" : "observing")}: {state.ConditionId} on {state.Site} for "
+                + $"{RoundCoordinator.Now - state.Since:0} s ({state.Reason})"
+                + (state.SavedSeconds > 0 ? $"; treating would save ~{state.SavedSeconds / 60:0.0} min" : ""));
         if (round.LastSelection.TryGetValue(patient.ID, out var selection))
         {
             lines.Add($"last choice: {(selection.Chosen is { } c ? $"{c.Intervention.Id} on {c.Site}, score {c.Score:0.000}" : "none")}");
