@@ -93,6 +93,11 @@ if ! grep -q 'smoke: end' "$log"; then
   echo "Smoke test incomplete; full log in $log" >&2
   exit 1
 fi
+# The plugin logs this line only when every game member it uses exists in this game (ADR-0023).
+if ! grep -q '\[compat\] built for' "$log"; then
+  echo "Smoke test FAILED: the game API check did not pass; full log in $log" >&2
+  exit 1
+fi
 # Exceptions from the degradation test (after the marker) are expected.
 if awk '/smoke: expected exceptions/ { exit } /exception caught/ { found = 1 } END { exit !found }' "$log"; then
   echo "Smoke test FAILED: NTCS Bot AI Support caught exceptions; full log in $log" >&2

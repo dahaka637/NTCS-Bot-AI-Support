@@ -14,8 +14,8 @@ Neurotrauma. In multiplayer, only the server needs it.
 
 ## Requirements
 
-- Barotrauma 1.15.34.1
-- Neurotrauma CS 2.0.15, with the LuaCs plugin it depends on
+- Barotrauma 1.15.38.1
+- Neurotrauma CS 2.1.0h1, with the LuaCs plugin it depends on
 
 At the start of each round the mod checks every item and affliction it uses against the installed content and disables
 what is missing. With a different Neurotrauma version it logs a warning.
@@ -140,12 +140,14 @@ Commands run where the mod runs; in multiplayer, on the server.
 - In multiplayer, a bot may use a dead player's medical items before the player respawns.
 - No new orders in the command menu: they would require every player to install the mod.
 - No support for the vanilla medical system.
+- A game update can change something the mod calls. The mod checks this when it loads: if anything is missing, it turns
+  itself off and `ntcsbotai status` says what changed. A new build of the mod is needed then.
 - If Neurotrauma stops responding, the treatments that depend on it are disabled for the rest of the round. More than 20
   internal errors in 60 seconds disable the mod for the round.
 
 ## Building
 
-Requires the .NET SDK 8 or later and Barotrauma 1.15.34.1.
+Requires the .NET SDK 8 or later and Barotrauma 1.15.38.1.
 
 The projects reference the game's DLLs through `GameDir` in `src/NtcsBotAi.Plugin.props`, which assumes the repository
 is inside `Barotrauma/LocalMods/`. Otherwise pass `-p:GameDir=/path/to/Barotrauma`. Don't name the repository folder

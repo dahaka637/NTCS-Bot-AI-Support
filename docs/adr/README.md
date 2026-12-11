@@ -26,6 +26,7 @@ Each ADR records **one** decision: context, decision, alternatives and consequen
 | [0020](0020-continuous-resuscitation-and-emergency.md) | Continuous resuscitation and no forgotten patient | Accepted |
 | [0021](0021-steps-during-walks-and-healing-rule.md) | Steps keep running during walks; reach follows the game's healing rule | Accepted |
 | [0022](0022-supply-conservation.md) | Supply conservation: observe what heals on its own, price optional care | Accepted |
+| [0023](0023-game-api-check-at-load.md) | Check the game API at load; incompatible means off, with the reason | Accepted |
 
 ## Template
 ```

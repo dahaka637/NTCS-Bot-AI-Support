@@ -11,7 +11,7 @@
 ```
             ┌──────────────────────────── Game process (SP client or DedicatedServer) ─────────────────────────────────┐
             │                                                                                                         │
-            │  ┌─────────────── Barotrauma v1.15.34.1 ───────────────┐      ┌────── Neurotrauma CS 2.0.15 ──────┐     │
+            │  ┌─────────────── Barotrauma v1.15.38.1 ───────────────┐      ┌────── Neurotrauma CS 2.1.0h1 ────┐     │
             │  │ Bot AI (AIObjectiveManager, objectives)              │      │ (loaded by LuaCs)                 │     │
             │  │ Health (CharacterHealth, afflictions)                │◄─────┤ clinical state = afflictions      │     │
             │  │ Items (Item.ApplyTreatment, inventories)             │◄─────┤ prefix on Item.ApplyTreatment     │     │
@@ -393,6 +393,7 @@ The step-by-step recipes are in [04-extension-guide.md](04-extension-guide.md).
   - safe fallback (`false`, 0 or an empty list);
   - count in the circuit breaker.
 - **Circuit breaker:** more than 20 exceptions in 60 s → `Runtime.Degrade(reason)`.
+- **Game API check at load** ([ADR-0023](adr/0023-game-api-check-at-load.md)): before composition, `LinkCheck` resolves every game type and member the plugin references. A missing one (a game update changed a signature) degrades the mod for the session, naming the member, instead of failing at each call.
 - **Forbidden** to swallow an exception outside the `Guard`. Expected errors (item vanished, patient died) are not exceptions: they are results (`StepResult.Fail/Cancel`).
 - **Log:** format `[area] message`; the game prepends `[NtcsBotAi] [NtcsBotAi]` (package and assembly names) to every plugin message. Levels: info (lifecycle events), warning (degradation, missing IDs, version) and error (caught exceptions).
 

@@ -2,6 +2,7 @@ using Barotrauma;
 using Barotrauma.Plugins;
 using NtcsBotAi.Core;
 using NtcsBotAi.Profiles.Neurotrauma;
+using System.Reflection;
 
 namespace NtcsBotAi;
 
@@ -25,6 +26,10 @@ public sealed class NtcsBotAiPlugin : IBarotraumaPlugin
     /// <summary>Assembly version (the same as <c>modversion</c> in filelist.xml).</summary>
     internal static string Version => typeof(NtcsBotAiPlugin).Assembly.GetName().Version?.ToString(3) ?? "?";
 
+    /// <summary>Barotrauma version this DLL was compiled against (<c>GameVersion</c> in the assembly metadata).</summary>
+    internal static string BuiltFor => typeof(NtcsBotAiPlugin).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
+        .FirstOrDefault(a => a.Key == "GameVersion")?.Value ?? "?";
+
     private IDebugConsole? console;
     private ISimpleHookService? hooks;
     private PluginRoundStartedDelegate? onRoundStarted;
@@ -45,39 +50,66 @@ public sealed class NtcsBotAiPlugin : IBarotraumaPlugin
             Commands.Register(console);
             Settings.Register(PluginServiceProvider.GetService<ISettingsService>());
 
-            // Active medical profile, its item inspector and the pack catalog (validated every round).
-            Runtime.Profile = new NeurotraumaProfile();
-            Runtime.Inspector = new NtItemInspector();
-            Runtime.Catalog = Catalog.From(Runtime.Profile.Packs);
-
-            // NT's C# loads after this plugin (LuaCs loads it later): the probe starts heuristic and retries.
-            Runtime.Probe = NtProbe.Create();
-            Runtime.Surgery = NtSurgeryPort.Create();
-            preUpdate = PreUpdate;
-            onPreUpdate = _ => Guard.Run("frame", preUpdate);
-            onRoundStarted = _ => Guard.Run("round", OnRoundStarted);
-            onRoundEnded = _ => Guard.Run("round", OnRoundEnded);
-            onCharacterCreated = c => Guard.Run("character", () => Runtime.Round?.OnCharacterCreated(c));
-            onCprSuccess = (anim, target) => Guard.Run("cpr", () => OnCpr(anim, target, success: true));
-            onCprFailed = (anim, target) => Guard.Run("cpr", () => OnCpr(anim, target, success: false));
-            hooks = PluginServiceProvider.GetService<ISimpleHookService>();
-            hooks.RegisterHook(onPreUpdate);
-            hooks.RegisterHook(onRoundStarted);
-            hooks.RegisterHook(onRoundEnded);
-            hooks.RegisterHook(onCharacterCreated);
-            hooks.RegisterHook(onCprSuccess);
-            hooks.RegisterHook(onCprFailed);
-
-            PluginServiceProvider.GetService<IAIObjectiveRegistrar>().RegisterObjectiveFactory(new RescueFactory());
-
-            Runtime.Enabled = true;
-            Log.Info("plugin", $"loaded ({Side}) v{Version}; {string.Join("; ", Runtime.Probe.DiagnosticLines())}");
+            // Before anything is handed to the game: a changed game API turns the mod off whole, with the reason (ADR-0023).
+            if (!GameApiMatches()) return;
+            Compose();
         }
         catch (Exception ex)
         {
             // A composition failure degrades immediately (02 §9); whatever was already registered stays inert with Enabled off.
             Runtime.Degrade($"initialization failed: {ex.GetType().Name}: {ex.Message}");
         }
+    }
+
+    /// <summary>
+    /// Every game type and member this DLL references must resolve in the running game. A game update that changed one
+    /// (1.15.38 added a parameter to HumanAIController.IsFriendly) would otherwise fail at each call, with bots doing nothing.
+    /// </summary>
+    private static bool GameApiMatches()
+    {
+        var report = LinkCheck.Run(typeof(NtcsBotAiPlugin).Module);
+        var game = GameMain.Version?.ToString() ?? "?";
+        if (report.Unresolved.Count == 0)
+        {
+            Log.Info("compat", $"built for Barotrauma {BuiltFor}, running on {game}: {report.Resolved} references resolved");
+            return true;
+        }
+        Log.Error("compat", $"missing in Barotrauma {game}: {string.Join("; ", report.Unresolved)}");
+        Runtime.Degrade($"this build is for Barotrauma {BuiltFor}, and {report.Unresolved.Count} game members it uses changed in {game}: update NTCS Bot AI Support");
+        return false;
+    }
+
+    // Separate and never inlined: the runtime compiles it, resolving the game members it uses, only after the check above.
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private void Compose()
+    {
+        // Active medical profile, its item inspector and the pack catalog (validated every round).
+        Runtime.Profile = new NeurotraumaProfile();
+        Runtime.Inspector = new NtItemInspector();
+        Runtime.Catalog = Catalog.From(Runtime.Profile.Packs);
+
+        // NT's C# loads after this plugin (LuaCs loads it later): the probe starts heuristic and retries.
+        Runtime.Probe = NtProbe.Create();
+        Runtime.Surgery = NtSurgeryPort.Create();
+        preUpdate = PreUpdate;
+        onPreUpdate = _ => Guard.Run("frame", preUpdate);
+        onRoundStarted = _ => Guard.Run("round", OnRoundStarted);
+        onRoundEnded = _ => Guard.Run("round", OnRoundEnded);
+        onCharacterCreated = c => Guard.Run("character", () => Runtime.Round?.OnCharacterCreated(c));
+        onCprSuccess = (anim, target) => Guard.Run("cpr", () => OnCpr(anim, target, success: true));
+        onCprFailed = (anim, target) => Guard.Run("cpr", () => OnCpr(anim, target, success: false));
+        hooks = PluginServiceProvider.GetService<ISimpleHookService>();
+        hooks.RegisterHook(onPreUpdate);
+        hooks.RegisterHook(onRoundStarted);
+        hooks.RegisterHook(onRoundEnded);
+        hooks.RegisterHook(onCharacterCreated);
+        hooks.RegisterHook(onCprSuccess);
+        hooks.RegisterHook(onCprFailed);
+
+        PluginServiceProvider.GetService<IAIObjectiveRegistrar>().RegisterObjectiveFactory(new RescueFactory());
+
+        Runtime.Enabled = true;
+        Log.Info("plugin", $"loaded ({Side}) v{Version}; {string.Join("; ", Runtime.Probe.DiagnosticLines())}");
     }
 
     public void OnContentLoaded() { }
