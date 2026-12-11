@@ -339,7 +339,9 @@ public sealed partial class SmokePlugin : IBarotraumaPlugin
         phaseAt = now;
     }
 
-    private static IEnumerable<Character> Bots() => Character.CharacterList.Where(c => c.AIController is HumanAIController && !c.IsDead);
+    // The crew only: outpost NPCs are bots too, and a scenario that picked an outpost medic would kill the crew's own.
+    private static IEnumerable<Character> Bots() =>
+        Character.CharacterList.Where(c => c.AIController is HumanAIController && !c.IsDead && c.TeamID == CharacterTeamType.Team1);
 
     private static bool IsMedic(Character c) => c.Info?.Job?.Prefab.Identifier == MedicalDoctor;
 
