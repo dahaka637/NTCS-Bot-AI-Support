@@ -3,6 +3,18 @@
 Notable changes to this project. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
 project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.1] - 2026-12-11
+
+### Fixed
+
+- Works again on Barotrauma 1.15.38.1. The 1.1.0 build called a game method whose signature changed in that update, so
+  bots no longer found any patient. Rebuilt for Barotrauma 1.15.38.1 and Neurotrauma CS 2.1.0h1.
+
+### Added
+
+- When it loads, the mod checks that the game still has everything it calls. If a future game update changes any of it,
+  the mod turns itself off and names what changed, instead of silently doing nothing.
+
 ## [1.1.0] - 2026-12-08
 
 ### Added
@@ -36,5 +48,6 @@ First public release, for Barotrauma 1.15.34.1 and Neurotrauma CS 2.0.15.
 - Settings in the game menu, the `ntcsbotai` console command, and bot chat messages in English or Portuguese.
 - Only the server needs the mod in multiplayer.
 
+[1.1.1]: https://github.com/dahaka637/NTCS-Bot-AI-Support/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/dahaka637/NTCS-Bot-AI-Support/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/dahaka637/NTCS-Bot-AI-Support/releases/tag/v1.0.0
