@@ -109,7 +109,7 @@ It would be a failure, even if it "worked":
 
 ## 6. Constraints and assumptions
 
-- **Target versions:** Barotrauma **v1.15.34.1**; Neurotrauma CS **2.0.15** (Workshop `3744761298`, which depends on the LuaCs plugin `2559634234`).
+- **Target versions:** Barotrauma **v1.15.38.1**; Neurotrauma CS **2.1.0h1** (Workshop `3744761298`, which depends on the LuaCs plugin `2559634234`).
 - **Platform:** .NET 8 (`net8.0`), C# 12; Client build (`Barotrauma.dll`) and Server build (`DedicatedServer.dll`).
 - **Where the AI runs:** on the **server** in multiplayer, including a host started from the menu, which launches `./DedicatedServer` as a child process; and on the **client** in singleplayer.
 - **Execution:** single-threaded game logic; game time as the only source of time.

@@ -2,7 +2,7 @@ using NtcsBotAi.Core;
 
 namespace NtcsBotAi.Profiles.Neurotrauma;
 
-/// <summary>Surgery facts in NT CS 2.0.15.</summary>
+/// <summary>Surgery facts in NT CS 2.1.0h1.</summary>
 public sealed class NtSurgeryProfile : ISurgeryProfile
 {
     /// <summary><c>HF.CanPerformSurgeryOn</c>: analgesia ≥ 1 or unconsciousness ≥ 0.1.</summary>

@@ -13,9 +13,10 @@
     <GameDir>$(MSBuildThisFileDirectory)../../../..</GameDir>
   </PropertyGroup>
   <ItemGroup>
-    <AssemblyMetadata Include="GameVersion" Value="1.15.34.1" />
+    <AssemblyMetadata Include="GameVersion" Value="1.15.38.1" />
     <Reference Include="$(GameDir)/DedicatedServer.dll" Private="false" />
     <Reference Include="$(GameDir)/BarotraumaCore.dll" Private="false" />
     <Reference Include="$(GameDir)/XNATypes.dll" Private="false" />
+    <Reference Include="$(GameDir)/System.Collections.Immutable.dll" Private="false" />
   </ItemGroup>
 </Project>

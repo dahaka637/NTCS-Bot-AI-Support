@@ -1,7 +1,7 @@
 # 03 — Clinical model
 
 > **Normative.** Single source of the clinical values of NTCS Bot AI Support: scales, formulas, the selection algorithm, evidence, and the catalog of conditions and interventions of the Neurotrauma profile. Code and tests must match this document; changes start here ([05-engineering-standards.md](05-engineering-standards.md) §8).
-> **Domain source:** Neurotrauma CS 2.0.15. Identifiers in `NtIds`.
+> **Domain source:** Neurotrauma CS 2.1.0h1 (rates read from 2.0.15). Identifiers in `NtIds`.
 
 ## 1. Clinical scope
 **First aid:** keep the patient alive, then operational. **Surgery** ([ADR-0018](adr/0018-surgery-by-bots.md)): the definitive treatment of what only surgery resolves (§13). The protocol packages are `hemorrhage`, `circulation`, `airway`, `operational`, `maintenance`, `toxicology` and `surgery`.

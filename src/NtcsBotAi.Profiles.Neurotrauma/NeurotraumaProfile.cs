@@ -2,7 +2,7 @@ using NtcsBotAi.Core;
 
 namespace NtcsBotAi.Profiles.Neurotrauma;
 
-/// <summary>Neurotrauma CS 2.0.15 profile: protocol packs, blood types and contamination.</summary>
+/// <summary>Neurotrauma CS 2.1.0h1 profile: protocol packs, blood types and contamination.</summary>
 public sealed class NeurotraumaProfile : IMedicalProfile
 {
     private static readonly Dictionary<string, BloodGroup> GroupByName = new()
@@ -16,7 +16,7 @@ public sealed class NeurotraumaProfile : IMedicalProfile
     public string Id => "neurotrauma";
     public string ContentPackageName => "Neurotrauma CS";
     public string WorkshopId => "3744761298";
-    public IReadOnlyList<string> SupportedVersions { get; } = ["2.0.15"];
+    public IReadOnlyList<string> SupportedVersions { get; } = ["2.1.0h1"];
     public IReadOnlyList<IProtocolPack> Packs { get; } = [new HemorrhagePack(), new CirculationPack(), new AirwayPack(), new OperationalPack(), new MaintenancePack(), new ToxicologyPack(), new SurgeryPack(), new ConservationPack()];
     public string ArrestConditionId => NtIds.ArrestCondition;
 

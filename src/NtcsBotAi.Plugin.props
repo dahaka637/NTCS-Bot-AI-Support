@@ -9,16 +9,18 @@
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <!-- The plugin loader rejects an assembly without a non-empty Company and without GameVersion. -->
     <Company>NTCS Bot AI Support</Company>
-    <Version>1.1.0</Version>
+    <Version>1.1.1</Version>
     <GameDir>$(MSBuildThisFileDirectory)../../..</GameDir>
   </PropertyGroup>
   <ItemGroup>
-    <AssemblyMetadata Include="GameVersion" Value="1.15.34.1" />
+    <AssemblyMetadata Include="GameVersion" Value="1.15.38.1" />
     <Compile Include="$(MSBuildThisFileDirectory)NtcsBotAi.Core/**/*.cs;$(MSBuildThisFileDirectory)NtcsBotAi.Profiles.Neurotrauma/**/*.cs;$(MSBuildThisFileDirectory)NtcsBotAi.Plugin/**/*.cs"
              Exclude="$(MSBuildThisFileDirectory)**/obj/**;$(MSBuildThisFileDirectory)**/bin/**" />
     <!-- Private=false: uses the DLLs the game already loads, without copying them into the mod. -->
     <Reference Include="$(GameDir)/$(GameAssembly)" Private="false" />
     <Reference Include="$(GameDir)/BarotraumaCore.dll" Private="false" />
     <Reference Include="$(GameDir)/XNATypes.dll" Private="false" />
+    <!-- Since 1.15.38 the game ships its own System.Collections.Immutable 9.0, newer than the net8.0 reference. -->
+    <Reference Include="$(GameDir)/System.Collections.Immutable.dll" Private="false" />
   </ItemGroup>
 </Project>
